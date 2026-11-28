@@ -21,6 +21,7 @@
     <ClInclude Include="SchConnPlan.h" />
     <ClInclude Include="SchCoreVersion.h" />
     <ClInclude Include="SchHierBlock.h" />
+    <ClInclude Include="SchMicro.h" />
     <ClInclude Include="SchNetModel.h" />
     <ClInclude Include="SchPointKey.h" />
     <ClInclude Include="SchRecordRules.h" />
@@ -33,6 +34,7 @@
     <ClCompile Include="SchConnPlan.cpp" />
     <ClCompile Include="SchCoreVersion.cpp" />
     <ClCompile Include="SchHierBlock.cpp" />
+    <ClCompile Include="SchMicro.cpp" />
     <ClCompile Include="SchNetModel.cpp" />
     <ClCompile Include="SchRecordRules.cpp" />
     <ClCompile Include="SchRefDes.cpp" />

@@ -2,6 +2,6 @@
 
 namespace sch::core {
 
-LibraryInfo libraryInfo() { return LibraryInfo{"SchCore", "0.1.10"}; }
+LibraryInfo libraryInfo() { return LibraryInfo{"SchCore", "0.1.11"}; }
 
 } // namespace sch::core
