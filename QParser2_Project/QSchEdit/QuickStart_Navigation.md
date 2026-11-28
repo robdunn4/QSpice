@@ -1,6 +1,6 @@
 <h1><img src="images/Editor_Blue_512.png" alt="QSchEdit icon" width="64" height="64" align="middle">&nbsp; QSchEdit Quick Start and Navigation</h1>
 
-The mouse and the keyboard, in brief. The keys are the defaults: change them in Preferences > Keyboard Shortcuts, where schematics and symbols each have their own set. See the [readme](readme.md) for everything else.
+The mouse and the keyboard in brief. The keys are the defaults: Change them in Preferences > Keyboard Shortcuts where schematics and symbols each have their own set. See the [readme](readme.md) for everything else.
 
 ## Moving around
 
@@ -14,7 +14,7 @@ The mouse and the keyboard, in brief. The keys are the defaults: change them in 
 
 ## Selecting
 
-QSchEdit selects first and acts second: selected items stay where they are until you move, copy, or delete them.
+QSchEdit selects first and acts second: Selected items stay where they are until you move, copy, or delete them.
 
 | Do this | To |
 |---|---|
@@ -47,7 +47,7 @@ QSchEdit selects first and acts second: selected items stay where they are until
 
 | Do this | To |
 |---|---|
-| A letter key, such as R, C, L, or V | Place that built-in component, as in QSpice |
+| A letter key (R, C, L, V, and others) | Place that built-in component as in QSpice |
 | W | Draw wires |
 | N | Add a net name |
 | T or . | Add text (a SPICE directive) |
@@ -55,16 +55,16 @@ QSchEdit selects first and acts second: selected items stay where they are until
 | Ctrl+L / Ctrl+B / Ctrl+A / Ctrl+Shift+A / Ctrl+3 | Draw a line / box / arc / 4-point arc / triangle |
 | Right-click, a click outside the drawing, or opening a menu | End the placement or tool |
 
-**Drawing wires:** each click places a corner. **Escape** ends the wire and keeps the tool for the next one; with no wire started, it ends the tool. **Backspace** takes back the last corner.
+**Drawing wires:** Each click places a corner. **Escape** ends the wire and keeps the tool for the next one. With no wire started it ends the tool. **Backspace** takes back the last corner.
 
-**In the symbol editor,** also: **P** for a pin, **E** for an ellipse, and **Z** for a zigzag.
+**In the symbol editor:** Also **P** for a pin, **E** for an ellipse, and **Z** for a zigzag.
 
 ## Editing text
 
 | Do this | To |
 |---|---|
 | Enter | Finish the edit |
-| Shift+Enter or Ctrl+M | Start a new line, where the text allows one |
+| Shift+Enter or Ctrl+M | Start a new line where the text allows one |
 | Escape | Abandon the edit |
 | Ctrl+Z / Ctrl+Y | Undo / redo within the edit |
 
@@ -73,10 +73,10 @@ QSchEdit selects first and acts second: selected items stay where they are until
 | Do this | To |
 |---|---|
 | Ctrl+S / Ctrl+Shift+S | Save / save as |
-| Ctrl+P | Print, with a preview |
+| Ctrl+P | Print with a preview |
 | F5 | Run the simulation |
 | F6 | Recompute the operating point |
-| Ctrl+Shift+B | Open the Interactive BOM, or switch between it and the schematic |
+| Ctrl+Shift+B | Open the Interactive BOM or switch between it and the schematic |
 
 ## In the Interactive BOM
 
