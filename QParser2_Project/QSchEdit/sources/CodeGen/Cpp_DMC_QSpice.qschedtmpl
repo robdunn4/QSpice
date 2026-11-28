@@ -1,0 +1,152 @@
+@format 1
+@# ---------------------------------------------------------------------------
+@# QSchEdit code template: a C++ DLL block, as QSpice's own "Create C++
+@# Template" writes it for its Digital Mars compiler -- byte for byte, but
+@# for the "by QSchEdit" line, the compiler mark below it, and the
+@# corrected Display label.
+@#
+@# QSpice's Trunc() calls the evaluation function as dll(&(&tmp), ...), which
+@# Digital Mars accepts and modern compilers do not. Kept, to match QSpice;
+@# templates for other compilers belong in files of their own.
+@#
+@# The format -- @template, @kind, @option, @if/@else/@endif, @# comments,
+@# @@ for a line that starts with "@", {{PLACEHOLDERS}} -- is described in
+@# SchCodeGen's CodeTemplate.h. Placeholders QSchEdit supplies for a DLL block:
+@#
+@#   {{DATE}}       now, as C's asctime() writes it
+@#   {{PROGRAM}}    QSchEdit       {{VERSION}}  its version
+@#   {{TEMPLATE}}   this template's title
+@#   {{NAME}}       the DLL's name as written on the block
+@#   {{FUNC}}       the name in lower case: the evaluation function
+@#   {{STRUCT}}     "s" and the name in upper case: the per-instance struct
+@#   {{INSTANCE}}   the block's designator
+@#   {{VARIABLES}}  the port declarations, from QUX.exe -DLLvariables
+@#   {{UNDEFS}}     an "#undef <port>" line for each port
+@#   {{COMPILER}}   this template's @compiler ("DMC" if it has none)
+@#
+@# The "QSchEdit-Compiler:" line is the mark QSchEdit reads to know what
+@# the file is for -- which editor opens it, which compiler builds it:
+@# keep it, word for word, in every template.
+@# ---------------------------------------------------------------------------
+@template "C++ DLL for Digital Mars (QSpice's)"
+@kind cpp
+@compiler DMC
+@option struct  "Include a struct {{STRUCT}} template:"
+@option maxStep "Include a double MaxExtStepSize() template:" requires=struct
+@option trunc   "Include a void Trunc() template:" requires=struct
+@option display "Define Display(const char *fmt, ...), DegreesC, etc.:"
+// Automatically generated C++ file on {{DATE}}
+// by {{PROGRAM}} {{VERSION}} from "{{TEMPLATE}}"
+// QSchEdit-Compiler: {{COMPILER}}
+// ^ Do not change or remove the line above by hand: QSchEdit reads it to
+//   choose the editor that opens this file and the compiler that builds it.
+//
+// To build with Digital Mars C++ Compiler:
+//
+//    dmc -mn -WD -o {{FUNC}}.cpp kernel32.lib
+
+@if struct
+#include <malloc.h>
+
+@endif
+@if display
+extern "C" __declspec(dllexport) void (*Display)(const char *format, ...)       = 0; // works like printf()
+extern "C" __declspec(dllexport) void (*EXIT)(const char *format, ...)          = 0; // print message like printf() but exit(0) afterward
+extern "C" __declspec(dllexport) const double *DegreesC                         = 0; // pointer to current circuit temperature
+extern "C" __declspec(dllexport) const int *StepNumber                          = 0; // pointer to current step number
+extern "C" __declspec(dllexport) const int *NumberSteps                         = 0; // pointer to estimated number of steps
+extern "C" __declspec(dllexport) const char* const *InstanceName                = 0; // pointer to address of instance name
+extern "C" __declspec(dllexport) const char *QUX                                = 0; // path to QUX.exe
+extern "C" __declspec(dllexport) const bool *ForKeeps                           = 0; // pointer to whether being evaluated non-hypothetically
+extern "C" __declspec(dllexport) const bool *HoldICs                            = 0; // pointer to whether instance initial conditions are being held
+extern "C" __declspec(dllexport) const void *GUI_HWND                           = 0; // pointer to Window handle of QUX.exe
+extern "C" __declspec(dllexport) const double *CKTtime                          = 0;
+extern "C" __declspec(dllexport) const double *CKTdelta                         = 0;
+extern "C" __declspec(dllexport) const int *IntegrationOrder                    = 0;
+extern "C" __declspec(dllexport) const char *InstallDirectory                   = 0;
+extern "C" __declspec(dllexport) double (*EngAtof)(const char **string)         = 0;
+extern "C" __declspec(dllexport) const char *(*BinaryFormat)(unsigned int data)                          = 0; // BinaryFormat(0x1C) returns "0b00011100"
+extern "C" __declspec(dllexport) const char *(*EngFormat   )(double x, const char *units, int numDgts)   = 0; // EngFormat(1e-6, "s", 6) returns "1µs"
+extern "C" __declspec(dllexport) int (*DFFT)(struct sComplex *u, bool inv, unsigned int N, double scale) = 0; // Discrete Fast Fourier Transform
+@endif
+@if struct
+extern "C" __declspec(dllexport) void (*bzero)(void *ptr, unsigned int count)   = 0;
+@endif
+
+union uData
+{
+   bool b;
+   char c;
+   unsigned char uc;
+   short s;
+   unsigned short us;
+   int i;
+   unsigned int ui;
+   float f;
+   double d;
+   long long int i64;
+   unsigned long long int ui64;
+   char *str;
+   unsigned char *bytes;
+};
+
+// int DllMain() must exist and return 1 for a process to load the .DLL
+// See https://docs.microsoft.com/en-us/windows/win32/dlls/dllmain for more information.
+int __stdcall DllMain(void *module, unsigned int reason, void *reserved) { return 1; }
+
+// #undef pin names lest they collide with names in any header file(s) you might include.
+{{UNDEFS}}
+
+@if struct
+struct {{STRUCT}}
+{
+  // declare the structure here
+};
+
+extern "C" __declspec(dllexport) void {{FUNC}}(struct {{STRUCT}} **opaque, double t, union uData *data)
+@else
+extern "C" __declspec(dllexport) void {{FUNC}}(void **opaque, double t, union uData *data)
+@endif
+{
+{{VARIABLES}}
+@if struct
+
+   if(!*opaque)
+   {
+      *opaque = (struct {{STRUCT}} *) malloc(sizeof(struct {{STRUCT}}));
+      bzero(*opaque, sizeof(struct {{STRUCT}}));
+   }
+   struct {{STRUCT}} *inst = *opaque;
+@endif
+
+// Implement module evaluation code here:
+
+}
+@if struct
+@if maxStep
+
+extern "C" __declspec(dllexport) double MaxExtStepSize(struct {{STRUCT}} *inst, double t)
+{
+   return 1e308; // implement a good choice of max timestep size that depends on struct {{STRUCT}}
+}
+@endif
+@if trunc
+
+extern "C" __declspec(dllexport) void Trunc(struct {{STRUCT}} *inst, double t, union uData *data, double *timestep)
+{ // limit the timestep to a tolerance if the circuit causes a change in struct {{STRUCT}}
+   const double ttol = 1e-9; // 1ns default tolerance
+   if(*timestep > ttol)
+   {
+      struct {{STRUCT}} tmp = *inst;
+      {{FUNC}}(&(&tmp), t, data);
+   // if(tmp != *inst) // implement a meaningful way to detect if the state has changed
+   //    *timestep = ttol;
+   }
+}
+@endif
+
+extern "C" __declspec(dllexport) void Destroy(struct {{STRUCT}} *inst)
+{
+   free(inst);
+}
+@endif
