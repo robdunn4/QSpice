@@ -29,4 +29,4 @@ For QSpice DLL components, you'll need to install the 32-bit tools.  If you can 
 * Enter twice to install all 32-bit MinGW tools.
 * When the install completes, enter `exit` to close the bash shell.
 
-Hopefully, that will get you up an running.
+Hopefully, that will get you up and running.
