@@ -20,7 +20,10 @@ class OutputPnl : public QTabWidget {
   Q_OBJECT
 
 public:
-  enum class Console { Simulation, PostProcess, Compile };
+  // Messages: what the editor itself reports while working -- LOOKUP
+  // symbols that could not be resolved, say -- as QSpice's message area
+  // does.
+  enum class Console { Simulation, PostProcess, Compile, Messages };
 
   explicit OutputPnl(QWidget *parent = nullptr);
 
@@ -51,4 +54,5 @@ protected:
   QPlainTextEdit *simEdit     = nullptr;
   QPlainTextEdit *postEdit    = nullptr;
   QPlainTextEdit *compileEdit = nullptr;
+  QPlainTextEdit *msgEdit     = nullptr;
 };

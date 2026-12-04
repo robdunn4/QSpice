@@ -431,6 +431,21 @@ public:
 
   static const QColor kDefaultSelHiLiteColor;
 
+  // The mark on a pin or attribute whose Symbol Properties row is
+  // current, and the brief flash of a selected one's outline when its row
+  // is chosen. QSchEdit.ini only for now (Robert, 2026-12-03).
+  QColor partMarkColor() const noexcept { return partMarkColor_; }
+  void   setPartMarkColor(const QColor &color) noexcept {
+    if (color.isValid()) partMarkColor_ = color;
+  }
+  QColor selFlashColor() const noexcept { return selFlashColor_; }
+  void   setSelFlashColor(const QColor &color) noexcept {
+    if (color.isValid()) selFlashColor_ = color;
+  }
+
+  static const QColor kDefaultPartMarkColor;
+  static const QColor kDefaultSelFlashColor;
+
   // Most-recently-opened file paths, most recent first. At most
   // maxRecentFiles() entries: [Files] MaxRecentFiles in the settings
   // file, 1 to kMaxMaxRecentFiles, default kDefaultMaxRecentFiles. No
@@ -532,6 +547,8 @@ protected:
   QColor tetherColor_      = kDefaultTetherColor;
 
   QColor selHiLiteColor_ = kDefaultSelHiLiteColor;
+  QColor partMarkColor_  = kDefaultPartMarkColor;
+  QColor selFlashColor_  = kDefaultSelFlashColor;
 
   qreal minZoomScale_ = kDefaultMinZoomScale;
   qreal maxZoomScale_ = kDefaultMaxZoomScale;

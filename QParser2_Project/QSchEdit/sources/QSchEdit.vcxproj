@@ -51,6 +51,10 @@
     <ClInclude Include="AppInstances.h" />
     <ClInclude Include="BomWin.h" />
     <ClInclude Include="CodeGenDlg.h" />
+    <ClInclude Include="LookupMergeCmd.h" />
+    <ClInclude Include="SchLookup.h" />
+    <ClInclude Include="SymPinOverlap.h" />
+    <ClInclude Include="ViewNotice.h" />
     <QtMoc Include="ColorPickers.h" />
     <ClInclude Include="ColorPrefsDlg.h" />
     <ClInclude Include="CursorClip.h" />
@@ -163,6 +167,7 @@
     <ClCompile Include="InteractTextEdit.cpp" />
     <ClCompile Include="InteractTools.cpp" />
     <ClCompile Include="LineWidthMenu.cpp" />
+    <ClCompile Include="LookupMergeCmd.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="MainWin.cpp" />
     <ClCompile Include="MoveItemsCmd.cpp" />
@@ -189,6 +194,7 @@
     <ClCompile Include="SchEditText.cpp" />
     <ClCompile Include="SchHelp.cpp" />
     <ClCompile Include="SchLibFileDlg.cpp" />
+    <ClCompile Include="SchLookup.cpp" />
     <ClCompile Include="SchNetDescDlg.cpp" />
     <ClCompile Include="SchOmittedDlg.cpp" />
     <ClCompile Include="SchProbe.cpp" />
@@ -217,6 +223,7 @@
     <ClCompile Include="SymOriginAxes.cpp" />
     <ClCompile Include="SymPinAssocDlg.cpp" />
     <ClCompile Include="SymPinNdxCmd.cpp" />
+    <ClCompile Include="SymPinOverlap.cpp" />
     <ClCompile Include="SymPinRefs.cpp" />
     <ClCompile Include="SymPreview.cpp" />
     <ClCompile Include="SymPropsDelegate.cpp" />
@@ -226,6 +233,7 @@
     <ClCompile Include="ToolIcons.cpp" />
     <ClCompile Include="UserSymDirsDlg.cpp" />
     <ClCompile Include="Version.cpp" />
+    <ClCompile Include="ViewNotice.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="PrintHeaderFooterFields.md" />
@@ -298,13 +306,16 @@
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'">
     <OutDir>$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(ProjectDir)obj\$(Platform)\$(Configuration)\</IntDir>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug-ASan|x64'">
     <OutDir>$(Platform)\$(Configuration)\</OutDir>
     <LinkIncremental>false</LinkIncremental>
+    <IntDir>$(ProjectDir)obj\$(Platform)\$(Configuration)\</IntDir>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">
     <OutDir>$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(ProjectDir)obj\$(Platform)\$(Configuration)\</IntDir>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <ClCompile>

@@ -64,6 +64,19 @@ QList<QPointF> lineScenePoints(const SchItemBase *item) {
 
 } // namespace
 
+namespace {
+
+// The pen of a selected part's box: the selection outline's, or its
+// flash (SelHiLiteStyle).
+QPen selBoxPen(bool flash) {
+  QPen pen(flash ? SelHiLiteStyle::flashColor : SelHiLiteStyle::color);
+  pen.setCosmetic(true);
+  pen.setWidth(flash ? SelHiLiteStyle::flashWidth : SelHiLiteStyle::width);
+  return pen;
+}
+
+} // namespace
+
 void InteractFocus::discard(QGraphicsItem *&item) {
   if (item == nullptr) return;
   if (item->scene() != nullptr) item->scene()->removeItem(item);
@@ -85,10 +98,7 @@ LabelFocus::LabelFocus(SchViewInteract &owner, SchItemText *text)
   // outline. A box around its scene-space bounds says the same thing.
   QGraphicsRectItem *rect =
       new QGraphicsRectItem(label->mapRectToScene(label->elementRect()));
-  QPen pen(SelHiLiteStyle::color);
-  pen.setCosmetic(true);
-  pen.setWidth(2);
-  rect->setPen(pen);
+  rect->setPen(selBoxPen(false));
   rect->setBrush(Qt::NoBrush);
   rect->setZValue(SchItemBase::kZDecoration);
   scene->addItem(rect);
@@ -149,6 +159,11 @@ void LabelFocus::updtDecor() {
 void LabelFocus::hideDecor() {
   discard(tether);
   discard(box);
+}
+
+void LabelFocus::setFlash(bool on) {
+  if (box != nullptr)
+    static_cast<QGraphicsRectItem *>(box)->setPen(selBoxPen(on));
 }
 
 // ---------------------------------------------------------------------------
@@ -259,6 +274,12 @@ void PartsFocus::prune() {
   if (selected.size() != before) updtDecor();
 }
 
+void PartsFocus::setFlash(const QGraphicsItem *item) {
+  if (item == flashItem) return;
+  flashItem = item;
+  updtDecor();
+}
+
 void PartsFocus::clearDecor() {
   for (QGraphicsItem *&box : boxes) discard(box);
   boxes.clear();
@@ -274,10 +295,7 @@ void PartsFocus::updtDecor() {
   // same highlight an active attribute label gets.
   for (const SelPart &part : selected) {
     QGraphicsRectItem *rect = new QGraphicsRectItem(partShown(part));
-    QPen               pen(SelHiLiteStyle::color);
-    pen.setCosmetic(true);
-    pen.setWidth(2);
-    rect->setPen(pen);
+    rect->setPen(selBoxPen(part.item != nullptr && part.item == flashItem));
     rect->setBrush(Qt::NoBrush);
     rect->setZValue(SchItemBase::kZDecoration);
     scene->addItem(rect);

@@ -113,6 +113,8 @@ constexpr const char *kGridMajorLinesKey      = "MajorLines";
 constexpr const char *kSelHiLiteColorKey      = "HighlightColor";
 constexpr const char *kPickRadiusKey          = "PickRadiusPixels";
 constexpr const char *kTetherColorKey         = "TetherColor";
+constexpr const char *kPartMarkColorKey       = "PartMarkColor";
+constexpr const char *kSelFlashColorKey       = "SelFlashColor";
 constexpr const char *kZoomGroup              = "Zoom";
 constexpr const char *kMinZoomScaleKey        = "MinScale";
 constexpr const char *kMaxZoomScaleKey        = "MaxScale";
@@ -141,6 +143,10 @@ void importQSpiceBool(QSettings &settings, const char *group, const char *key,
 // rubber band -- "what is selected" and "what the drag is about to
 // select" should never be mistaken for one another.
 const QColor Prefs::kDefaultSelHiLiteColor = QColor(0, 170, 0);
+
+// Red, as QSpice marks the pin of the current row.
+const QColor Prefs::kDefaultPartMarkColor = QColor(255, 0, 0);
+const QColor Prefs::kDefaultSelFlashColor = QColor(255, 0, 0);
 
 QString Prefs::programFolder() {
   // ==================================================================
@@ -583,6 +589,10 @@ void Prefs::load() {
       prefDouble(settings, kPickRadiusKey, kDefaultPickRadiusPixels));
   setSelHiLiteColor(QColor(
       prefValue(settings, kSelHiLiteColorKey, kDefaultSelHiLiteColor.name())));
+  setPartMarkColor(QColor(
+      prefValue(settings, kPartMarkColorKey, kDefaultPartMarkColor.name())));
+  setSelFlashColor(QColor(
+      prefValue(settings, kSelFlashColorKey, kDefaultSelFlashColor.name())));
   settings.endGroup();
 
   settings.beginGroup(kZoomGroup);
@@ -743,6 +753,10 @@ void Prefs::writeAll() const {
                kDefaultTetherColor.name());
   setPrefValue(settings, kSelHiLiteColorKey, selHiLiteColor_.name(),
                kDefaultSelHiLiteColor.name());
+  setPrefValue(settings, kPartMarkColorKey, partMarkColor_.name(),
+               kDefaultPartMarkColor.name());
+  setPrefValue(settings, kSelFlashColorKey, selFlashColor_.name(),
+               kDefaultSelFlashColor.name());
   settings.endGroup();
 
   settings.beginGroup(kZoomGroup);

@@ -273,6 +273,18 @@
     <ClInclude Include="BomWin.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="ViewNotice.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="LookupMergeCmd.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="SchLookup.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="SymPinOverlap.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <QtMoc Include="MainWin.h">
@@ -566,6 +578,18 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="BomWin.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="ViewNotice.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="LookupMergeCmd.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SchLookup.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SymPinOverlap.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

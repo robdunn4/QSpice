@@ -89,13 +89,16 @@ OutputPnl::OutputPnl(QWidget *parent) : QTabWidget(parent) {
   simEdit     = makeConsole();
   postEdit    = makeConsole();
   compileEdit = makeConsole();
+  msgEdit     = makeConsole();
 
   addTab(simEdit, tr("Simulation"));
   addTab(postEdit, tr("Post Process"));
   addTab(compileEdit, tr("Compile"));
+  addTab(msgEdit, tr("Messages"));
 }
 
 QPlainTextEdit *OutputPnl::edit(Console console) const {
+  if (console == Console::Messages) return msgEdit;
   if (console == Console::Compile) return compileEdit;
   return console == Console::Simulation ? simEdit : postEdit;
 }
@@ -137,6 +140,7 @@ void OutputPnl::clearAll() {
   simEdit->clear();
   postEdit->clear();
   compileEdit->clear();
+  msgEdit->clear();
 }
 
 void OutputPnl::showConsole(Console console) {

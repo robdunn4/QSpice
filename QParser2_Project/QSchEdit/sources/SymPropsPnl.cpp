@@ -350,6 +350,13 @@ SymPropsPnl::SymPropsPnl(QWidget *parent) : QWidget(parent) {
   connect(grid_, &QTreeWidget::itemDoubleClicked, this,
           &SymPropsPnl::onRowDoubleClicked);
 
+  // A click on the row already current changes nothing above, but should
+  // point at its part again: a selected part is marked briefly each time.
+  connect(grid_, &QTreeWidget::itemClicked, this,
+          [this](QTreeWidgetItem *row, int) {
+            emit partHighlightRequested(partOf(row));
+          });
+
   grid_->setContextMenuPolicy(Qt::CustomContextMenu);
   connect(grid_, &QWidget::customContextMenuRequested, this,
           &SymPropsPnl::onGridMenu);
@@ -483,6 +490,11 @@ void SymPropsPnl::onCurrentRowChanged(QTreeWidgetItem *current) {
 }
 
 QStringList SymPropsPnl::symbolTypes() { return kSymbolTypes; }
+
+void SymPropsPnl::leaveEvent(QEvent *event) {
+  QWidget::leaveEvent(event);
+  emit pointerLeft();
+}
 
 NodePtr SymPropsPnl::partOf(const QTreeWidgetItem *row) {
   if (row == nullptr) return nullptr;

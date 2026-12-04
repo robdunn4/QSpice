@@ -70,6 +70,8 @@
     <addaction name="actCopy"/>
     <addaction name="actPaste"/>
     <addaction name="actCopyBitmap"/>
+    <addaction name="separator"/>
+    <addaction name="actSymOverlapPins"/>
     <widget class="QMenu" name="menuDrawGraphicalAnnot">
      <property name="title">
       <string>Add &amp;Graphical Annotation</string>
@@ -533,6 +535,9 @@
   </action>
   <action name="actSymOverlapPins">
    <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="checked">
     <bool>true</bool>
    </property>
    <property name="text">

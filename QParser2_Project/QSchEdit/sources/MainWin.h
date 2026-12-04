@@ -594,8 +594,14 @@ protected:
   void updtSymProps();
 
   // Lights up the pin or attribute whose row is selected in the
-  // properties pane.
+  // properties pane. A part already SELECTED shows its selection box, not
+  // the mark -- but its box flashes (SelFlashTarget) for kPartMarkMs when
+  // its row is clicked or reached with the arrow keys, to draw the eye;
+  // the flash ends early if the pointer leaves the pane (Robert,
+  // 2026-12-03).
   void onHighlightPart(const NodePtr &partNode);
+  void highlightPart(const NodePtr &partNode, bool markSelected);
+  void endPartMark();
 
   // A pin's or attribute's name double-clicked in the properties pane:
   // selected in the schematic -- see SchViewInteract::choosePart().
@@ -604,6 +610,13 @@ protected:
   // A Symbol Properties edit, turned into an undo step.
   void onSymFieldEdited(const NodePtr &node, int field, const QString &oldValue,
                         const QString &newValue);
+
+  // LOOKUP rebuild results (SchLookup.h) into the Messages console --
+  // shown, with the first line in the status bar, when anything could not
+  // be resolved or a pin count changed.
+  void reportLookup(const QStringList &problems,
+                    const QStringList &changed = QStringList(),
+                    const QStringList &notes   = QStringList());
 
   // Hands keyboard focus back to the current schematic.
   void focusCurrView();
@@ -765,6 +778,14 @@ protected:
 
   sch::link::PrefsWatch qspiceWatch;
   QTimer               *qspiceSettleTimer = nullptr;
+
+  // The brief flash of a selected part's box -- see onHighlightPart().
+  static constexpr int kPartMarkMs   = 600;
+  QTimer              *partMarkTimer = nullptr;
+  NodePtr              markedPart;
+
+  // The Debug menu (Debug builds only), hidden for a symbol.
+  QAction              *debugMenuAct      = nullptr;
   bool                  qspiceAsking      = false;
 
   // Each menu command's built-in shortcuts, by objectName: as MainWin.ui

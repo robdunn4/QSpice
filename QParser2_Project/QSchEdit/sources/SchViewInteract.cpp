@@ -11,6 +11,7 @@
 #include <QClipboard>
 #include <QColor>
 #include <QCursor>
+#include <QDebug>
 #include <QFileInfo>
 #include <QGraphicsLineItem>
 #include <QGraphicsRectItem>
@@ -146,6 +147,7 @@ using sch::render::SchItemTriangle;
 using sch::render::SchItemWire;
 using sch::render::SchItemZigzag;
 using sch::render::SchTextEditInfo;
+using sch::render::SelFlashTarget;
 using sch::render::SelHiLiteItem;
 using sch::render::SelHiLiteStyle;
 namespace SchTreeBuilder = sch::render::SchTreeBuilder;
@@ -1024,7 +1026,14 @@ void SchViewInteract::commandPushed(const QUndoCommand               *cmd,
   for (auto it = selNotes.begin(); it != selNotes.end();)
     if (live.contains(it.key())) ++it;
     else it = selNotes.erase(it);
+  for (auto it = pinMerges.begin(); it != pinMerges.end();)
+    if (live.contains(it.key())) ++it;
+    else it = pinMerges.erase(it);
   if (cmd == nullptr) return;
+
+  // Before the selection is noted, so the selection after it leaves out
+  // a pin the merge takes away.
+  mergeOverlapsAfter(cmd);
 
   const std::shared_ptr<SelNote> before =
       (idleSelection != nullptr) ? idleSelection : std::make_shared<SelNote>();
@@ -1036,6 +1045,7 @@ void SchViewInteract::commandPushed(const QUndoCommand               *cmd,
 }
 
 void SchViewInteract::commandMerged(const QUndoCommand *cmd) {
+  mergeOverlapsAfter(cmd);
   if (cmd == nullptr || !selNotes.contains(cmd)) return;
   afterOwed = cmd;
   selectionTouched();
@@ -1043,6 +1053,16 @@ void SchViewInteract::commandMerged(const QUndoCommand *cmd) {
 
 void SchViewInteract::undoStepped(const QUndoCommand *cmd, bool after) {
   afterOwed = nullptr;
+
+  // A redone command's pin merges follow it (undoStep() took them back
+  // before an undo).
+  if (after && cmd != nullptr) {
+    const auto merges = pinMerges.constFind(cmd);
+    if (merges != pinMerges.constEnd())
+      for (const std::shared_ptr<AddRemElemsCmd> &merge : merges.value())
+        merge->redo();
+  }
+  notePinPlaces();
 
   // Not while a text edit, placement or gesture owns the selection.
   if (isTextEditing() || isPlacing() || dragGesture != nullptr) {
@@ -1871,14 +1891,27 @@ bool SchViewInteract::placeComponent(const NodePtr &component) {
     root->addLast(copy);
   }
 
+  // A LOOKUP symbol arrives merged with its default selections, as QSpice
+  // places one (SchLookup.h). Its pin count is not reported: a symbol
+  // whose pins all come from its LOOKUP files gains them here by design.
+  const SchLookup::Report lookups = SchLookup::rebuildAll(tree.root());
+
   const QList<QGraphicsItem *> items = SchTreeBuilder::buildTopLevelItems(tree);
   if (items.isEmpty()) return false;
+
+  SchLookup::showWarnings(items, lookups);
+  reportLookups(lookups);
 
   // A snippet keeps its free designators; a symbol is renumbered. No
   // hotkey behind this one, so nothing to cycle: a second activation in
   // the browser replaces the placement rather than advancing it.
   beginPlacement(items, copy->getEnumID() == QPI::SCH);
   return true;
+}
+
+void SchViewInteract::reportLookups(const SchLookup::Report &report) const {
+  for (const QString &line : report.problems) qWarning().noquote() << line;
+  if (!report.problems.isEmpty()) statusMsg(report.problems.constFirst());
 }
 
 bool SchViewInteract::placeImage(const QImage &image, double unitsPerPixel) {
@@ -1925,8 +1958,13 @@ bool SchViewInteract::placeBuiltIn(QChar key, int entryIndex) {
 
   root->addLast(copy);
 
+  const SchLookup::Report lookups = SchLookup::rebuildAll(tree.root());
+
   const QList<QGraphicsItem *> items = SchTreeBuilder::buildTopLevelItems(tree);
   if (items.isEmpty()) return false;
+
+  SchLookup::showWarnings(items, lookups);
+  reportLookups(lookups);
 
   // The library file's own anchor is wherever the symbol happened to
   // sit in that file, which is meaningless here -- the placement
@@ -2382,6 +2420,31 @@ bool SchViewInteract::isPartSelected(const SchItemBase *part) const {
   for (const SelPart &selected : parts->parts())
     if (selected.item == part) return true;
   return false;
+}
+
+void SchViewInteract::flashSelectedPart(const NodePtr &partNode) {
+  if (view->scene() != nullptr)
+    for (QGraphicsItem *item : view->scene()->items()) {
+      SelFlashTarget *target = dynamic_cast<SelFlashTarget *>(item);
+      if (target == nullptr) continue;
+
+      const SchItemBase *element = dynamic_cast<const SchItemBase *>(item);
+      target->setSelFlash(partNode != nullptr && element != nullptr &&
+                          element->node() == partNode && item->isSelected());
+    }
+
+  if (const std::shared_ptr<LabelFocus> label = labelFocus())
+    label->setFlash(partNode != nullptr && label->text() != nullptr &&
+                    label->text()->node() == partNode);
+
+  if (const std::shared_ptr<PartsFocus> parts = partsFocus()) {
+    const QGraphicsItem *flashed = nullptr;
+    for (const SelPart &part : parts->parts())
+      if (partNode != nullptr && part.item != nullptr &&
+          part.item->node() == partNode)
+        flashed = part.item;
+    parts->setFlash(flashed);
+  }
 }
 
 std::shared_ptr<PartsFocus> SchViewInteract::partsFocus() const {

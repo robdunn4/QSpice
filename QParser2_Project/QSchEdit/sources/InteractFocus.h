@@ -94,6 +94,9 @@ public:
   // the focus.
   void hideDecor();
 
+  // The box drawn as a flash -- see SelFlashTarget.
+  void setFlash(bool on);
+
 protected:
   sch::render::SchItemText *label  = nullptr;
   QGraphicsItem            *box    = nullptr;
@@ -283,9 +286,14 @@ public:
   // The boxes to where the parts now are.
   void updtDecor();
 
+  // The box of the part whose item is `item` drawn as a flash -- see
+  // SelFlashTarget; null for none.
+  void setFlash(const QGraphicsItem *item);
+
 protected:
   void clearDecor();
 
   QList<SelPart>         selected;
   QList<QGraphicsItem *> boxes;
+  const QGraphicsItem   *flashItem = nullptr;
 };

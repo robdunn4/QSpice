@@ -240,6 +240,9 @@ public:
   bool isPartSelected(const sch::render::SchItemBase *part) const {
     return interact.isPartSelected(part);
   }
+  void flashSelectedPart(const NodePtr &partNode) {
+    interact.flashSelectedPart(partNode);
+  }
 
   // Attribute Order -- see SchViewInteract::showTextOrder().
   void showTextOrder(const NodePtr &symNode, const NodePtr &current) {
@@ -272,6 +275,13 @@ public:
   void setAllowOverlappingPins(bool on) {
     interact.setAllowOverlappingPins(on);
   }
+  void changeAllowOverlappingPins(bool on) {
+    interact.changeAllowOverlappingPins(on);
+  }
+  bool allowOverlappingPins() const { return interact.allowOverlappingPins(); }
+
+  // The window's Undo -- see SchViewInteract::undoStep().
+  void undoStep() { interact.undoStep(); }
 
   // Add New Attribute on a block or component -- see
   // SchViewInteract::beginAddAttribute().

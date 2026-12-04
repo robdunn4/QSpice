@@ -95,6 +95,13 @@ signals:
   void fieldEdited(const NodePtr &node, int field, const QString &oldValue,
                    const QString &newValue);
 
+  // The pointer left the pane: a brief mark on a selected part ends at
+  // once (MainWin::highlightPart()).
+  void pointerLeft();
+
+protected:
+  void leaveEvent(QEvent *event) override;
+
 private:
   void clearGrid();
   void onCurrentRowChanged(QTreeWidgetItem *current);

@@ -58,7 +58,9 @@
 #include <CodeTemplate.h>
 #include <IpcSimRun.h>
 #include <IpcViewer.h>
+#include <LookupMerge.h>
 #include <NetlistRun.h>
+#include <ProgAttr.h>
 #include <QSpiceInstall.h>
 #include <QSpicePrefs.h>
 #include <QSpiceStyle.h>
@@ -81,6 +83,7 @@
 #include "DllTools.h"
 #include "DllToolsDlg.h"
 #include "HierEntryDlg.h"
+#include "LookupMergeCmd.h"
 #include "NetlistDeps.h"
 #include "OutputPnl.h"
 #include "PaneTitleBar.h"
@@ -92,6 +95,7 @@
 #include "SchColorDlg.h"
 #include "SchConnect.h"
 #include "SchEditText.h"
+#include "SchLookup.h"
 #include "SchOmittedDlg.h"
 #include "ShortcutsDlg.h"
 #include "SymFolders.h"
@@ -224,7 +228,9 @@ MainWin::MainWin(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWin) {
 
   // Push the highlight color into the header-only template that draws
   // it -- the item classes have no route back to this Prefs object.
-  SelHiLiteStyle::color = prefs.selHiLiteColor();
+  SelHiLiteStyle::color      = prefs.selHiLiteColor();
+  SelHiLiteStyle::markColor  = prefs.partMarkColor();
+  SelHiLiteStyle::flashColor = prefs.selFlashColor();
 
   // The symbol preview has no Prefs of its own; the schematic views take
   // the wheel's direction from theirs (SchView::viewOptions()).
@@ -298,6 +304,11 @@ MainWin::MainWin(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWin) {
   };
   symOnlyActs = {ui->actSymPin, ui->actSymOverlapPins,
                  ui->actSymCopyToClipboard};
+
+  // A symbol has no simulation, so no Output panel; and the Debug menu's
+  // tools are a sheet's (Robert, 2026-12-03).
+  schOnlyActs.append(ui->actViewOutput);
+  if (debugMenuAct != nullptr) schOnlyActs.append(debugMenuAct);
 
   // The built-in symbol library. Loaded once, at startup, because every
   // schematic tab draws on the same set.
@@ -558,9 +569,11 @@ void MainWin::connectSymbolActs() {
     if (view != nullptr && !view->beginSymPinPlace()) QApplication::beep();
   });
 
-  // The symbol canvas menu's own -- see addOffMenuActs().
+  // On the Edit menu and the symbol canvas menu. An undo step
+  // (SchViewInteract::changeAllowOverlappingPins()); the check mark follows the
+  // view after any undo or redo (setDocView()).
   connect(ui->actSymOverlapPins, &QAction::toggled, this, [this](bool on) {
-    if (SchView *view = activeView()) view->setAllowOverlappingPins(on);
+    if (SchView *view = activeView()) view->changeAllowOverlappingPins(on);
   });
   connect(ui->actSymCopyToClipboard, &QAction::triggered, this,
           &MainWin::onNotImplemented);
@@ -1052,6 +1065,8 @@ SchView *MainWin::installDocView(SchView::DocType docType,
             &MainWin::onHighlightPart, Qt::UniqueConnection);
     connect(symPropsPnl, &SymPropsPnl::partChosen, this, &MainWin::onPartChosen,
             Qt::UniqueConnection);
+    connect(symPropsPnl, &SymPropsPnl::pointerLeft, this, &MainWin::endPartMark,
+            Qt::UniqueConnection);
 
     connect(symPropsPnl, &SymPropsPnl::fieldEdited, this,
             &MainWin::onSymFieldEdited, Qt::UniqueConnection);
@@ -1085,6 +1100,15 @@ SchView *MainWin::installDocView(SchView::DocType docType,
   });
   connect(view, &SchView::editStateChanged, this, &MainWin::updtUndoRedoActs);
 
+  // Undoing or redoing a change of Allow Overlapping Pins changes the
+  // option without the menu: its check mark follows.
+  connect(view->undoStack(), &QUndoStack::indexChanged, this,
+          [this, view](int) {
+            if (view != docView) return;
+            const QSignalBlocker block(ui->actSymOverlapPins);
+            ui->actSymOverlapPins->setChecked(view->allowOverlappingPins());
+          });
+
   docView = view;
   docHost->addWidget(view);
   if (bomWin != nullptr)
@@ -1097,7 +1121,13 @@ SchView *MainWin::installDocView(SchView::DocType docType,
   applyRefDesHidden();
   ui->actMarkTextAnchors->setChecked(view->docType() == SchView::DocType::Sym);
   applyTextAnchorsMarked();
-  view->setAllowOverlappingPins(ui->actSymOverlapPins->isChecked());
+  // Allow Overlapping Pins is on for every symbol opened, as in QSpice,
+  // and never saved.
+  view->setAllowOverlappingPins(true);
+  {
+    const QSignalBlocker block(ui->actSymOverlapPins);
+    ui->actSymOverlapPins->setChecked(true);
+  }
 
   // What a tab change used to trigger: the actions, the properties pane
   // and the title all follow the document.
@@ -1393,9 +1423,16 @@ bool MainWin::loadFile(const QString &path, bool demo) {
                                : sch::core::recordrules::Dest::Schematic);
   sch::core::recordrules::log(info.fileName(), omitted);
 
+  // LOOKUP symbols are rebuilt from the Repository, as QSpice does on
+  // opening a schematic (SchLookup.h).
+  SchLookup::Report lookups;
+  if (docType == SchView::DocType::Sch)
+    lookups = SchLookup::rebuildAll(res.tree.root());
+
   SchView *view = installDocView(docType, info.fileName());
 
   SchTreeBuilder::populateScene(res.tree, view->scene());
+  SchLookup::showWarnings(view->scene()->items(), lookups);
   view->zoomToFit();
 
   // Retained for the life of the document -- wrapper items hold
@@ -1429,6 +1466,12 @@ bool MainWin::loadFile(const QString &path, bool demo) {
   // without those records. Revert sets it again from the file it reads.
   view->setProperty(kOmittedOnLoadProp, !omitted.isEmpty());
   if (!omitted.isEmpty()) view->undoStack()->resetClean();
+
+  // A rebuild that changed records is a change to the document, as it is
+  // in QSpice -- which offers to save it.
+  if (!lookups.changed.isEmpty()) view->undoStack()->resetClean();
+  if (lookups.any())
+    reportLookup(lookups.problems, lookups.changed, lookups.notes);
 
   // The view's file path is set after it was installed, so the title is
   // brought up to date here -- and the Symbol Properties pane, which a
@@ -1619,7 +1662,7 @@ SymPreview *MainWin::hoveredSymPreview() const {
 void MainWin::onUndo() {
   if (SchView *currView = activeView()) {
     if (currView->textEditUndo()) return;
-    currView->undoStack()->undo();
+    currView->undoStep();
   }
 }
 
@@ -3103,12 +3146,11 @@ void MainWin::onOpenDemo() {
 
 void MainWin::addOffMenuActs() {
   // Commands on no menu of the menu bar -- the orientation commands are
-  // on the schematic's right-click menu, Allow Overlapping Pins and Copy
-  // Symbol to Clipboard on the symbol's -- added to the WINDOW, or their
+  // on the schematic's right-click menu, Copy Symbol to Clipboard on the
+  // symbol's -- added to the WINDOW, or their
   // shortcuts (Ctrl+R, ...) would never work: a QAction's shortcut only
   // fires while the action is on some visible widget.
   for (QAction *act : orientActs()) addAction(act);
-  addAction(ui->actSymOverlapPins);
   addAction(ui->actSymCopyToClipboard);
 }
 
@@ -3385,10 +3427,10 @@ void MainWin::onSchContextMenu(const QPoint &globalPos) {
 
 void MainWin::onSymContextMenu(const QPoint &globalPos) {
   // QSpice's symbol editor's, from the window's own actions: the drawing
-  // tools and Pin in its order, then Undo and Redo, Copy Symbol to
-  // Clipboard and Allow Overlapping Pins -- and the display toggles,
-  // ours, last. The 4-point arc follows the 3-point one: a symbol may
-  // hold either (Robert, 2026-11-20).
+  // tools and Pin in its order, then Undo and Redo and Copy Symbol to
+  // Clipboard; Mark Text Anchor Points; and Show Grid with Allow
+  // Overlapping Pins last. The 4-point arc follows the 3-point one: a symbol
+  // may hold either (Robert, 2026-11-20).
   QMenu menu(this);
 
   for (QAction *act :
@@ -3411,11 +3453,14 @@ void MainWin::onSymContextMenu(const QPoint &globalPos) {
   menu.addAction(ui->actUndo);
   menu.addAction(ui->actRedo);
   menu.addAction(ui->actSymCopyToClipboard);
-  menu.addAction(ui->actSymOverlapPins);
   menu.addSeparator();
 
-  menu.addAction(ui->actShowGrid);
   menu.addAction(ui->actMarkTextAnchors);
+  menu.addSeparator();
+
+  // Last, after a separator (Robert, 2026-12-03).
+  menu.addAction(ui->actShowGrid);
+  menu.addAction(ui->actSymOverlapPins);
 
   menu.exec(globalPos);
 }
@@ -3446,21 +3491,86 @@ void MainWin::onSymFieldEdited(const NodePtr &node, int field,
   if (comp == nullptr)
     comp = dynamic_cast<SchItemComp *>(currView->activeAttrSymbol());
 
+  // A new selection in a multiple-choice attribute of a placed LOOKUP
+  // symbol rebuilds the symbol (LookupMergeCmd) in the same undo step.
+  // Every LOOKUP is rebuilt, whichever attribute changed -- what QSpice
+  // settles on when the schematic is next opened.
+  const NodePtr symNode  = (node != nullptr) ? node->parent() : nullptr;
+  const NodePtr compNode = (symNode != nullptr) ? symNode->parent() : nullptr;
+  const bool    lookup =
+      field == static_cast<int>(SetSymFieldCmd::Field::TextContent) &&
+      currView->docType() == SchView::DocType::Sch && compNode != nullptr &&
+      compNode->getEnumID() == QPI::COMP &&
+      sch::progattr::parse(oldValue).kind == sch::progattr::Kind::Choice &&
+      sch::progattr::hasLookup(symNode);
+
+  if (lookup && (comp == nullptr || comp->node() != compNode)) {
+    comp = nullptr;
+    for (QGraphicsItem *item : currView->scene()->items()) {
+      SchItemComp *asComp = dynamic_cast<SchItemComp *>(item);
+      if (asComp == nullptr || asComp->node() != compNode) continue;
+      comp = asComp;
+      break;
+    }
+  }
+
+  QUndoCommand *macro =
+      (lookup && comp != nullptr) ? new QUndoCommand() : nullptr;
+
   SetSymFieldCmd *cmd =
       new SetSymFieldCmd(node, static_cast<SetSymFieldCmd::Field>(field),
-                         oldValue, newValue, comp);
+                         oldValue, newValue, comp, macro);
 
   // A symbol document's records belong to the whole drawing: its type,
   // say, decides how every pin is drawn.
   if (currView->docType() == SchView::DocType::Sym)
     cmd->setRefreshScene(currView->scene());
 
-  currView->undoStack()->push(cmd);
+  if (macro == nullptr) {
+    currView->undoStack()->push(cmd);
+    return;
+  }
+
+  macro->setText(cmd->text());
+  LookupMergeCmd *merge = new LookupMergeCmd(comp, macro);
+  currView->undoStack()->push(macro);
+
+  const QString name = SchLookup::instanceName(compNode);
+  const QString pins = merge->plan().pinCountNote(name);
+  reportLookup(merge->plan().problems(name), QStringList(),
+               pins.isEmpty() ? QStringList() : QStringList{pins});
+}
+
+void MainWin::reportLookup(const QStringList &problems,
+                           const QStringList &changed,
+                           const QStringList &notes) {
+  for (const QString &line : changed)
+    outputPnl->appendLine(OutputPnl::Console::Messages, line);
+  for (const QString &line : problems)
+    outputPnl->appendLine(OutputPnl::Console::Messages, line);
+  for (const QString &line : notes)
+    outputPnl->appendLine(OutputPnl::Console::Messages, line);
+
+  const QStringList warnings = problems + notes;
+  if (warnings.isEmpty()) return;
+
+  // Shown, as QSpice's message area shows it, when something is wrong.
+  ui->actViewOutput->setChecked(true);
+  outputPnl->showConsole(OutputPnl::Console::Messages);
+  ui->statBar->showMessage(warnings.constFirst(), 6000);
 }
 
 void MainWin::onHighlightPart(const NodePtr &partNode) {
+  highlightPart(partNode, true);
+}
+
+void MainWin::highlightPart(const NodePtr &partNode, bool markSelected) {
   SchView *currView = activeView();
   if (currView == nullptr || currView->scene() == nullptr) return;
+
+  markedPart = nullptr;
+  if (partMarkTimer != nullptr) partMarkTimer->stop();
+  currView->flashSelectedPart(nullptr);
 
   // Every pin and text in the view is told, so the previous highlight
   // clears without having to remember which one it was.
@@ -3471,7 +3581,9 @@ void MainWin::onHighlightPart(const NodePtr &partNode) {
   // child items need not follow record order.
   //
   // Not a part already SELECTED: its selection box shows which it is, and
-  // red would only hide its own color (Robert, 2026-11-20).
+  // red would only hide its own color (Robert, 2026-11-20). When
+  // `markSelected`, its selection outline flashes instead, to draw the eye
+  // (Robert, 2026-12-03).
   for (QGraphicsItem *item : currView->scene()->items()) {
     SchItemBase *part = dynamic_cast<SchItemBase *>(item);
 
@@ -3479,11 +3591,48 @@ void MainWin::onHighlightPart(const NodePtr &partNode) {
     // shows: not this pane's to switch off.
     if (part == nullptr || part->node() == nullptr) continue;
 
-    const bool lit = (partNode != nullptr && part->node() == partNode &&
-                      !currView->isPartSelected(part));
+    const bool match    = (partNode != nullptr && part->node() == partNode);
+    const bool selected = currView->isPartSelected(part);
+    const bool lit      = match && !selected;
+    if (match && selected && markSelected) markedPart = partNode;
     if (SchItemPin *pin = dynamic_cast<SchItemPin *>(part))
       pin->setHighlighted(lit);
     else if (SchItemText *text = dynamic_cast<SchItemText *>(part))
+      text->setHighlighted(lit);
+  }
+
+  if (markedPart == nullptr) return;
+
+  currView->flashSelectedPart(markedPart);
+  if (partMarkTimer == nullptr) {
+    partMarkTimer = new QTimer(this);
+    partMarkTimer->setSingleShot(true);
+    connect(partMarkTimer, &QTimer::timeout, this, &MainWin::endPartMark);
+  }
+  partMarkTimer->start(kPartMarkMs);
+}
+
+void MainWin::endPartMark() {
+  if (partMarkTimer != nullptr) partMarkTimer->stop();
+  if (markedPart == nullptr) return;
+
+  const NodePtr part = markedPart;
+  markedPart         = nullptr;
+
+  SchView *currView = activeView();
+  if (currView == nullptr || currView->scene() == nullptr) return;
+  currView->flashSelectedPart(nullptr);
+
+  // Back to what the row asks for: no mark on a part still selected; the
+  // mark on one deselected meanwhile, its row still current.
+  for (QGraphicsItem *item : currView->scene()->items()) {
+    SchItemBase *candidate = dynamic_cast<SchItemBase *>(item);
+    if (candidate == nullptr || candidate->node() != part) continue;
+
+    const bool lit = !currView->isPartSelected(candidate);
+    if (SchItemPin *pin = dynamic_cast<SchItemPin *>(candidate))
+      pin->setHighlighted(lit);
+    else if (SchItemText *text = dynamic_cast<SchItemText *>(candidate))
       text->setHighlighted(lit);
   }
 }
@@ -3502,7 +3651,7 @@ void MainWin::onPartChosen(const NodePtr        &partNode,
   // Selected now: the selection box shows it, so its red goes. It is not
   // brought back when the part is deselected -- only by clicking the row
   // again.
-  onHighlightPart(partNode);
+  highlightPart(partNode, false);
 }
 
 void MainWin::updtSymProps() {
@@ -3586,6 +3735,7 @@ void MainWin::addDebugMenu() {
   if constexpr (Version::kIsDebugBuild) {
     QMenu *debugMenu = new QMenu(tr("&Debug"), this);
     menuBar()->insertMenu(ui->menuPrefs->menuAction(), debugMenu);
+    debugMenuAct = debugMenu->menuAction();
 
     QAction *dumpAct = debugMenu->addAction(tr("Dump &Connectivity"));
     dumpAct->setObjectName(QStringLiteral("actDumpConnectivity"));
@@ -5245,6 +5395,7 @@ void MainWin::updtActsForCurrTab() {
   const bool isSym = hasDoc && currView->docType() == SchView::DocType::Sym;
   for (QAction *act : schOnlyActs) act->setVisible(!isSym);
   for (QAction *act : symOnlyActs) act->setVisible(isSym);
+  if (isSym) ui->actViewOutput->setChecked(false);
 
   // Add Text places a SPICE directive on a schematic, but a symbol's text
   // is an attribute, not a directive (Robert, 2026-11-20).
@@ -5930,6 +6081,14 @@ bool MainWin::eventFilter(QObject *watched, QEvent *event) {
 // ---------------------------------------------------------------------------
 
 void MainWin::onTglOutputPnl(bool visible) {
+  // Never for a symbol, whatever asks for it.
+  if (visible && docView != nullptr &&
+      docView->docType() == SchView::DocType::Sym) {
+    const QSignalBlocker block(ui->actViewOutput);
+    ui->actViewOutput->setChecked(false);
+    visible = false;
+  }
+
   outputPnl->setVisible(visible);
   if (!visible) return;
 
