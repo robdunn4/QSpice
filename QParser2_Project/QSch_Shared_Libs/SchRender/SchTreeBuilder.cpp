@@ -154,6 +154,11 @@ void populateScene(const ItemTree &tree, QGraphicsScene *scene) {
   for (QGraphicsItem *item : buildTopLevelItems(tree)) scene->addItem(item);
 }
 
+QGraphicsItem *buildSymbolChild(const NodePtr &node, QGraphicsItem *compItem) {
+  if (node == nullptr || compItem == nullptr) return nullptr;
+  return buildLeaf(node, compItem);
+}
+
 }   // namespace SchTreeBuilder
 
 }   // namespace sch::render

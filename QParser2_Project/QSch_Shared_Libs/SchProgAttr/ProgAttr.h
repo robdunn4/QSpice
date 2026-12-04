@@ -16,7 +16,8 @@
 //   5. LOOKUP            LOOKUP<IDX1,IDX2;SYM1,SYM2...>
 //   6. Essay             anything else -- ordinary text
 //
-// 1, 2, 3, 4 and 6 are recognized so far. A malformed 2, 3 or 4 parses
+// 1, 2, 3, 4 and 6 are recognized here; 5 has its own parser,
+// parseLookup() in LookupMerge.h. A malformed 2, 3 or 4 parses
 // as a Named Attribute whose value is everything between the angle
 // brackets, so the text shows as it is and says something is wrong.
 //
@@ -55,6 +56,11 @@ struct ProgAttr {
   QString value;       // "2K", Integer's "200", Float's "4.7k" -- may be
                        // empty
   QString description; // "Resistor Value" -- may be empty
+
+  // A C data type written before the name, as a DLL symbol's attributes
+  // may have one: "char*" for "char* FilterType=<(LP),HP,BP>". Empty if
+  // none. `name` never includes it.
+  QString dataType;
 
   // The range of an Integer or a Float, inclusive -- MIN <= MAX always: a
   // form whose MIN is above its MAX is not one (see parse()). The text is
@@ -134,7 +140,9 @@ struct ProgAttr {
 // Essay, as in QSpice, which simply does not match a near miss:
 //
 //   - NAME: everything before the first '=', at least one character, with
-//     no white space and no '<' or '>'
+//     no white space and no '<' or '>' -- except that a C data type may
+//     come first, separated by white space ("char* FilterType",
+//     "unsigned int Count"); it is kept in `dataType`
 //   - then '<' at once -- "Value = <val>" is Essay
 //   - VALUE: up to the '>' that closes that '<'. A '<' inside the value
 //     opens a nested pair that needs its own '>', so a value of "<1k>"

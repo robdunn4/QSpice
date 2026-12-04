@@ -36,6 +36,12 @@ QList<QGraphicsItem *> buildTopLevelItems(const ItemTree &tree);
 
 void populateScene(const ItemTree &tree, QGraphicsScene *scene);
 
+// Builds the wrapper for one record of a component's symbol and makes it
+// a child of `compItem`, as the component's other children are built --
+// for a record added to a component already in the scene (a LOOKUP
+// merge). nullptr for a record that has no wrapper.
+QGraphicsItem *buildSymbolChild(const NodePtr &node, QGraphicsItem *compItem);
+
 }   // namespace SchTreeBuilder
 
 }   // namespace sch::render

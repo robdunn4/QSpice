@@ -1,7 +1,7 @@
 #include "SchItemPin.h"
 #include "SchItemNet.h"
 #include "SchItemRect.h"
-#include "SelHiLiteItem.h" // SelHiLiteStyle::suppressed
+#include "SelHiLiteItem.h" // SelHiLiteStyle
 
 #include <QGraphicsScene>
 #include <QPainter>
@@ -450,7 +450,7 @@ void SchItemPin::paint(QPainter *painter, const QStyleOptionGraphicsItem *,
 
     if (highlighted && !SelHiLiteStyle::suppressed) {
       painter->setPen(Qt::NoPen);
-      painter->setBrush(QColor(Qt::red));
+      painter->setBrush(SelHiLiteStyle::markColor);
       painter->drawRect(box);
     } else {
       painter->setPen(pen);
@@ -474,7 +474,7 @@ void SchItemPin::paint(QPainter *painter, const QStyleOptionGraphicsItem *,
     const double floorHalf = (scale > 0.0) ? (kHighlightBoxPx / scale) : 0.0;
     const double half      = qMax(floorHalf, kHighlightBoxUnits);
 
-    painter->setBrush(QColor(Qt::red));
+    painter->setBrush(SelHiLiteStyle::markColor);
     painter->drawRect(
         QRectF(center.x() - half, center.y() - half, half * 2, half * 2));
   } else {

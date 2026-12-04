@@ -1,4 +1,6 @@
 #pragma once
+#include <QString>
+
 #include <ItemCmp.h>
 
 #include "SchItemBase.h"
@@ -39,6 +41,13 @@ public:
   bool           isElectrical() const override { return true; }
   QList<QPointF> connectionPoints() const override;
 
+  // A LOOKUP that could not be resolved (LookupMerge.h): the component
+  // shows a red "!" badge at the top right of its body and gives
+  // `warning` as its tooltip, as QSpice marks such a symbol. Empty clears
+  // it.
+  void           setLookupWarning(const QString &warning);
+  const QString &lookupWarning() const noexcept { return lookupWarning_; }
+
 protected:
   void paint(QPainter *painter, const QStyleOptionGraphicsItem *option,
       QWidget *widget) override;
@@ -53,6 +62,10 @@ protected:
   // Pin 0 and pin 1 in this component's own coordinates, or false when
   // the symbol does not have two pins.
   bool firstTwoPins(Point &p0, Point &p1) const;
+
+  void paintLookupBadge(QPainter *painter) const;
+
+  QString lookupWarning_;
 
 private:
   ItemCmpPtr item_;

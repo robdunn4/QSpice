@@ -9,9 +9,12 @@
 #include "SchItemWire.h"
 #include "SchPen.h"
 
+#include <QColor>
 #include <QPainter>
+#include <QPen>
 #include <QTransform>
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -238,8 +241,52 @@ bool SchItemComp::firstTwoPins(Point &p0, Point &p1) const {
   return true;
 }
 
+void SchItemComp::setLookupWarning(const QString &warning) {
+  if (warning == lookupWarning_) return;
+
+  lookupWarning_ = warning;
+  setToolTip(warning);
+  update();
+}
+
+// Drawn in DEVICE pixels, so it is the same size and upright at any zoom,
+// rotation or mirror -- and inside the body's corner, so it stays within
+// what the component reports as its bounds.
+void SchItemComp::paintLookupBadge(QPainter *painter) const {
+  if (lookupWarning_.isEmpty()) return;
+
+  const Rect   body = getRect();
+  const QRectF local(QPointF(body.left, body.bottom),
+                     QPointF(body.right, body.top));
+  const QRectF device = painter->transform().mapRect(local.normalized());
+  if (device.isEmpty()) return;
+
+  constexpr double kRadius = 7.0;
+  const double     radius =
+      std::min(kRadius, std::min(device.width(), device.height()) / 2.0);
+  const QPointF center(device.right() - radius, device.top() + radius);
+
+  painter->save();
+  painter->resetTransform();
+  painter->setRenderHint(QPainter::Antialiasing, true);
+  painter->setPen(Qt::NoPen);
+  painter->setBrush(QColor(220, 30, 30));
+  painter->drawEllipse(center, radius, radius);
+
+  QPen bar(Qt::white);
+  bar.setWidthF(std::max(1.5, radius / 3.5));
+  bar.setCapStyle(Qt::RoundCap);
+  painter->setPen(bar);
+  painter->drawLine(QPointF(center.x(), center.y() - radius * 0.55),
+                    QPointF(center.x(), center.y() + radius * 0.15));
+  painter->drawPoint(QPointF(center.x(), center.y() + radius * 0.5));
+  painter->restore();
+}
+
 void SchItemComp::paint(QPainter *painter, const QStyleOptionGraphicsItem *,
                         QWidget *) {
+  paintLookupBadge(painter);
+
   // --- Stuffed with a JUMPER ---
   //
   // The part is not fitted; a link is soldered across instead. So the

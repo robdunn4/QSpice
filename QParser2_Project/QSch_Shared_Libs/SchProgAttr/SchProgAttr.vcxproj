@@ -15,10 +15,12 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="LookupMerge.h" />
     <ClInclude Include="ProgAttr.h" />
     <ClInclude Include="SchProgAttrVersion.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="LookupMerge.cpp" />
     <ClCompile Include="ProgAttr.cpp" />
     <ClCompile Include="SchProgAttrVersion.cpp" />
   </ItemGroup>
@@ -115,6 +117,7 @@
       <ConformanceMode>true</ConformanceMode>
       <TreatAngleIncludeAsExternal>true</TreatAngleIncludeAsExternal>
       <ExternalWarningLevel>TurnOffAllWarnings</ExternalWarningLevel>
+      <AdditionalIncludeDirectories>$(SolutionDir)QParser2_Shared_Lib</AdditionalIncludeDirectories>
     </ClCompile>
     <Lib>
       <LinkLibraryDependencies>false</LinkLibraryDependencies>
@@ -132,6 +135,7 @@
       <PreprocessorDefinitions>_DISABLE_STRING_ANNOTATION;_DISABLE_VECTOR_ANNOTATION;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <TreatAngleIncludeAsExternal>true</TreatAngleIncludeAsExternal>
       <ExternalWarningLevel>TurnOffAllWarnings</ExternalWarningLevel>
+      <AdditionalIncludeDirectories>$(SolutionDir)QParser2_Shared_Lib</AdditionalIncludeDirectories>
     </ClCompile>
     <Lib>
       <LinkLibraryDependencies>false</LinkLibraryDependencies>
@@ -149,6 +153,7 @@
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <TreatAngleIncludeAsExternal>true</TreatAngleIncludeAsExternal>
       <ExternalWarningLevel>TurnOffAllWarnings</ExternalWarningLevel>
+      <AdditionalIncludeDirectories>$(SolutionDir)QParser2_Shared_Lib</AdditionalIncludeDirectories>
     </ClCompile>
     <Lib>
       <LinkLibraryDependencies>false</LinkLibraryDependencies>

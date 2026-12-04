@@ -26,6 +26,16 @@ struct SelHiLiteStyle {
   // only applies if that never happens.
   static inline QColor color = QColor(0, 170, 0);
 
+  // The outline's width in device pixels, and its width while flashing.
+  static inline int width      = 2;
+  static inline int flashWidth = 3;
+
+  // The mark on a pin or attribute whose Symbol Properties row is current
+  // (SchItemPin, SchItemText), and the brief flash of a selected one's
+  // outline (SelFlashTarget). Overwritten from Prefs at startup.
+  static inline QColor markColor  = QColor(255, 0, 0);
+  static inline QColor flashColor = QColor(255, 0, 0);
+
   // Gap between the element's own bounding box and the highlight
   // outline, in DEVICE pixels, so it looks the same at any zoom.
   static inline double marginPixels = 3.0;
@@ -43,6 +53,17 @@ struct SelHiLiteStyle {
   // selection outlines, the highlighted pin -- is drawn. Set and cleared
   // by SchRenderSource::renderSceneForPrint(); painting is single-threaded.
   static inline bool suppressed = false;
+};
+
+// A selection outline that can flash: drawn for a moment in
+// SelHiLiteStyle::flashColor, a little wider, to draw the eye to a part
+// already selected (MainWin, from Symbol Properties). Not a template, so a
+// caller holding a plain QGraphicsItem can reach it with dynamic_cast.
+class SelFlashTarget {
+public:
+  virtual ~SelFlashTarget() = default;
+
+  virtual void setSelFlash(bool on) = 0;
 };
 
 // Mix-in that draws a rectangular outline around a selected item,
@@ -69,9 +90,16 @@ struct SelHiLiteStyle {
 // offset outside the element reads clearly for every element type,
 // including thin and line-like ones that a tight outline would hug
 // invisibly.
-template <typename BaseItem> class SelHiLiteItem : public BaseItem {
+template <typename BaseItem>
+class SelHiLiteItem : public BaseItem, public SelFlashTarget {
 public:
   using BaseItem::BaseItem;
+
+  void setSelFlash(bool on) override {
+    if (selFlash == on) return;
+    selFlash = on;
+    this->update();
+  }
 
   // Reserves room for the outline, which sits OUTSIDE the wrapped
   // item's own bounding box. Painting beyond boundingRect() leaves
@@ -147,14 +175,17 @@ protected:
                            SelHiLiteStyle::maxSceneMargin)
                 : SelHiLiteStyle::maxSceneMargin;
 
-    QPen pen(SelHiLiteStyle::color, 2);
-    pen.setCosmetic(true); // constant 2px outline at any zoom
+    QPen pen(selFlash ? SelHiLiteStyle::flashColor : SelHiLiteStyle::color,
+             selFlash ? SelHiLiteStyle::flashWidth : SelHiLiteStyle::width);
+    pen.setCosmetic(true); // a constant width in pixels at any zoom
     painter->setPen(pen);
     painter->setBrush(Qt::NoBrush);
     painter->drawRect(baseRect().adjusted(-margin, -margin, margin, margin));
 
     painter->restore();
   }
+
+  bool selFlash = false; // see SelFlashTarget
 };
 
 } // namespace sch::render

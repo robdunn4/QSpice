@@ -24,6 +24,53 @@ bool validName(const QString &name) {
   return true;
 }
 
+// Splits a C data type off the front of an attribute's name: "char*
+// FilterType" leaves "FilterType" in `name` and "char*" in `dataType`;
+// "char *FilterType" is the same. A name with no white space has no type
+// and is left alone. The type is made of C's own type words (bool, char,
+// short, int, long, float, double, signed, unsigned, const), optionally
+// followed by asterisks -- so "My Value" is NOT a typed name. False if
+// what precedes the name is not such a type.
+bool splitDataType(QString &name, QString &dataType) {
+  dataType.clear();
+
+  static const QRegularExpression kSpace(QStringLiteral("\\s"));
+  const QString                   trimmed = name.trimmed();
+  const qsizetype                 space   = trimmed.lastIndexOf(kSpace);
+  if (space < 0) return true;
+
+  QString typePart = trimmed.left(space).trimmed();
+  QString bare     = trimmed.mid(space + 1);
+
+  while (bare.startsWith(QLatin1Char('*'))) {
+    typePart += QLatin1Char('*');
+    bare.remove(0, 1);
+  }
+
+  int stars = 0;
+  while (typePart.endsWith(QLatin1Char('*'))) {
+    ++stars;
+    typePart.chop(1);
+  }
+
+  static const QStringList kWords = {
+      QStringLiteral("bool"),     QStringLiteral("char"),
+      QStringLiteral("short"),    QStringLiteral("int"),
+      QStringLiteral("long"),     QStringLiteral("float"),
+      QStringLiteral("double"),   QStringLiteral("signed"),
+      QStringLiteral("unsigned"), QStringLiteral("const")};
+
+  const QStringList words =
+      typePart.simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts);
+  if (words.isEmpty()) return false;
+  for (const QString &word : words)
+    if (!kWords.contains(word)) return false;
+
+  dataType = words.join(QLatin1Char(' ')) + QString(stars, QLatin1Char('*'));
+  name     = bare;
+  return true;
+}
+
 // A whole number as written in a range: optional sign, then digits only.
 bool parseWhole(const QString &text, qint64 &value) {
   bool ok = false;
@@ -381,7 +428,12 @@ ProgAttr parse(const QString &text) {
   const qsizetype open = equals + 1;
   if (open >= text.size() || text.at(open) != QLatin1Char('<')) return attr;
 
-  const QString name = text.left(equals);
+  // A DLL symbol's attribute may carry a C data type before its name
+  // ("char* FilterType=<(LP),HP,BP>", "bool EnablePin=<(false),true>"):
+  // the type is kept apart, and the name is the word after it.
+  QString name = text.left(equals);
+  QString dataType;
+  if (!splitDataType(name, dataType)) return attr;
   if (!validName(name)) return attr;
 
   // The '>' that balances the opening '<'.
@@ -407,6 +459,7 @@ ProgAttr parse(const QString &text) {
 
   attr.kind        = Kind::Named;
   attr.name        = name;
+  attr.dataType    = dataType;
   attr.value       = text.mid(open + 1, close - open - 1);
   attr.description = text.mid(close + 1);
   attr.valueStart  = toInt(open + 1);

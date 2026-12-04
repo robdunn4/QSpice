@@ -4,6 +4,8 @@
 
 2026.11.21 &mdash; Moved code from QSchView into the shared library in anticipation of QSchEdit project.  Also changed #includes to use <> instead of "" where appropriate (to correct an early project oversight).
 
+2026.12.03 &mdash; SchProgAttr now merges LOOKUP symbols and depends on QParser2.  Its project needs `$(SolutionDir)QParser2_Shared_Lib` in Additional Include Directories.
+
 These libraries require Qt 6 (built against Qt 6.11.2, MSVC, x64).
 
 <table>
@@ -22,8 +24,8 @@ These libraries require Qt 6 (built against Qt 6.11.2, MSVC, x64).
   <tr valign="top">
     <td valign="top">SchProgAttr</td>
     <td valign="top">Core</td>
-    <td valign="top">Programmable Attributes: taking a symbol attribute's text apart (<code>NAME=&lt;VALUE&gt;DESCRIPTION</code> and, later, QSpice's other forms), what it displays as, and its text with a new value</td>
-    <td valign="top">&mdash;</td>
+    <td valign="top">Programmable Attributes: taking a symbol attribute's text apart (<code>NAME=&lt;VALUE&gt;DESCRIPTION</code>, with an optional C data type before the name), what it displays as, and its text with a new value; LOOKUP attributes and merging the second-level symbols they select</td>
+    <td valign="top">QParser2</td>
   </tr>
   <tr valign="top">
     <td valign="top">SchLink</td>
