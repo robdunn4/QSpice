@@ -4,6 +4,7 @@
     <BuildType Name="Debug BOM" />
     <BuildType Name="Debug QSCH" />
     <BuildType Name="Debug QSYM" />
+    <BuildType Name="Debug-ASan" />
     <BuildType Name="QtDeploy" />
     <BuildType Name="Release" />
     <Platform Name="x64" />
@@ -26,6 +27,83 @@
     <BuildType Solution="Debug|x64" Project="Debug QSCH" />
     <Build Solution="Debug BOM|x64" Project="false" />
   </Project>
+  <Project Path="QSchEdit/QSchEdit.vcxproj" Id="5b9d58ab-a0d0-4125-9784-d2a1500db831">
+    <BuildType Solution="Debug BOM|*" Project="Debug" />
+    <BuildType Solution="Debug QSCH|*" Project="Debug" />
+    <BuildType Solution="Debug QSYM|*" Project="Debug" />
+    <BuildType Solution="QtDeploy|*" Project="Debug-ASan" />
+    <Platform Project="x64" />
+  </Project>
+  <Project Path="QSchToolScan/QSchToolScan.vcxproj" Id="f54ef9e7-f20f-4009-92ef-67cfefe87ec5">
+    <BuildType Solution="Debug BOM|*" Project="Debug" />
+    <BuildType Solution="Debug QSCH|*" Project="Debug" />
+    <BuildType Solution="Debug QSYM|*" Project="Debug" />
+    <BuildType Solution="Debug-ASan|*" Project="Debug" />
+    <BuildType Solution="QtDeploy|*" Project="Debug" />
+  </Project>
+  <Project Path="QSchView/QSchView.vcxproj" Id="5ce57aaf-052c-4430-a886-a81cd1404282">
+    <BuildType Solution="Debug BOM|*" Project="Debug" />
+    <BuildType Solution="Debug QSCH|*" Project="Debug" />
+    <BuildType Solution="Debug QSYM|*" Project="Debug" />
+    <BuildType Solution="QtDeploy|*" Project="Debug-ASan" />
+    <Platform Project="x64" />
+  </Project>
+  <Project Path="QSchViewCon/QSchViewCon.vcxproj" Id="76538b72-45af-4fab-b78f-32a4ff0c9a19">
+    <BuildType Solution="Debug BOM|*" Project="Debug" />
+    <BuildType Solution="Debug QSCH|*" Project="Debug" />
+    <BuildType Solution="Debug QSYM|*" Project="Debug" />
+    <BuildType Solution="QtDeploy|*" Project="Debug-ASan" />
+    <Platform Project="x64" />
+  </Project>
+  <Project Path="QSch_Shared_Libs/SchApp/SchApp.vcxproj" Id="79b321ad-1109-4416-a72b-fd43b8d317b9">
+    <BuildType Solution="Debug BOM|*" Project="Debug" />
+    <BuildType Solution="Debug QSCH|*" Project="Debug" />
+    <BuildType Solution="Debug QSYM|*" Project="Debug" />
+    <BuildType Solution="QtDeploy|*" Project="Debug-ASan" />
+    <Platform Project="x64" />
+  </Project>
+  <Project Path="QSch_Shared_Libs/SchCodeGen/SchCodeGen.vcxproj" Id="8dc9507d-3f73-4916-a73f-5e67f6b3ec38">
+    <BuildType Solution="Debug BOM|*" Project="Debug" />
+    <BuildType Solution="Debug QSCH|*" Project="Debug" />
+    <BuildType Solution="Debug QSYM|*" Project="Debug" />
+    <BuildType Solution="QtDeploy|*" Project="Debug-ASan" />
+    <Platform Project="x64" />
+  </Project>
+  <Project Path="QSch_Shared_Libs/SchCore/SchCore.vcxproj" Id="a6930b75-e009-4c82-a40f-6a172d581a32">
+    <BuildType Solution="Debug BOM|*" Project="Debug" />
+    <BuildType Solution="Debug QSCH|*" Project="Debug" />
+    <BuildType Solution="Debug QSYM|*" Project="Debug" />
+    <BuildType Solution="QtDeploy|*" Project="Debug-ASan" />
+    <Platform Project="x64" />
+  </Project>
+  <Project Path="QSch_Shared_Libs/SchLink/SchLink.vcxproj" Id="cca5ac5d-9b8a-457c-9c5b-6165466c6a5a">
+    <BuildType Solution="Debug BOM|*" Project="Debug" />
+    <BuildType Solution="Debug QSCH|*" Project="Debug" />
+    <BuildType Solution="Debug QSYM|*" Project="Debug" />
+    <BuildType Solution="QtDeploy|*" Project="Debug-ASan" />
+    <Platform Project="x64" />
+  </Project>
+  <Project Path="QSch_Shared_Libs/SchOutput/SchOutput.vcxproj" Id="7c9b88b8-0a89-45e1-8c67-86109d2787ea">
+    <BuildType Solution="Debug BOM|*" Project="Debug" />
+    <BuildType Solution="Debug QSCH|*" Project="Debug" />
+    <BuildType Solution="Debug QSYM|*" Project="Debug" />
+    <BuildType Solution="QtDeploy|*" Project="Debug-ASan" />
+    <Platform Project="x64" />
+  </Project>
+  <Project Path="QSch_Shared_Libs/SchProgAttr/SchProgAttr.vcxproj" Id="215f5b76-f2b6-4bfe-a383-59cd5b7accd0">
+    <BuildType Solution="Debug BOM|*" Project="Debug" />
+    <BuildType Solution="Debug QSCH|*" Project="Debug" />
+    <BuildType Solution="Debug QSYM|*" Project="Debug" />
+    <BuildType Solution="QtDeploy|*" Project="Debug-ASan" />
+    <Platform Project="x64" />
+  </Project>
+  <Project Path="QSch_Shared_Libs/SchRender/SchRender.vcxproj" Id="4a4c18b6-6da1-4159-9e9e-c1e61f25fe9e">
+    <BuildType Solution="Debug BOM|*" Project="Debug" />
+    <BuildType Solution="Debug QSCH|*" Project="Debug" />
+    <BuildType Solution="Debug QSYM|*" Project="Debug" />
+    <BuildType Solution="QtDeploy|*" Project="Debug-ASan" />
+    <Platform Project="x64" />
+  </Project>
   <Project Path="QSymGen/QSymGen.vcxproj" Id="bb1df6af-4647-449f-99a1-8f82cf3c2dfa">
     <BuildType Solution="Debug BOM|*" Project="Debug" />
     <BuildType Solution="Debug QSCH|*" Project="Debug" />
@@ -45,11 +123,5 @@
     <BuildType Solution="Debug QSCH|*" Project="Debug" />
     <BuildType Solution="Debug QSYM|*" Project="Debug" />
     <BuildType Solution="QtDeploy|*" Project="Debug" />
-  </Project>
-  <Project Path="QtDemo/QtDemo.vcxproj" Id="7d9fb2f5-0ec0-4dcb-aba4-781b18474f19">
-    <BuildType Solution="Debug BOM|*" Project="Debug" />
-    <BuildType Solution="Debug QSCH|*" Project="Debug" />
-    <BuildType Solution="Debug QSYM|*" Project="Debug" />
-    <Platform Project="x64" />
   </Project>
 </Solution>
