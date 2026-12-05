@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings and Log Files - QSchView Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Settings and Log Files</h1>
+<h2>QSchView.ini</h2>
+<p>QSchView keeps its settings in QSchView.ini beside QSchView.exe. It is written the first time QSchView runs with every setting present so each can be found and changed by hand:</p>
+<pre>MinScale=[]   // default: 0.02
+MaxScale=40   // default: 20</pre>
+<p>[] means &ldquo;the default&rdquo;; any other value overrides it. Close every QSchView window before editing the file.</p>
+<table class="grid" border="1" cellspacing="0" cellpadding="4"><tr><th>Section</th><th>Holds</th></tr><tr><td valign="top">[QSpice]</td><td valign="top">QInstallDirKey: Where in the registry QSpice keeps its settings. Leave it unless QSpice is installed unusually.</td></tr><tr><td valign="top">[View]</td><td valign="top">MinScale, MaxScale: The zoom limits, in pixels per schematic unit. NewViewWidth: Schematic units across an empty view. ShowResistorOrientation: Show Resistor Polarity.</td></tr><tr><td valign="top">[Colors]</td><td valign="top">Colors and sizes by QSpice&rsquo;s own names (see <a href="colors.html">Colors</a>).</td></tr><tr><td valign="top">[Print]</td><td valign="top">The printing defaults and the header/footer text. Written by Options &gt; Printing Defaults and Headers/Footers.</td></tr><tr><td valign="top">[Export]</td><td valign="top">SvgMinLineWidthMm: The thinnest line in SVG exports.</td></tr><tr><td valign="top">[Log]</td><td valign="top">MaxSizeKB: The log file&rsquo;s size limit; 0 (the default) means no log file (see QSchView.log below).</td></tr><tr><td valign="top">[Files]</td><td valign="top">MaxRecentFiles: How many files File &gt; Open Recent lists, 1 to 99.</td></tr><tr><td valign="top">[RecentFiles]</td><td valign="top">The recently used files list.</td></tr><tr><td valign="top">[Window]</td><td valign="top">The window&rsquo;s size and position.</td></tr></table>
+<h2>Help files</h2>
+<p>This help is the QSchView_Help folder beside QSchView.exe, shown in your web browser. QSchView_Help.html, also beside QSchView.exe, opens it from Explorer.</p>
+<h2>QSchView.log</h2>
+<p>QSchView can keep a log, QSchView.log, beside QSchView.exe: What was opened, printed, exported, records left out, and any problems. It is off by default, so nothing builds up beside the program. Turn it on when you need it, usually to report a problem:</p>
+<ol>
+<li>Close every QSchView window.</li>
+<li>In QSchView.ini, under [Log], set MaxSizeKB=1024 (any size in KB; 64 is the smallest used).</li>
+<li>Start QSchView and do again whatever went wrong.</li>
+<li>Send QSchView.log with your report (see <a href="project.html">The Project</a>).</li>
+<li>Set MaxSizeKB=[] again to turn the log off.</li>
+</ol>
+<p>Every window adds to the same file; each line carries the time and the process number. When the file passes MaxSizeKB, it is renamed QSchView.log.old (replacing any older one) and a new log is started.</p>
+</main>
+</body>
+</html>

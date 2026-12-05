@@ -16,6 +16,7 @@
 #include <QFileInfo>
 #include <QGraphicsItem>
 #include <QGraphicsScene>
+#include <QHash>
 #include <QIcon>
 #include <QKeySequence>
 #include <QLabel>
@@ -37,9 +38,11 @@
 
 #include <AboutBox.h>
 #include <AppIcon.h>
+#include <ContextHelp.h>
 #include <HierOpen.h>
 #include <ItemTreeIO.h>
 #include <SchHeaderFooterDlg.h>
+#include <SchHelpRequest.h>
 #include <SchHierBlock.h>
 #include <SchItemBase.h>
 #include <SchPrint.h>
@@ -100,6 +103,19 @@ ViewerWin::ViewerWin(ViewerPrefs &prefs, QWidget *parent)
 
   buildMenus();
   buildToolBar();
+
+  // Help, however it is asked for -- a dialog's Help button, F1 -- opens
+  // a page here (SchCore's SchHelpRequest.h). Set before any dialog is
+  // made: a dialog shows its Help button only if help is offered. Once
+  // per program -- each window is a process of its own.
+  sch::core::setHelpHandler(
+      [this](const QString &helpId) { showHelp(helpId); });
+
+  // F1 opens the page for where it is pressed (SchApp's ContextHelp.h):
+  // this window's, unless a dialog or a control nearer the focus has its
+  // own.
+  setProperty(sch::app::kHelpIdProperty, QStringLiteral("main.window"));
+  sch::app::F1Filter::install();
 
   const QByteArray geometry = prefs.windowGeometry();
   if (geometry.isEmpty() || !restoreGeometry(geometry)) resize(1000, 700);
@@ -189,10 +205,12 @@ void ViewerWin::buildMenus() {
 
   helpMenu->addSeparator();
 
+  // F1 is shown here but handled by SchApp's F1Filter, which also takes
+  // it inside dialogs.
   actHelp = helpMenu->addAction(
       ViewerIcons::help(),
-      tr("%1 &Help (PDF)").arg(QString::fromLatin1(Version::kProgramName)),
-      this, &ViewerWin::onHelp);
+      tr("%1 &Help").arg(QString::fromLatin1(Version::kProgramName)), this,
+      &ViewerWin::onHelp);
   actHelp->setShortcut(QKeySequence::HelpContents);
 }
 
@@ -669,32 +687,48 @@ void ViewerWin::onHeaderFooter() {
   stored.save();
 }
 
-void ViewerWin::onHelp() {
-  // The help is one PDF, shown in whatever reads PDFs on this machine:
-  // beside the program, or in a debug build two folders above it -- see
-  // ViewerPrefs::helpFilePath().
-  const QString path       = ViewerPrefs::helpFilePath();
-  const QString nativePath = QDir::toNativeSeparators(path);
+void ViewerWin::onHelp() { showHelp(sch::app::contextId(this)); }
+
+QString ViewerWin::helpPage(const QString &helpId) {
+  // The help IDs QSchView uses, and the page for each (Maintaining_Help.md).
+  // Any other ID, or none, opens the start page.
+  static const QHash<QString, QString> pages = {
+      {QStringLiteral("main.window"), QStringLiteral("mainwindow.html")},
+      {QStringLiteral("print.dialog"), QStringLiteral("printing.html")},
+      {QStringLiteral("print.defaults"), QStringLiteral("printdefaults.html")},
+      {QStringLiteral("print.headerFooter"),
+       QStringLiteral("headerfooter.html")},
+  };
+  return pages.value(helpId, QStringLiteral("index.html"));
+}
+
+void ViewerWin::showHelp(const QString &helpId) {
+  // The page in whatever browser opens .html files. No dialog can block a
+  // browser, and every QSchView window shares it.
+  const QString folder = ViewerPrefs::helpFolder();
   const QString title =
       tr("%1 Help").arg(QString::fromLatin1(Version::kProgramName));
 
+  QString path = QDir(folder).filePath(helpPage(helpId));
+  if (!QFileInfo::exists(path))
+    path = QDir(folder).filePath(QStringLiteral("index.html"));
   if (!QFileInfo::exists(path)) {
-    qInfo().noquote() << "Help not found:" << nativePath;
+    qInfo().noquote() << "Help not found:" << QDir::toNativeSeparators(folder);
     QMessageBox::information(
         this, title,
-        tr("The help document was not found. It should be:\n\n%1")
-            .arg(nativePath));
+        tr("The help was not found. It should be the folder:\n\n%1")
+            .arg(QDir::toNativeSeparators(folder)));
     return;
   }
 
   if (QDesktopServices::openUrl(QUrl::fromLocalFile(path))) return;
 
   // Found, but nothing on this machine opened it.
-  qWarning().noquote() << "Help could not be opened:" << nativePath;
+  qWarning().noquote() << "Help could not be opened:"
+                       << QDir::toNativeSeparators(path);
   QMessageBox::warning(this, title,
-                       tr("Could not open the help document. Is a PDF viewer "
-                          "installed?\n\n%1")
-                           .arg(nativePath));
+                       tr("Could not open the help in a web browser:\n\n%1")
+                           .arg(QDir::toNativeSeparators(path)));
 }
 
 void ViewerWin::onAbout() {

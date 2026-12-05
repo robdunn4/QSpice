@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Header and Footer - QSchView Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Header and Footer</h1>
+<p>The Header and Footer dialog opens from the Print dialog&rsquo;s Configure&hellip; and from Options &gt; Headers/Footers&hellip;, where it changes the default text.</p>
+<p>From the Print dialog&rsquo;s Configure&hellip;, if you change the text, QSchView asks whether to make it the default:</p>
+<ul>
+<li><b>Yes:</b> Use it for this print and keep it as the default.</li>
+<li><b>No:</b> Use it for this print only.</li>
+<li><b>Cancel:</b> Go back to editing.</li>
+</ul>
+<p class="fig"><img src="images/HeaderFooterDlg.png"><br><span class="cap">The Header and Footer dialog.</span></p>
+<p>Each band has three slots: Left, Center, and Right. A slot holds ordinary text and fields, names in braces that are replaced when each page prints. Insert adds a field at the cursor; the Sample shows the result for the current schematic as you type.</p>
+<table class="grid" border="1" cellspacing="0" cellpadding="4"><tr><th>Field</th><th>Becomes</th><th>Example</th></tr><tr><td valign="top">{path}</td><td valign="top">The schematic&rsquo;s full path.</td><td valign="top">C:\Dev\Amp\Amp.qsch</td></tr><tr><td valign="top">{name}</td><td valign="top">The file name only.</td><td valign="top">Amp.qsch</td></tr><tr><td valign="top">{folder}</td><td valign="top">The folder only.</td><td valign="top">C:\Dev\Amp</td></tr><tr><td valign="top">{title}</td><td valign="top">The schematic&rsquo;s name.</td><td valign="top">Amp.qsch</td></tr><tr><td valign="top">{modified}</td><td valign="top">The file&rsquo;s last-modified date and time.</td><td valign="top">10/5/2026 3:42 PM</td></tr><tr><td valign="top">{printed}</td><td valign="top">The date and time of printing.</td><td valign="top">10/5/2026 3:42 PM</td></tr><tr><td valign="top">{page}</td><td valign="top">This page&rsquo;s number.</td><td valign="top">2</td></tr><tr><td valign="top">{pages}</td><td valign="top">The number of pages printed.</td><td valign="top">6</td></tr><tr><td valign="top">{row}, {col}</td><td valign="top">This page&rsquo;s row and column in the page grid.</td><td valign="top">1, 2</td></tr><tr><td valign="top">{pageinfo}</td><td valign="top">Page 2 of 6, plus the row and column when tiled; empty for one page.</td><td valign="top">Page 2 of 6 (row 1, column 2)</td></tr><tr><td valign="top">{printer}</td><td valign="top">The printer&rsquo;s name or PDF file.</td><td valign="top">HP LaserJet M404</td></tr><tr><td valign="top">{scale}</td><td valign="top">The scale the page is printed at.</td><td valign="top">25.4 mm (1.00 inch) per 1000 units</td></tr><tr><td valign="top">{user}</td><td valign="top">Your Windows user name.</td><td valign="top">Robert</td></tr></table>
+<p>Field names are not case-sensitive.</p>
+<h2>Dates and times</h2>
+<p>{modified} and {printed} take a format after a colon. With none, they use Windows&rsquo; short date and time.</p>
+<table class="grid" border="1" cellspacing="0" cellpadding="4"><tr><th>Format</th><th>Gives</th><th>Example</th></tr><tr><td valign="top">(none) or short</td><td valign="top">Windows&rsquo; short date and time.</td><td valign="top">10/5/2026 3:42 PM</td></tr><tr><td valign="top">long</td><td valign="top">Windows&rsquo; long date and time.</td><td valign="top">Monday, October 5, 2026 3:42:07 PM</td></tr><tr><td valign="top">iso</td><td valign="top">Year-month-day, 24-hour time.</td><td valign="top">2026-10-05 15:42:07</td></tr><tr><td valign="top">date</td><td valign="top">The short date only.</td><td valign="top">10/5/2026</td></tr><tr><td valign="top">time</td><td valign="top">The short time only.</td><td valign="top">3:42 PM</td></tr></table>
+<p>Anything else is a pattern built from these codes:</p>
+<table class="grid" border="1" cellspacing="0" cellpadding="4"><tr><th>Code</th><th>Means</th><th>Code</th><th>Means</th></tr><tr><td valign="top">yyyy / yy</td><td valign="top">Year, 4 or 2 digits.</td><td valign="top">H / HH</td><td valign="top">Hour, 24-hour.</td></tr><tr><td valign="top">M / MM</td><td valign="top">Month number.</td><td valign="top">h / hh</td><td valign="top">Hour, 12-hour (with AP).</td></tr><tr><td valign="top">MMM / MMMM</td><td valign="top">Month, short or full name.</td><td valign="top">AP / ap</td><td valign="top">AM/PM.</td></tr><tr><td valign="top">d / dd</td><td valign="top">Day.</td><td valign="top">m / mm</td><td valign="top">Minute.</td></tr><tr><td valign="top">ddd / dddd</td><td valign="top">Weekday, short or full name.</td><td valign="top">s / ss</td><td valign="top">Second.</td></tr><tr><td valign="top">'text'</td><td valign="top">Literal text.</td><td valign="top">t</td><td valign="top">Time zone.</td></tr></table>
+<p>For example, {printed:yyyy-MM-dd HH:mm} prints 2026-10-05 15:42, and {modified:d MMM yyyy 'at' HH:mm} prints 5 Oct 2026 at 15:42.</p>
+<h2>Rules</h2>
+<ul>
+<li>A slot whose fields all come out empty prints nothing, its own text included. So {pageinfo} prints nothing on a single page.</li>
+<li>An unknown field prints as typed, braces and all, so a typo is easy to spot.</li>
+<li>{{ and }} print a single { and }.</li>
+<li>The Center slot stays centered. Text too long for its space is shortened in the middle, so its start and end stay readable.</li>
+</ul>
+<p>Restore Defaults puts back: Header {path} and Modified: {modified}; footer {pageinfo} and Printed: {printed}. Help opens this page.</p>
+</main>
+</body>
+</html>
