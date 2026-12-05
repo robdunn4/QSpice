@@ -42,9 +42,10 @@ public:
   QList<QPointF> connectionPoints() const override;
 
   // A LOOKUP that could not be resolved (LookupMerge.h): the component
-  // shows a red "!" badge at the top right of its body and gives
-  // `warning` as its tooltip, as QSpice marks such a symbol. Empty clears
-  // it.
+  // shows a large red "!" on the symbol's origin, as QSpice marks such a
+  // symbol (on screen only). The program shows `warning` itself -- QSchEdit
+  // in the status bar while the pointer is over the component. Empty
+  // clears it.
   void           setLookupWarning(const QString &warning);
   const QString &lookupWarning() const noexcept { return lookupWarning_; }
 

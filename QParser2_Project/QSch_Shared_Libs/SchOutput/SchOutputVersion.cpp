@@ -2,6 +2,6 @@
 
 namespace sch::output {
 
-LibraryInfo libraryInfo() { return LibraryInfo{"SchOutput", "0.1.10"}; }
+LibraryInfo libraryInfo() { return LibraryInfo{"SchOutput", "0.1.14"}; }
 
 } // namespace sch::output

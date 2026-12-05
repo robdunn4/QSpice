@@ -16,6 +16,9 @@
 #include <QSpinBox>
 #include <QStandardPaths>
 #include <QVBoxLayout>
+#include <QVariant>
+
+#include <SchHelpRequest.h>
 
 #include "SchHeaderFooterDlg.h"
 
@@ -45,6 +48,9 @@ SchPrintDefaultsDlg::SchPrintDefaultsDlg(const SchPrint *print,
     : QDialog(parent), docPath(shownPath), programDefaults(print->defaults()),
       iniPath(print->settingsFile()) {
   setWindowTitle(tr("Printing Defaults"));
+  // Its help ID, for F1 (SchApp's ContextHelp.h): generic, so each
+  // program's help says which of its pages it means.
+  setProperty("helpId", QStringLiteral("print.defaults"));
 
   settingsCopy = print->storedSettings();
   choiceCopy   = SchPrinterChoice::load(iniPath);
@@ -160,6 +166,14 @@ void SchPrintDefaultsDlg::buildUi() {
   connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
   connect(buttons->button(QDialogButtonBox::RestoreDefaults),
       &QPushButton::clicked, this, [this]() { restoreDefaults(); });
+  // Help: the dialog's own page (its help ID, above), if the program
+  // offers help (SchHelpRequest.h).
+  if (sch::core::helpAvailable()) {
+    buttons->addButton(QDialogButtonBox::Help);
+    connect(buttons, &QDialogButtonBox::helpRequested, this, [this]() {
+      sch::core::requestHelp(property("helpId").toString());
+    });
+  }
   outer->addWidget(buttons);
 }
 

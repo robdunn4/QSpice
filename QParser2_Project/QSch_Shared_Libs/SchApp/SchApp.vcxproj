@@ -19,6 +19,7 @@
     <ClInclude Include="AppIcon.h" />
     <ClInclude Include="AppLog.h" />
     <ClInclude Include="AppStyle.h" />
+    <ClInclude Include="ContextHelp.h" />
     <ClInclude Include="HierOpen.h" />
     <ClInclude Include="IniValues.h" />
     <ClInclude Include="QSpiceStyle.h" />
@@ -29,6 +30,7 @@
     <ClCompile Include="AppIcon.cpp" />
     <ClCompile Include="AppLog.cpp" />
     <ClCompile Include="AppStyle.cpp" />
+    <ClCompile Include="ContextHelp.cpp" />
     <ClCompile Include="HierOpen.cpp" />
     <ClCompile Include="IniValues.cpp" />
     <ClCompile Include="QSpiceStyle.cpp" />

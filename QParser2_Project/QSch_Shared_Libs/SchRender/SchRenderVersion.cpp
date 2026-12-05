@@ -2,6 +2,6 @@
 
 namespace sch::render {
 
-LibraryInfo libraryInfo() { return LibraryInfo{"SchRender", "0.1.43"}; }
+LibraryInfo libraryInfo() { return LibraryInfo{"SchRender", "0.1.45"}; }
 
 } // namespace sch::render

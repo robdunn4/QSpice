@@ -2,14 +2,18 @@
 #include <ItemType.h>
 #include <SchStringDecode.h>
 
-#include "SchItemComp.h"
 #include "RenderStyle.h"
 #include "SchColorDecode.h"
+#include "SchItemComp.h"
 #include "SchItemPin.h"
 #include "SchItemWire.h"
 #include "SchPen.h"
+#include "SchTextLayout.h"
+#include "SelHiLiteItem.h"
 
 #include <QColor>
+#include <QFont>
+#include <QFontMetricsF>
 #include <QPainter>
 #include <QPen>
 #include <QTransform>
@@ -245,41 +249,39 @@ void SchItemComp::setLookupWarning(const QString &warning) {
   if (warning == lookupWarning_) return;
 
   lookupWarning_ = warning;
-  setToolTip(warning);
   update();
 }
 
-// Drawn in DEVICE pixels, so it is the same size and upright at any zoom,
-// rotation or mirror -- and inside the body's corner, so it stays within
-// what the component reports as its bounds.
+// QSpice's mark: a plain red "!" the size of text at font size 2, centered
+// on the symbol's origin (Robert, 2026-12-04: symbols are drawn about
+// their origin). It zooms with the drawing but stays upright however the
+// component is rotated or mirrored. Painted by the component itself, so
+// under the symbol's own graphics -- an outline does not hide it.
+//
+// Always shown on screen (QSpice shows it only under the pointer), never
+// printed or exported (Robert, 2026-12-04). The warning itself goes to
+// the status bar while the pointer is over the component (QSchEdit's
+// SchView); no tooltip, as in QSpice.
 void SchItemComp::paintLookupBadge(QPainter *painter) const {
-  if (lookupWarning_.isEmpty()) return;
+  if (lookupWarning_.isEmpty() || SelHiLiteStyle::suppressed) return;
 
-  const Rect   body = getRect();
-  const QRectF local(QPointF(body.left, body.bottom),
-                     QPointF(body.right, body.top));
-  const QRectF device = painter->transform().mapRect(local.normalized());
-  if (device.isEmpty()) return;
+  const double scale = SchPen::painterScale(painter);
+  if (scale <= 0.0) return;
 
-  constexpr double kRadius = 7.0;
-  const double     radius =
-      std::min(kRadius, std::min(device.width(), device.height()) / 2.0);
-  const QPointF center(device.right() - radius, device.top() + radius);
+  constexpr double kFontSize = 2.0;
+  const QString    mark      = QStringLiteral("!");
+  const QFont      font      = makeFont(kFontSize);
+  const QRectF     glyph     = QFontMetricsF(font).tightBoundingRect(mark);
+  const QPointF    origin    = painter->transform().map(QPointF(0.0, 0.0));
 
   painter->save();
   painter->resetTransform();
-  painter->setRenderHint(QPainter::Antialiasing, true);
-  painter->setPen(Qt::NoPen);
-  painter->setBrush(QColor(220, 30, 30));
-  painter->drawEllipse(center, radius, radius);
-
-  QPen bar(Qt::white);
-  bar.setWidthF(std::max(1.5, radius / 3.5));
-  bar.setCapStyle(Qt::RoundCap);
-  painter->setPen(bar);
-  painter->drawLine(QPointF(center.x(), center.y() - radius * 0.55),
-                    QPointF(center.x(), center.y() + radius * 0.15));
-  painter->drawPoint(QPointF(center.x(), center.y() + radius * 0.5));
+  painter->translate(origin);
+  painter->scale(scale, scale);
+  painter->setRenderHint(QPainter::TextAntialiasing, true);
+  painter->setFont(font);
+  painter->setPen(QColor(255, 0, 0));
+  painter->drawText(-glyph.center(), mark);
   painter->restore();
 }
 
