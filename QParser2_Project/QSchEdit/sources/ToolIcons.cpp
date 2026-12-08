@@ -187,6 +187,121 @@ QPixmap imageButton(int size, const QColor &frame, bool dark) {
   return pixmap;
 }
 
+namespace {
+
+// The New icons' blue, lightened on a dark menu.
+QColor newBlue(bool dark) {
+  return dark ? QColor(120, 160, 255) : QColor(0, 0, 200);
+}
+
+} // namespace
+
+QPixmap newSchematicButton(int size, bool dark) {
+  QPixmap  pixmap = canvas(size);
+  QPainter painter(&pixmap);
+  painter.setRenderHint(QPainter::Antialiasing);
+
+  const double s    = size;
+  const double line = std::max(1.0, s / 16.0);
+  const QColor blue = newBlue(dark);
+
+  // Two boxes above, one below, on a grid of sixteenths.
+  const double u = s / 16.0;
+  const QRectF left(u * 1.0, u * 1.5, u * 5.0, u * 4.5);
+  const QRectF right(u * 10.0, u * 1.5, u * 5.0, u * 4.5);
+  const QRectF below(u * 5.5, u * 10.0, u * 5.0, u * 4.5);
+
+  // The wires first: the boxes cover their ends.
+  QPen wire(blue, line);
+  wire.setCapStyle(Qt::FlatCap);
+  painter.setPen(wire);
+  const double wireY = left.center().y();
+  painter.drawLine(QPointF(left.right(), wireY), QPointF(right.left(), wireY));
+  painter.drawLine(QPointF(below.center().x(), wireY),
+                   QPointF(below.center().x(), below.top()));
+
+  painter.setPen(QPen(blue, line));
+  painter.setBrush(QColor(255, 255, 140));
+  for (const QRectF &box : {left, right, below}) painter.drawRect(box);
+  return pixmap;
+}
+
+QPixmap newSymbolButton(int size, bool dark) {
+  QPixmap  pixmap = canvas(size);
+  QPainter painter(&pixmap);
+  painter.setRenderHint(QPainter::Antialiasing);
+
+  const double s    = size;
+  const double u    = s / 16.0;
+  const QColor blue = newBlue(dark);
+
+  QPen pen(blue, std::max(1.0, s / 14.0));
+  pen.setJoinStyle(Qt::MiterJoin);
+  painter.setPen(pen);
+  painter.setBrush(Qt::NoBrush);
+
+  // The gate: a flat back, straight sides, and a half-round front.
+  const double left   = u * 4.5;
+  const double top    = u * 3.0;
+  const double bottom = u * 13.0;
+  const double radius = (bottom - top) / 2.0;
+  const double flat   = u * 6.5; // where the round front starts
+
+  QPainterPath gate;
+  gate.moveTo(flat, top);
+  gate.lineTo(left, top);
+  gate.lineTo(left, bottom);
+  gate.lineTo(flat, bottom);
+  gate.arcTo(QRectF(flat - radius, top, radius * 2.0, radius * 2.0), -90.0,
+             180.0);
+  painter.drawPath(gate);
+
+  // Two inputs and the output.
+  const double front = flat + radius;
+  painter.drawLine(QPointF(u * 1.0, u * 5.5), QPointF(left, u * 5.5));
+  painter.drawLine(QPointF(u * 1.0, u * 10.5), QPointF(left, u * 10.5));
+  painter.drawLine(QPointF(front, u * 8.0), QPointF(u * 15.0, u * 8.0));
+  return pixmap;
+}
+
+QPixmap newAsciiButton(int size, bool dark) {
+  QPixmap  pixmap = canvas(size);
+  QPainter painter(&pixmap);
+  painter.setRenderHint(QPainter::Antialiasing);
+
+  const double s    = size;
+  const double u    = s / 16.0;
+  const double line = std::max(1.0, s / 16.0);
+  const QColor ink  = dark ? QColor(30, 30, 30) : QColor(0, 0, 0);
+
+  // The page, its top right corner turned down.
+  const double left   = u * 2.5;
+  const double right  = u * 13.5;
+  const double top    = u * 1.0;
+  const double bottom = u * 15.0;
+  const double ear    = u * 4.0;
+
+  const QPolygonF page({QPointF(left, top), QPointF(right - ear, top),
+                        QPointF(right, top + ear), QPointF(right, bottom),
+                        QPointF(left, bottom)});
+  painter.setPen(QPen(ink, line, Qt::SolidLine, Qt::SquareCap, Qt::MiterJoin));
+  painter.setBrush(Qt::white);
+  painter.drawPolygon(page);
+
+  painter.setBrush(Qt::NoBrush);
+  painter.drawPolyline(
+      QPolygonF({QPointF(right - ear, top), QPointF(right - ear, top + ear),
+                 QPointF(right, top + ear)}));
+
+  // Three lines of text, as dashes.
+  QPen text(ink, line, Qt::CustomDashLine, Qt::FlatCap);
+  text.setDashPattern({2.5, 1.0});
+  painter.setPen(text);
+  for (const double y : {u * 7.0, u * 9.5, u * 12.0})
+    painter.drawLine(QPointF(left + u * 2.0, y), QPointF(right - u * 2.0, y));
+  return pixmap;
+}
+
 QPixmap deleteButton(int size, bool dark) {
   QPixmap  pixmap = canvas(size);
   QPainter painter(&pixmap);

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Symbol &amp; IP Browser - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>The Symbol &amp; IP Browser</h1>
+<p>The Symbol &amp; IP Browser lists every symbol you can place. It sits at the left of the window when you edit a schematic. View &gt; Symbol &amp; IP Browser shows or hides it.</p>
+<h2>The list</h2>
+<ul>
+<li><b>Builtin Symbols (Native Devices):</b> The symbols the component keys place, one folder per letter (see <a href="placing.html">Placing Components</a>).</li>
+<li><b>QSpice&rsquo;s symbol folders:</b> Behavioral, the makers&rsquo; folders, and the others QSpice installs. They are listed under [SymbolBrowser] in QSchEdit.ini.</li>
+<li><b>Your own folders:</b> The user symbol folders, each shown as its folders are arranged on disk.</li>
+</ul>
+<p>Below the list, a preview shows the symbol selected. Turn the mouse wheel over the preview to zoom it and drag to pan it.</p>
+<p class="fig"><img src="images/SymbolBrowser.png"><br><span class="cap">The Symbol &amp; IP Browser with the D-flop selected and shown in the preview. Empty space is cut out at the wavy line.</span></p>
+<h2>Placing a symbol</h2>
+<p>Double-click a symbol; drag it onto the canvas; or right-click it and choose Place on Schematic. The symbol follows the pointer until you click to place it.</p>
+<h2>The right-click menu</h2>
+<ul>
+<li><b>Place on Schematic:</b> As above.</li>
+<li><b>Copy to Clipboard:</b> Copies the symbol to paste into a schematic.</li>
+<li><b>Open a Copy &amp; Edit:</b> Opens a copy of the symbol in a new symbol editor window. The copy is new and unsaved: Nothing is written until you save it, and the original is never changed.</li>
+<li><b>Open a Copy as ASCII text:</b> Shows the symbol&rsquo;s file text.</li>
+<li><b>Add a Symbol Directory and Remove Symbol Directory:</b> Add one of your own folders to the list, or remove one.</li>
+<li><b>Edit User-Supplied Directories:</b> A dialog to add, remove, and reorder your folders. The browser lists them in that order.</li>
+</ul>
+<p>The browser starts with QSpice&rsquo;s user symbol folders. Changes you make here are kept in QSchEdit.ini and do not change QSpice&rsquo;s list. If QSpice&rsquo;s list changes later, QSchEdit asks whether to take it.</p>
+</main>
+</body>
+</html>

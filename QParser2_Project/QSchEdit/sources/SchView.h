@@ -218,6 +218,15 @@ public:
     interact.placeComponent(component);
   }
 
+  // Starts placing the built-in symbol `index` of hotkey `key`'s group,
+  // as pressing the key and cycling to it would: the same key then moves
+  // on from it. The Components toolbar's route in. False if there is no
+  // such symbol, or this is a symbol.
+  bool placeBuiltIn(QChar key, int index) {
+    if (docType() == DocType::Sym) return false;
+    return interact.placeBuiltIn(key, index);
+  }
+
   // Places a picture as an image rect, at the size it shows on screen
   // right now -- one image pixel per screen pixel at the current zoom.
   bool placeImage(const QImage &image) {
@@ -334,7 +343,18 @@ signals:
   // emitted from this view's dropEvent().
   void filesDropped(const QStringList &paths);
 
+  // The LOOKUP warning of the component under the pointer
+  // (SchItemComp::lookupWarning()), or empty when the pointer leaves it:
+  // for the status bar, as QSpice shows it. Sent only when it changes.
+  void hoverWarningChanged(const QString &warning);
+
 protected:
+  // The component under `scenePos` (inside its box, as a click finds it)
+  // and its LOOKUP warning, sent on when it changes; `inside` false when
+  // the pointer has left the view.
+  void    updtHoverWarning(const QPointF &scenePos, bool inside);
+  QString hoverWarning;
+
   // --- Drops ---
   //
   // From the Symbol & IP Browser: a drag carrying schematic payload

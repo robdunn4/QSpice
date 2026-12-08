@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exporting to SVG - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Exporting to SVG</h1>
+<p>File &gt; Export as SVG writes the whole schematic to an SVG file. It suggests the schematic&rsquo;s own name and folder.</p>
+<ul>
+<li><b>Size:</b> Always 25.4 mm (1 inch) per 1000 units, at true size in millimeters, so it opens at real size in Inkscape. The size can be changed in the SVG editor without loss: Everything is drawn as lines and shapes, not pixels.</li>
+<li><b>Line width:</b> Scaling the drawing down in an editor thins its lines in proportion, unless the editor is set not to scale line widths.</li>
+<li><b>No print settings apply:</b> No header or footer; a single page; and the background always included (on its own layer, which can be hidden).</li>
+</ul>
+<h2>Layers</h2>
+<p>The file is built for editing. Each kind of element is on a layer of its own (Inkscape&rsquo;s layers), from bottom to top:</p>
+<table class="grid" border="1" cellspacing="0" cellpadding="4"><tr><th>Layer</th><th>Holds</th></tr><tr><td valign="top">Background</td><td valign="top">One rectangle in the canvas color; locked.</td></tr><tr><td valign="top">Graphics</td><td valign="top">Lines, rectangles, ellipses, arcs, and images drawn on the schematic.</td></tr><tr><td valign="top">Symbols</td><td valign="top">One group per component, named by its designator (R1, U3).</td></tr><tr><td valign="top">Wires</td><td valign="top">One sub-group per net, holding that net&rsquo;s wires and bus taps.</td></tr><tr><td valign="top">Net labels/ports</td><td valign="top">One group per label or port.</td></tr><tr><td valign="top">Junctions</td><td valign="top">One group per junction dot.</td></tr><tr><td valign="top">Text</td><td valign="top">Free text, comments, and directives.</td></tr></table>
+<p>Within each layer, elements keep their stacking order from the schematic.</p>
+<h2>Information carried in the file</h2>
+<ul>
+<li>Each component&rsquo;s group has its designator as its ID and label; a title (shown as a tooltip by many viewers); and the attributes data-refdes, data-value, and data-symbol.</li>
+<li>Net labels, ports, and junctions carry their net&rsquo;s name as data-net.</li>
+</ul>
+<h2>In Inkscape</h2>
+<ul>
+<li>Open the Layers panel (Layer &gt; Layers and Objects) to hide, show, or lock whole kinds of elements: For example, hide the background for a transparent drawing.</li>
+<li>Each net&rsquo;s wires are one group: Select the group to recolor or thicken a whole net.</li>
+<li>Edit &gt; XML Editor shows each component&rsquo;s designator, value, and symbol.</li>
+</ul>
+<p class="fig"><img src="images/SVG_In_Inkscape.png"><br><span class="cap">An exported SVG in Inkscape.</span></p>
+</main>
+</body>
+</html>

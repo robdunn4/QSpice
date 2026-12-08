@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troubleshooting - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Troubleshooting</h1>
+<h2>&ldquo;QSpice does not appear to be installed correctly&rdquo;</h2>
+<p>QSchEdit checks for QSpice when it starts and reads QSpice&rsquo;s settings from the Windows registry. If it cannot find them, it says where it looked and closes. Install QSpice or run it once so it writes its settings. If QSpice&rsquo;s settings are somewhere else in the registry, set QInstallDirKey in the [QSpice] section of QSchEdit.ini (see <a href="preferences.html">Preferences</a>).</p>
+<h2>&ldquo;QUX.exe was not found&rdquo; or &ldquo;QSpice&rsquo;s programs were not found&rdquo;</h2>
+<p>QSpice&rsquo;s own programs make netlists, run simulations, and work out a C++ DLL block&rsquo;s ports. If QSchEdit cannot find them, those commands say so. Check that QSpice is installed and that QInstallDirKey points to its settings.</p>
+<h2>The Symbol &amp; IP Browser is empty or missing symbols</h2>
+<p>Check the folders the browser searches (see <a href="browser.html">The Symbol &amp; IP Browser</a>). Your own symbol folders come from QSpice at first. If you have changed them in QSchEdit, they no longer follow QSpice&rsquo;s list.</p>
+<h2>A C++ DLL block does not compile</h2>
+<p>The compiler&rsquo;s messages are in the Output pane. Preferences &gt; Compilers and Editors&hellip; shows under Found which compilers and editors QSchEdit found (see <a href="cblocks.html">C++ DLL Blocks</a>).</p>
+<h2>Settings gone wrong</h2>
+<p>To return every setting to its default, close QSchEdit and delete QSchEdit.ini from the folder with QSchEdit.exe. QSchEdit writes a new one the next time it starts. QSchEdit_DllTools.ini holds the compiler and editor settings and can be deleted the same way.</p>
+<h2>The log file</h2>
+<p>QSchEdit can write a log of what it does to QSchEdit.log in the folder with QSchEdit.exe. The log is off by default. To turn it on:</p>
+<ol>
+<li>Close QSchEdit.</li>
+<li>Open QSchEdit.ini in a text editor.</li>
+<li>In the [Log] section, set MaxSizeKB to the largest size the log may grow to, in kilobytes, such as MaxSizeKB=1024.</li>
+<li>Start QSchEdit and repeat what went wrong.</li>
+</ol>
+<p>Every QSchEdit window writes to the same log. When it reaches MaxSizeKB, it is renamed QSchEdit.log.old (replacing any older one) and a new log is started. Sizes below 64 are raised to 64. Set MaxSizeKB to 0, or back to [], to turn the log off again.</p>
+<h2>Reporting a problem</h2>
+<p>Include:</p>
+<ul>
+<li>QSchEdit&rsquo;s versions: Open Help &gt; About QSchEdit, click Copy, and paste the text into your report.</li>
+<li>QSpice&rsquo;s versions: In QSpice, open Help &gt; About QSPICE and include a screen capture of it.</li>
+<li>The schematic or symbol, if you can share it.</li>
+<li>The steps that make the problem happen.</li>
+<li>The log, if it was on (QSchEdit.log and QSchEdit.log.old).</li>
+</ul>
+<p class="fig"><img src="images/AboutQSchEditDlg.png"><br><span class="cap">About QSchEdit: Copy puts this information on the clipboard as text.</span></p>
+<p class="fig"><img src="images/QSpiceAboutDlg.png"><br><span class="cap">QSpice&rsquo;s About box: The build dates of its programs identify the QSpice version.</span></p>
+<p>Where to send it is on <a href="project.html">The Project</a> page.</p>
+</main>
+</body>
+</html>

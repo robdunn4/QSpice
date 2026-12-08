@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Command Line - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Command Line</h1>
+<p>QSchEdit can be started from a command prompt, a shortcut, or another program:</p>
+<pre>QSchEdit.exe [file] [-new sch|sym|ascii]</pre>
+<table class="grid" border="1" cellspacing="0" cellpadding="4">
+<tr><th>Argument</th><th>Does</th></tr>
+<tr><td valign="top">file</td><td valign="top">Opens the schematic (.qsch) or symbol (.qsym). Put the path in quotes if it contains spaces.</td></tr>
+<tr><td valign="top">-new sch</td><td valign="top">Starts with a new, untitled schematic.</td></tr>
+<tr><td valign="top">-new sym</td><td valign="top">Starts with a new, untitled symbol.</td></tr>
+<tr><td valign="top">-new ascii</td><td valign="top">Starts with a new, untitled ASCII document in QSchEdit. (File &gt; New ASCII File opens the editor for text files instead; see <a href="files.html">New, Open, and Save</a>.)</td></tr>
+</table>
+<p>With neither, QSchEdit starts with an empty window.</p>
+<h2>One document per window</h2>
+<p>Each document opens in its own QSchEdit window, just as QSpice runs one QUX.exe per schematic. If the file is already open in another QSchEdit window, QSchEdit asks whether to Bring to Front or Open Another Copy.</p>
+<h2>Opening files by double-clicking</h2>
+<p>QSchEdit has no installer, so Windows does not yet know to open .qsch and .qsym files with it. To make it the program for one type:</p>
+<ol>
+<li>In File Explorer, right-click a .qsch file and choose Open with &gt; Choose another app.</li>
+<li>Choose QSchEdit if it is listed. If not, choose &ldquo;Choose an app on your PC&rdquo; and select QSchEdit.exe in its folder.</li>
+<li>Choose Always.</li>
+</ol>
+<p>Do the same for a .qsym file. To go back to QSpice, choose QUX.exe the same way.</p>
+<h2>Internal arguments</h2>
+<p>These arguments are intended for internal use: QSchEdit windows use them when they start one another. They are listed here only so they are not mistaken for something else.</p>
+<table class="grid" border="1" cellspacing="0" cellpadding="4">
+<tr><th>Argument</th><th>Does</th></tr>
+<tr><td valign="top">-pos x,y</td><td valign="top">Puts the window&rsquo;s top-left corner at x,y on the screen, in pixels.</td></tr>
+<tr><td valign="top">-copy</td><td valign="top">Opens the file even if another window has it open, without asking.</td></tr>
+<tr><td valign="top">-demo</td><td valign="top">The file is a QSpice demo (File &gt; Open Demo): Its first Save is a Save As, and it is not added to the recent files until saved.</td></tr>
+<tr><td valign="top">-parent path</td><td valign="top">The file is a hierarchical block&rsquo;s schematic entered from the schematic at path. Open Parent Schematic returns to it while it is open (see <a href="hierarchy.html">Hierarchy</a>).</td></tr>
+</table>
+</main>
+</body>
+</html>

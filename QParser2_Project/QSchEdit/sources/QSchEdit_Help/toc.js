@@ -1,0 +1,665 @@
+// QSchEdit help: the contents and the index, shown on every page.
+//
+// Edit HELP_CONTENTS to add, remove or reorder topics, and HELP_INDEX for
+// the Index page. Every page loads this file; it draws the bar at the top
+// (search box, Index link) and the contents at the left, marking the page
+// shown. A page opened on its own -- as F1 opens it -- looks the same.
+
+const HELP_TITLE = "QSchEdit Help";
+
+const HELP_CONTENTS = [
+  {
+    "title": "QSchEdit Help",
+    "file": "index.html"
+  },
+  {
+    "title": "Installing QSchEdit",
+    "file": "installing.html"
+  },
+  {
+    "title": "The Main Window",
+    "file": "mainwindow.html",
+    "children": [
+      {
+        "title": "Viewing and Zooming",
+        "file": "viewing.html"
+      }
+    ]
+  },
+  {
+    "title": "New, Open, and Save",
+    "file": "files.html"
+  },
+  {
+    "title": "Editing Schematics",
+    "file": "schematic.html",
+    "children": [
+      {
+        "title": "Placing Components",
+        "file": "placing.html"
+      },
+      {
+        "title": "Wires and Nets",
+        "file": "wiring.html"
+      },
+      {
+        "title": "Selecting, Moving, and Rotating",
+        "file": "selecting.html"
+      },
+      {
+        "title": "Text, Shapes, and Images",
+        "file": "annotations.html"
+      },
+      {
+        "title": "Component Properties",
+        "file": "properties.html"
+      },
+      {
+        "title": "Hierarchy",
+        "file": "hierarchy.html"
+      }
+    ]
+  },
+  {
+    "title": "The Symbol & IP Browser",
+    "file": "browser.html"
+  },
+  {
+    "title": "Editing Symbols",
+    "file": "symbols.html",
+    "children": [
+      {
+        "title": "Pins",
+        "file": "pins.html"
+      },
+      {
+        "title": "Symbol Properties",
+        "file": "symprops.html"
+      }
+    ]
+  },
+  {
+    "title": "Programmable Attributes and LOOKUP",
+    "file": "progattr.html"
+  },
+  {
+    "title": "C++ DLL Blocks",
+    "file": "cblocks.html"
+  },
+  {
+    "title": "Running Simulations",
+    "file": "simulation.html",
+    "children": [
+      {
+        "title": "Viewing the Netlist",
+        "file": "netlist.html"
+      },
+      {
+        "title": "Operating Point and Probes",
+        "file": "oppoint.html"
+      }
+    ]
+  },
+  {
+    "title": "Interactive BOM",
+    "file": "bom.html"
+  },
+  {
+    "title": "QSpice Tools",
+    "file": "qspicetools.html"
+  },
+  {
+    "title": "Printing",
+    "file": "printing.html",
+    "children": [
+      {
+        "title": "Header and Footer",
+        "file": "headerfooter.html"
+      },
+      {
+        "title": "Printing Defaults",
+        "file": "printdefaults.html"
+      },
+      {
+        "title": "Exporting to SVG",
+        "file": "svg.html"
+      }
+    ]
+  },
+  {
+    "title": "Preferences",
+    "file": "preferences.html",
+    "children": [
+      {
+        "title": "Colors",
+        "file": "colors.html"
+      },
+      {
+        "title": "Keyboard Shortcuts",
+        "file": "shortcuts.html"
+      }
+    ]
+  },
+  {
+    "title": "Command Line",
+    "file": "cmdline.html"
+  },
+  {
+    "title": "Troubleshooting",
+    "file": "troubleshooting.html"
+  },
+  {
+    "title": "Known Issues",
+    "file": "knownissues.html"
+  },
+  {
+    "title": "The Project",
+    "file": "project.html"
+  }
+];
+
+const HELP_INDEX = [
+  {
+    "term": "Open With",
+    "file": "cmdline.html"
+  },
+  {
+    "term": "File association",
+    "file": "cmdline.html"
+  },
+  {
+    "term": "Log file",
+    "file": "troubleshooting.html"
+  },
+  {
+    "term": "QSchEdit.log",
+    "file": "troubleshooting.html"
+  },
+  {
+    "term": "Reporting a problem",
+    "file": "troubleshooting.html"
+  },
+  {
+    "term": "Troubleshooting",
+    "file": "troubleshooting.html"
+  },
+  {
+    "term": "Version history",
+    "file": "project.html"
+  },
+  {
+    "term": "QInstallDirKey",
+    "file": "troubleshooting.html"
+  },
+  {
+    "term": "Color themes",
+    "file": "colors.html"
+  },
+  {
+    "term": "QColorPrefs",
+    "file": "colors.html"
+  },
+  {
+    "term": "Following QSpice settings",
+    "file": "preferences.html"
+  },
+  {
+    "term": "Renumber references",
+    "file": "knownissues.html"
+  },
+  {
+    "term": "Shortcuts, symbol editor",
+    "file": "shortcuts.html"
+  },
+  {
+    "term": "Pending edits (BOM)",
+    "file": "bom.html"
+  },
+  {
+    "term": "Allow Overlapping Pins",
+    "file": "pins.html"
+  },
+  {
+    "term": "ASCII file",
+    "file": "files.html"
+  },
+  {
+    "term": "Bill of materials",
+    "file": "bom.html"
+  },
+  {
+    "term": "BOM",
+    "file": "bom.html"
+  },
+  {
+    "term": "Built-ins",
+    "file": "placing.html"
+  },
+  {
+    "term": "C++ DLL blocks",
+    "file": "cblocks.html"
+  },
+  {
+    "term": "Code generation",
+    "file": "cblocks.html"
+  },
+  {
+    "term": "Colors",
+    "file": "colors.html"
+  },
+  {
+    "term": "Command line",
+    "file": "cmdline.html"
+  },
+  {
+    "term": "Compilers and Editors",
+    "file": "cblocks.html"
+  },
+  {
+    "term": "Components toolbar",
+    "file": "placing.html"
+  },
+  {
+    "term": "Copy bitmap",
+    "file": "viewing.html"
+  },
+  {
+    "term": "Crop marks",
+    "file": "printing.html"
+  },
+  {
+    "term": "F1",
+    "file": "index.html"
+  },
+  {
+    "term": "Fill color",
+    "file": "annotations.html"
+  },
+  {
+    "term": "Footer",
+    "file": "headerfooter.html"
+  },
+  {
+    "term": "Grid",
+    "file": "viewing.html"
+  },
+  {
+    "term": "Header",
+    "file": "headerfooter.html"
+  },
+  {
+    "term": "Help buttons",
+    "file": "index.html"
+  },
+  {
+    "term": "Hide reference designators",
+    "file": "viewing.html"
+  },
+  {
+    "term": "Hierarchy",
+    "file": "hierarchy.html"
+  },
+  {
+    "term": "Hotkeys",
+    "file": "placing.html"
+  },
+  {
+    "term": "Inkscape",
+    "file": "svg.html"
+  },
+  {
+    "term": "Interactive BOM",
+    "file": "bom.html"
+  },
+  {
+    "term": "Keyboard shortcuts",
+    "file": "shortcuts.html"
+  },
+  {
+    "term": "Layers (SVG)",
+    "file": "svg.html"
+  },
+  {
+    "term": "Library files",
+    "file": "properties.html"
+  },
+  {
+    "term": "Known issues",
+    "file": "knownissues.html"
+  },
+  {
+    "term": "LOOKUP",
+    "file": "progattr.html"
+  },
+  {
+    "term": "Model generator",
+    "file": "qspicetools.html"
+  },
+  {
+    "term": "Net highlighting",
+    "file": "oppoint.html"
+  },
+  {
+    "term": "Net labels",
+    "file": "wiring.html"
+  },
+  {
+    "term": "Netlist",
+    "file": "netlist.html"
+  },
+  {
+    "term": "New file",
+    "file": "files.html"
+  },
+  {
+    "term": "Open",
+    "file": "files.html"
+  },
+  {
+    "term": "Open Demo",
+    "file": "files.html"
+  },
+  {
+    "term": "Open in Explorer",
+    "file": "files.html"
+  },
+  {
+    "term": "Open Recent",
+    "file": "files.html"
+  },
+  {
+    "term": "Operating point",
+    "file": "oppoint.html"
+  },
+  {
+    "term": "Output pane",
+    "file": "simulation.html"
+  },
+  {
+    "term": "Page limit",
+    "file": "printing.html"
+  },
+  {
+    "term": "Parent schematic",
+    "file": "hierarchy.html"
+  },
+  {
+    "term": "PDF",
+    "file": "printing.html"
+  },
+  {
+    "term": "Pin order",
+    "file": "pins.html"
+  },
+  {
+    "term": "Paste from QSpice",
+    "file": "knownissues.html"
+  },
+  {
+    "term": "Pins",
+    "file": "pins.html"
+  },
+  {
+    "term": "Ports",
+    "file": "hierarchy.html"
+  },
+  {
+    "term": "Preferences",
+    "file": "preferences.html"
+  },
+  {
+    "term": "Printing",
+    "file": "printing.html"
+  },
+  {
+    "term": "Printing defaults",
+    "file": "printdefaults.html"
+  },
+  {
+    "term": "Probes",
+    "file": "oppoint.html"
+  },
+  {
+    "term": "Programmable attributes",
+    "file": "progattr.html"
+  },
+  {
+    "term": "QSchEdit.ini",
+    "file": "preferences.html"
+  },
+  {
+    "term": "QSpice Help",
+    "file": "index.html"
+  },
+  {
+    "term": "Raw attributes",
+    "file": "viewing.html"
+  },
+  {
+    "term": "Revert",
+    "file": "files.html"
+  },
+  {
+    "term": "Save",
+    "file": "files.html"
+  },
+  {
+    "term": "Scale",
+    "file": "printing.html"
+  },
+  {
+    "term": "Selection Guide",
+    "file": "selecting.html"
+  },
+  {
+    "term": "Simulation",
+    "file": "simulation.html"
+  },
+  {
+    "term": "Sound card",
+    "file": "qspicetools.html"
+  },
+  {
+    "term": "Standard values",
+    "file": "properties.html"
+  },
+  {
+    "term": "SVG",
+    "file": "svg.html"
+  },
+  {
+    "term": "Symbol & IP Browser",
+    "file": "browser.html"
+  },
+  {
+    "term": "Symbol Properties",
+    "file": "symprops.html"
+  },
+  {
+    "term": "Symbols",
+    "file": "symbols.html"
+  },
+  {
+    "term": "Test gear",
+    "file": "qspicetools.html"
+  },
+  {
+    "term": "Text anchor points",
+    "file": "viewing.html"
+  },
+  {
+    "term": "Text editor",
+    "file": "files.html"
+  },
+  {
+    "term": "Snapping to the grid",
+    "file": "selecting.html"
+  },
+  {
+    "term": "Undo",
+    "file": "schematic.html"
+  },
+  {
+    "term": "User symbol directories",
+    "file": "browser.html"
+  },
+  {
+    "term": "Waveform viewer",
+    "file": "simulation.html"
+  },
+  {
+    "term": "Wires",
+    "file": "wiring.html"
+  },
+  {
+    "term": "Zoom",
+    "file": "viewing.html"
+  }
+];
+
+(function () {
+  "use strict";
+
+  const here = decodeURIComponent(location.pathname.split("/").pop()) || "index.html";
+
+  function link(item) {
+    const a = document.createElement("a");
+    a.href = item.file;
+    a.textContent = item.title;
+    if (item.file === here) a.className = "current";
+    return a;
+  }
+
+  function list(items) {
+    const ul = document.createElement("ul");
+    for (const item of items) {
+      const li = document.createElement("li");
+      li.appendChild(link(item));
+      if (item.children) li.appendChild(list(item.children));
+      ul.appendChild(li);
+    }
+    return ul;
+  }
+
+  function build() {
+    const topic = document.getElementById("topic");
+    if (!topic) return;
+
+    const bar = document.createElement("header");
+    bar.id = "bar";
+    bar.innerHTML =
+      '<a class="home" href="index.html"></a>' +
+      '<a class="indexlink" href="keywords.html">Index</a>' +
+      '<form action="search.html" method="get">' +
+      '<input type="search" name="q" placeholder="Search" aria-label="Search the help">' +
+      "</form>";
+    bar.querySelector(".home").textContent = HELP_TITLE;
+    const q = new URLSearchParams(location.search).get("q");
+    if (q) bar.querySelector("input").value = q;
+
+    const nav = document.createElement("nav");
+    nav.id = "contents";
+    nav.appendChild(list(HELP_CONTENTS));
+
+    document.body.insertBefore(bar, topic);
+    document.body.insertBefore(nav, topic);
+
+    const keywords = document.getElementById("keywords");
+    if (keywords) {
+      const items = HELP_INDEX.slice().sort((a, b) =>
+        a.term.localeCompare(b.term, undefined, { sensitivity: "base" }));
+      const ul = document.createElement("ul");
+      for (const item of items) {
+        const li = document.createElement("li");
+        li.appendChild(link({ title: item.term, file: item.file }));
+        ul.appendChild(li);
+      }
+      keywords.appendChild(ul);
+    }
+
+    const results = document.getElementById("results");
+    if (results) search(results, q || "");
+  }
+
+  // The search page: every page holding all the words typed, those with
+  // the most matches first, each with a line of its text around the first
+  // match. HELP_PAGES is in search.js, made from the pages by
+  // MakeHelpSearch.ps1.
+  function search(results, query) {
+    const words = query.toLowerCase().split(/\s+/).filter((w) => w.length > 0);
+    if (words.length === 0) {
+      results.textContent = "Type words in the search box above.";
+      return;
+    }
+    if (typeof HELP_PAGES === "undefined") {
+      results.textContent = "The search data (search.js) is missing.";
+      return;
+    }
+
+    const hits = [];
+    for (const page of HELP_PAGES) {
+      const text = page.text.toLowerCase();
+      const title = page.title.toLowerCase();
+      let score = 0;
+      let all = true;
+      for (const word of words) {
+        let count = 0;
+        for (let at = text.indexOf(word); at >= 0; at = text.indexOf(word, at + word.length)) ++count;
+        if (count === 0 && !title.includes(word)) { all = false; break; }
+        score += count + (title.includes(word) ? 10 : 0);
+      }
+      if (all) hits.push({ page: page, score: score });
+    }
+    hits.sort((a, b) => b.score - a.score);
+
+    const head = document.createElement("p");
+    head.textContent = hits.length === 0
+      ? "No pages hold all of: " + query
+      : hits.length + (hits.length === 1 ? " page" : " pages") + " for: " + query;
+    results.appendChild(head);
+
+    for (const hit of hits) {
+      const div = document.createElement("div");
+      div.className = "hit";
+      div.appendChild(link({ title: hit.page.title, file: hit.page.file }));
+      const snip = document.createElement("div");
+      snip.className = "snip";
+      snippet(snip, hit.page.text, words);
+      div.appendChild(snip);
+      results.appendChild(div);
+    }
+  }
+
+  // About 200 characters around the first match, the words marked.
+  function snippet(into, text, words) {
+    const lower = text.toLowerCase();
+    let at = -1;
+    for (const word of words) {
+      const found = lower.indexOf(word);
+      if (found >= 0 && (at < 0 || found < at)) at = found;
+    }
+    let start = Math.max(0, at - 80);
+    if (start > 0) {
+      const space = text.indexOf(" ", start);
+      if (space >= 0 && space < at) start = space + 1; // a whole first word
+    }
+    const piece = (start > 0 ? "\u2026" : "") + text.substr(start, 200) +
+                  (start + 200 < text.length ? "\u2026" : "");
+    const pattern = new RegExp("(" + words.map((w) =>
+      w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "gi");
+    for (const part of piece.split(pattern)) {
+      if (part.length === 0) continue;
+      if (words.includes(part.toLowerCase())) {
+        const mark = document.createElement("mark");
+        mark.textContent = part;
+        into.appendChild(mark);
+      } else {
+        into.appendChild(document.createTextNode(part));
+      }
+    }
+  }
+
+  if (document.readyState === "loading")
+    document.addEventListener("DOMContentLoaded", build);
+  else build();
+})();

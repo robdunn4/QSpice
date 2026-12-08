@@ -14,6 +14,7 @@
 #include <ItemPin.h>
 #include <SchStringDecode.h>
 
+#include "DlgHelp.h"
 #include "SymPinRefs.h"
 
 namespace {
@@ -52,6 +53,7 @@ bool choose(QWidget *parent, int current, const QStringList &pinNames,
 
   QDialogButtonBox *buttons = new QDialogButtonBox(
       QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
+  dlghelp::addHelp(&dlg, buttons, QStringLiteral("pin.assoc"));
   QObject::connect(buttons, &QDialogButtonBox::accepted, &dlg,
                    &QDialog::accept);
   QObject::connect(buttons, &QDialogButtonBox::rejected, &dlg,

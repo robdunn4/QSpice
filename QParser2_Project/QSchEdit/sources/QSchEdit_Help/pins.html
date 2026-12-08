@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pins - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Pins</h1>
+<h2>Adding pins</h2>
+<p>Press P or choose Edit &gt; Pin. A pin marker follows the pointer on the pin grid; each click adds a pin there. The pins are named Pin0, Pin1, and so on, and face into the symbol&rsquo;s box. Press Esc or right-click to stop.</p>
+<p>Rename a pin by editing its label or in <a href="symprops.html">Symbol Properties</a>.</p>
+<h2>Pin Order</h2>
+<p>For a hierarchical block, the order of its pins is the order the subcircuit&rsquo;s nodes go into the netlist. Right-click a pin and choose Pin Order to change it: Drag a row, or use Move Up and Move Down.</p>
+<h2>Associated Pin</h2>
+<p>A graphic can belong to a pin: When the pin is disabled on a schematic, the graphic is hidden with it. Right-click the graphic and choose Associated Pin to pick its pin, or (none). QSpice calls this dialog Change Pin Order.</p>
+<h2>Allow Overlapping Pins</h2>
+<p>Two pins may sit on the same point. Allow Overlapping Pins, on the right-click menu of the empty canvas and at the bottom of the Edit menu, decides whether they may:</p>
+<ul>
+<li><b>On</b> (the default each time a symbol opens; it is not saved): Pins may overlap.</li>
+<li><b>Off:</b> Pins that overlap now are merged into one, as one undo step. While it stays off, a new pin cannot be placed on an existing one (the status bar says why), and any edit that brings pins together merges them.</li>
+</ul>
+<p>A short notice on the canvas shows when the setting changes and how many pins were merged.</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Selecting, Moving, and Rotating - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Selecting, Moving, and Rotating</h1>
+<h2>Selecting</h2>
+<ul>
+<li><b>Click</b> an item to select it.</li>
+<li><b>Drag on empty canvas</b> to select an area. Dragging down the screen selects everything the box touches; dragging up selects only what it encloses.</li>
+<li><b>Shift</b> with a click or a drag adds to the selection; <b>Alt+Shift</b> removes from it. These keys are the AddToSelectionModifiers and RemoveFromSelectionModifiers settings in QSchEdit.ini.</li>
+<li><b>Alt+click</b> lists everything under the pointer so you can pick the one you mean.</li>
+</ul>
+<h2>Moving</h2>
+<p>Drag the selection to move it. Wires with an end on it stretch to follow, and the whole move is one undo step.</p>
+<p>Everything snaps to the grid as it moves. Hold Shift to move graphics and labels off the grid. Components and wires always stay on it so their pins and ends meet.</p>
+<p>The arrow keys pan the view; they do not move the selection.</p>
+<h2>Rotating and mirroring</h2>
+<ul>
+<li><b>Edit &gt; Rotate</b> (Ctrl+R): A quarter turn counter-clockwise.</li>
+<li><b>Edit &gt; Rotate Clockwise</b> (Ctrl+Shift+R): A quarter turn clockwise.</li>
+<li><b>Edit &gt; Mirror</b> (Ctrl+M): Mirrors the selection across a vertical line.</li>
+</ul>
+<p>The same keys turn a component while it follows the pointer, before it is placed.</p>
+<h2>Deleting</h2>
+<p>Delete removes the selection. With nothing selected it removes the item under the pointer.</p>
+<h2>Cut, copy, and paste</h2>
+<p>Edit &gt; Cut (Ctrl+X), Copy (Ctrl+C), and Paste (Ctrl+V) work within a schematic and between QSchEdit windows. Pasted items follow the pointer until you click to place them.</p>
+<p>Items copied in QSchEdit can be pasted into QSpice. Pasting from QSpice into QSchEdit is not possible yet (see <a href="knownissues.html">Known Issues</a>).</p>
+<h2>Wire corners</h2>
+<p>Ctrl+click a wire to add a corner there; drag to move the new corner where you want it.</p>
+</main>
+</body>
+</html>

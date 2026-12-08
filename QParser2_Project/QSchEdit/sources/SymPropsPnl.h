@@ -38,8 +38,10 @@ class QTreeWidgetItem;
 //   Pin Nets           the pins, in record order, with any net each is
 //                      tied to inside the symbol
 //
-// READ-ONLY for now: this shows what the records hold. Editing is the
-// property model, where each field needs its own undo command.
+// The cells are edited in place: the type, description, shorted pins,
+// and library file; each text's content and its Invis. and comment
+// bits; and each pin's net. Every edit is one undo step
+// (SetSymFieldCmd), reported by fieldEdited().
 class SymPropsPnl : public QWidget {
   Q_OBJECT
 

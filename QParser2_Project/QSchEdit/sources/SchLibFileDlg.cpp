@@ -3,6 +3,7 @@
 #include <QSpiceInstall.h>
 
 #include "AppInstances.h"
+#include "DlgHelp.h"
 #include "InputPrefs.h"
 
 #include <QDialogButtonBox>
@@ -215,6 +216,7 @@ SchLibFileDlg::SchLibFileDlg(const QString &raw, const QString &schematicDir,
   // OK and Cancel on the same row, at its right end.
   QDialogButtonBox *box = new QDialogButtonBox(
       QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+  dlghelp::addHelp(this, box, QStringLiteral("lib.file"));
   buttons->addWidget(box);
 
   layout->addLayout(buttons);

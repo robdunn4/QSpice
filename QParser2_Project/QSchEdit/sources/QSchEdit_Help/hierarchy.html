@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hierarchy - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Hierarchy</h1>
+<p>A hierarchical design splits a circuit into schematics. A <b>block</b> in a parent schematic stands for a child schematic or a DLL block. The block&rsquo;s pins connect to the child&rsquo;s ports.</p>
+<h2>Adding a block</h2>
+<p>Choose Edit &gt; Add Hierarchical Entry (Ctrl+H) and pick the kind of block:</p>
+<ul>
+<li><b>Hierarchical Schematic:</b> A child schematic.</li>
+<li><b>DLL Block:</b> A block whose behavior is C++ code (see <a href="cblocks.html">C++ DLL Blocks</a>).</li>
+<li><b>Other:</b> Any other symbol type.</li>
+</ul>
+<p>The kind chosen last is selected the next time, so Ctrl+H then Enter adds another of the same kind. The new block follows the pointer until you click to place it. Drag its handles to resize it.</p>
+<h2>Ports</h2>
+<p>In the child schematic, mark each net name that should connect to the parent as a port: Right-click it and choose This is a Port (see <a href="wiring.html">Wires and Nets</a>). A bus can pass through a single pin (see <a href="wiring.html">Wires and Nets</a>).</p>
+<p>The block&rsquo;s pins must match the child&rsquo;s ports. When QSchEdit creates the parent (Open Parent Schematic &gt; Create New Parent), the block gets a pin for each port. After that, QSchEdit does not keep them in step: If you add, remove, or rename a port in the child or a pin on the block, make the same change on the other side.</p>
+<h2>Moving between schematics</h2>
+<ul>
+<li><b>Down:</b> Right-click a block and choose Enter Schematic to open its child.</li>
+<li><b>Up:</b> In the child, right-click the empty canvas and choose Open Parent Schematic.
+<ul>
+<li>If you opened the child with Enter Schematic, its parent is known: Open Parent Schematic brings the parent&rsquo;s window to the front.</li>
+<li>If you opened the child by itself, its parent is not known: Open Parent Schematic lists the schematics that use this one, found in the child&rsquo;s folder and the folder one level up. Open one, or create a new parent with one block for this schematic.</li>
+</ul></li>
+</ul>
+<p class="fig"><img src="images/OpenParentDlg.png"><br><span class="cap">Open Parent Schematic, for a child opened by itself: The schematics with a block that opens it.</span></p>
+</main>
+</body>
+</html>

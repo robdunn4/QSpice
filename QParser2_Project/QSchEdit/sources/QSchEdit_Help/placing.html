@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Placing Components - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Placing Components</h1>
+<p>A component can be placed in three ways: With its key; with the Components toolbar; or from the Symbol &amp; IP Browser. Each way ends the same: The component follows the pointer until you place it.</p>
+<h2>Component keys</h2>
+<p>Press a component&rsquo;s letter: R for a resistor, C for a capacitor, Q for a transistor, and so on. Press the same key again to step to the next kind of that component (for Q: NPN; PNP; and the vertical and lateral transistors). After the last one it starts again at the first. Pressing another letter switches to that letter&rsquo;s components.</p>
+<p>W, N, and T are not component keys: They add a wire, a net name, and text (see <a href="schematic.html">Editing Schematics</a>).</p>
+<h2>Components toolbar</h2>
+<p>The Components toolbar has a button for each of G, R, D, C, L, J, M, Q, and V. Each button shows its current component; point at it to see the component&rsquo;s description.</p>
+<ul>
+<li><b>Click a button</b> to place its component. Pressing that letter afterwards steps on from there.</li>
+<li><b>Click the button&rsquo;s arrow or right-click the button</b> to choose another kind from a list. It is placed and becomes the button&rsquo;s component until QSchEdit closes.</li>
+</ul>
+<p class="fig"><img src="images/ComponentsToolbar.png"><br><span class="cap">The Components toolbar, with the Q button&rsquo;s list open.</span></p>
+<p>The toolbar is not shown when you edit a symbol.</p>
+<h2>Symbol &amp; IP Browser</h2>
+<p>Double-click a symbol in the browser; drag it onto the canvas; or right-click it and choose Place on Schematic (see <a href="browser.html">The Symbol &amp; IP Browser</a>).</p>
+<h2>While a component follows the pointer</h2>
+<ul>
+<li><b>Click</b> to place it.</li>
+<li><b>Ctrl+R</b> rotates it; <b>Ctrl+M</b> mirrors it.</li>
+<li><b>Esc</b> or a right-click cancels.</li>
+</ul>
+<p>Components always land on the grid so their pins meet wires.</p>
+<h2>After placing</h2>
+<p>Set the component&rsquo;s value and other attributes as described in <a href="properties.html">Component Properties</a>.</p>
+<h2>The built-in components</h2>
+<p>The components the keys and the toolbar place come from ordinary schematics in the Built_Ins folder beside QSchEdit, one file per letter: R.qsch holds the resistors, Q.qsch the transistors, and so on. They also appear in the Symbol &amp; IP Browser under Builtin Symbols (Native Devices).</p>
+<p>To change what a key offers, edit its file in QSchEdit or QSpice:</p>
+<ul>
+<li><b>Order:</b> The key steps through the components in the order they are laid out on the page: Top to bottom, then left to right.</li>
+<li><b>Adding a key:</b> A new file named for a single letter, such as K.qsch, makes that letter a component key.</li>
+<li><b>W, N, and T:</b> A file for one of these letters is still read and its components appear in the browser. The key keeps its own meaning.</li>
+</ul>
+<p>Changes take effect the next time QSchEdit starts. The folder&rsquo;s location is the BuiltInsPath setting in the [Library] section of QSchEdit.ini.</p>
+</main>
+</body>
+</html>

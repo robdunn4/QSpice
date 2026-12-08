@@ -12,6 +12,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "DlgHelp.h"
+
 namespace {
 
 constexpr double kMinSize = 0.5;
@@ -181,6 +183,7 @@ bool FontSizeMenu::askSize(QWidget *parent, List kind, double size,
 
   QDialogButtonBox *buttons = new QDialogButtonBox(
       QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
+  dlghelp::addHelp(&dlg, buttons, QStringLiteral("font.size"));
   QObject::connect(buttons, &QDialogButtonBox::accepted, &dlg,
                    &QDialog::accept);
   QObject::connect(buttons, &QDialogButtonBox::rejected, &dlg,

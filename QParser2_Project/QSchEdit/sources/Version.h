@@ -27,8 +27,8 @@ inline constexpr bool kIsDebugBuild = true;
 #endif
 
 inline constexpr int kVersionMajor = 0;
-inline constexpr int kVersionMinor = 4;
-inline constexpr int kVersionPatch = 37;
+inline constexpr int kVersionMinor = 5;
+inline constexpr int kVersionPatch = 6;
 
 // "0.1.0", or "0.1.0 (DEBUG)" in a Debug build: the window title, the
 // log and everything else that shows the program's version -- the build

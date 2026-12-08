@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keyboard Shortcuts - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Keyboard Shortcuts</h1>
+<p>Preferences &gt; Keyboard Shortcuts&hellip; lists every menu command with its shortcut and its default and lets you change them. After the menu commands, it lists what else the keyboard does: The component hotkeys and the keys the schematic handles itself. Those can be seen but not changed here.</p>
+<p class="fig"><img src="images/KeyboardShortcutsDlg.png"><br><span class="cap">Keyboard Shortcuts with Alt+F set for File &gt; New Schematic: The line under the keys warns that Alt+F opens a menu.</span></p>
+<h2>Schematic and symbol shortcuts</h2>
+<p>The schematic editor and the symbol editor keep separate sets of shortcuts. The dialog shows the set of the window it is opened from; for symbols, its title says Keyboard Shortcuts - Symbols.</p>
+<h2>Finding a command</h2>
+<p>Type in the box at the top to show only the commands whose menu, name, or shortcut contains the text.</p>
+<h2>Setting a shortcut</h2>
+<p>Select a command. Then set the combination in either of two ways:</p>
+<ul>
+<li><b>Press keys:</b> Click the field and press the combination.</li>
+<li><b>Or key:</b> Choose the key from the list and tick Ctrl, Alt, and Shift as needed.</li>
+</ul>
+<p>Each one updates the other. A line under them says what the combination would do:</p>
+<ul>
+<li><b>Free:</b> No other command uses it.</li>
+<li><b>Refused:</b> Keys the schematic handles itself (Delete, Escape, Backspace, semicolon, Insert, and Tab) and Windows&rsquo; own (Alt+F4, Alt+Tab, Ctrl+Esc, F10, and others).</li>
+<li><b>Warned, a plain key:</b> It acts whenever the schematic has the focus and no text is being edited. A letter that is a component hotkey would take that hotkey over.</li>
+<li><b>Warned, Alt with a letter:</b> If the letter opens a menu now, the menu would stop opening with it.</li>
+<li><b>Taken:</b> Another command has it. Assign or Add asks whether to take it from that command.</li>
+</ul>
+<p>Then use one of the buttons:</p>
+<ul>
+<li><b>Assign:</b> Makes the combination the command&rsquo;s only shortcut.</li>
+<li><b>Add:</b> Adds it to the command&rsquo;s shortcuts. A command may have several, such as T and . for Add Text.</li>
+<li><b>Clear:</b> Takes the command&rsquo;s shortcuts away.</li>
+<li><b>Reset:</b> Gives the command its default shortcuts again.</li>
+</ul>
+<h2>Applying changes</h2>
+<p>Changes stay in the dialog until you apply them, and the title shows * while there are some.</p>
+<ul>
+<li><b>Apply:</b> Puts the changes into effect in every QSchEdit window and keeps the dialog open.</li>
+<li><b>Save:</b> Applies the changes and closes the dialog.</li>
+<li><b>Cancel</b> (or Escape, or closing the window): Asks whether to apply changes not yet applied.</li>
+<li><b>Reset All:</b> Gives every command its default shortcuts again.</li>
+</ul>
+<p>Shortcuts are kept in QSchEdit.ini, in [SchematicShortcuts] and [SymbolShortcuts].</p>
+<h2>Printing and copying the list</h2>
+<p>Print&hellip; previews and prints the commands that have shortcuts, by menu. Copy puts the same list on the clipboard as text.</p>
+</main>
+</body>
+</html>

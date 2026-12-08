@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installing QSchEdit - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Installing QSchEdit</h1>
+<h2>System requirements</h2>
+<ul>
+<li><b>Windows:</b> Windows 10 or later, 64-bit.</li>
+<li><b>QSpice:</b> QSpice must be installed. QSchEdit uses QSpice&rsquo;s symbol libraries; runs QSpice to simulate; and opens QSpice&rsquo;s waveform viewer and help. If QSchEdit cannot find QSpice when it starts, it says so and closes.</li>
+</ul>
+<h2>Where to get QSchEdit</h2>
+<p>QSchEdit is in the GitHub repository at <a href="https://github.com/robdunn4/QSpice">https://github.com/robdunn4/QSpice</a>. The QSchEdit Project is a sub-project of The QParser2 Project: It is in the QSchEdit sub-folder of the QParser2 project folder.</p>
+<p>The repository has two branches:</p>
+<ul>
+<li><b>main:</b> The current release version. Use this one.</li>
+<li><b>dev:</b> The newest work not yet fully tested and checked.</li>
+</ul>
+<h2>Installing from binaries</h2>
+<ol>
+<li>Make an empty folder for QSchEdit somewhere you can write to such as C:\Tools\QSchEdit. Avoid C:\Program Files: QSchEdit keeps its settings beside the program so the folder must be writable.</li>
+<li>Download the most current zip file from the binaries sub-folder of the QSchEdit project folder and extract it into your folder keeping the sub-folders as they are.</li>
+<li>Run QSchEdit.exe. Nothing else needs installing.</li>
+</ol>
+<p><b>Settings.</b> QSchEdit keeps its settings in .ini files in the folder with QSchEdit.exe: QSchEdit.ini and QSchEdit_DllTools.ini (the compilers and editors; see <a href="cblocks.html">C++ DLL Blocks</a>). They are written the first time QSchEdit starts. Deleting them resets QSchEdit to its defaults.</p>
+<p><b>Updating.</b> Extract the new zip file into a new empty folder, then copy the .ini files from the old folder into it. Once the new version runs as it should, delete the old folder.</p>
+<p><b>Opening files from Explorer.</b> To open schematics and symbols from Explorer, right-click a .qsch or .qsym file; choose Open with &gt; Choose another app; and pick QSchEdit.exe.</p>
+<h2>Installing from sources</h2>
+<p>Building QSchEdit needs:</p>
+<ul>
+<li>Microsoft Visual Studio 2026 with the v145 toolset.</li>
+<li>Qt 6.11.2 for MSVC 2022, 64-bit.</li>
+<li>The Qt Visual Studio Tools extension.</li>
+</ul>
+<p>QSchEdit&rsquo;s sources are in the sources sub-folder of the QSchEdit project folder. QSchEdit also uses other parts of The QParser2 Project, so download the whole QParser2 project folder and not the QSchEdit folder alone. Open the QParser2 solution in Visual Studio and build the QSchEdit project. It builds the libraries it depends on first.</p>
+<h2>Uninstalling</h2>
+<p>QSchEdit does not write to the Windows Registry. To uninstall it, delete the QSchEdit folder and its sub-folders.</p>
+</main>
+</body>
+</html>

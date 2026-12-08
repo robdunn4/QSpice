@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text, Shapes, and Images - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Text, Shapes, and Images</h1>
+<h2>Text and SPICE directives</h2>
+<p>Press T or . (period), or choose Edit &gt; Add Text (SPICE Directive); click where the text goes and type. Press Enter to finish or Esc to cancel.</p>
+<ul>
+<li><b>SPICE directives:</b> Text that QSpice reads when it simulates, such as .tran 10m or .param x=15.</li>
+<li><b>Comments:</b> Any text you like. QSpice ignores comments when it simulates. Add one with Edit &gt; Add Graphical Annotation &gt; Comment.</li>
+</ul>
+<p>To switch a selected text between a directive and a comment, press ; (semicolon). Double-click any text to edit it in place.</p>
+<h3>Anchor point</h3>
+<p>Every text is placed from one of nine points around it: A corner, the middle of a side, or the center. That point is its <b>anchor</b>. The anchor stays put when the text changes, so the text grows away from it: Anchored at the left, a longer text grows to the right; anchored at the center, it grows both ways.</p>
+<p>While you edit a text, the nine points show as red dots. The circled dot is the current anchor. Click another dot to make it the anchor; the text itself does not move.</p>
+<p class="fig"><img src="images/TextAnchors.png"><br><span class="cap">A text being edited: The nine anchor points, with the current anchor (top left) circled.</span></p>
+<p>To see the anchors without editing, turn on View &gt; Mark Text Anchor Points (see <a href="viewing.html">Viewing and Zooming</a>).</p>
+<h2>Shapes</h2>
+<p>Edit &gt; Add Graphical Annotation draws shapes that are part of the drawing only; they do not affect the simulation. Click to place each point. The shape follows the pointer between clicks and is finished with the last click.</p>
+<table class="grid" border="1" cellspacing="0" cellpadding="4"><tr><th>Shape</th><th>Points</th></tr>
+<tr><td valign="top">Line (Ctrl+L), Box, Ellipse, Coil, ZigZag</td><td valign="top">Two: Opposite corners, or the two ends.</td></tr>
+<tr><td valign="top">Arc (Ctrl+A), Triangle</td><td valign="top">Three.</td></tr>
+<tr><td valign="top">Arc (4-point) (Ctrl+Shift+A)</td><td valign="top">Four: Two corners of the box the arc&rsquo;s ellipse fits in; then the start and the end of the arc.</td></tr>
+</table>
+<p>A finished shape stays selected with its handles shown. Drag a handle to change the shape.</p>
+<h2>Images</h2>
+<p>Edit &gt; Add Graphical Annotation &gt; Image places a picture from a file: PNG, BMP, JPEG, GIF, TIFF, ICO, or SVG.</p>
+<h2>Line width, line style, color, and font size</h2>
+<p>Right-click a selected shape or text to change it:</p>
+<ul>
+<li><b>Line width and line style:</b> Each choice is shown as a sample line.</li>
+<li><b>Color:</b> The fill, line, and text colors, each from its own dialog (Fill Color, Line Color, and Text Color).</li>
+<li><b>Font size:</b> For text.</li>
+</ul>
+</main>
+</body>
+</html>

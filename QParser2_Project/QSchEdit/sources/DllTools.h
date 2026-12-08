@@ -66,6 +66,18 @@ struct Setup {
   QString command;
 };
 
+// An editor for TEXT files -- netlists, libraries, notes: the command
+// line that opens a file ({src}), and the one that starts it with a new,
+// empty document (no tokens but {qspice}, {qux} and {vscode}; empty when
+// the editor cannot). Under [TextEditors] as "Name = open" and
+// "Name.New = new" (Robert, 2026-12-05).
+struct TextSetup {
+  QString name;
+  QString open;
+  QString blank;
+};
+inline constexpr const char *kNotepadEditor = "Notepad";
+
 // The settings file, as read: the built-in setups, overridden or added
 // to by the file's own.
 //
@@ -76,18 +88,21 @@ struct Settings {
   QString compiler;    // compiles sources with no mark
   QString dmcEditor;   // opens Digital Mars sources (marked DMC, or unmarked)
   QString otherEditor; // opens all others -- never QSpice's editor
+  QString textEditor;  // opens text files, and New ASCII File
   bool    checkBeforeRun = true; // offer to compile stale DLLs before a run
   int     timeoutSecs    = 120; // a compile still running after this is stopped
   bool useClangFormat = false; // format generated code; VS Code formats on save
   QString clangFormat; // the clang-format to use; empty: clangFormatPath()
                        // finds one
-  QList<Setup> compilers;
-  QList<Setup> editors;
+  QList<Setup>     compilers;
+  QList<Setup>     editors;
+  QList<TextSetup> textEditors;
   QStringList  problems; // lines the file could not use, for the log
 
   // The named setup, matched without regard to case; null if none.
   const Setup *findCompiler(const QString &name) const;
-  const Setup *findEditor(const QString &name) const;
+  const Setup     *findEditor(const QString &name) const;
+  const TextSetup *findTextEditor(const QString &name) const;
 };
 
 // The files a command line is about -- see the tokens above.
@@ -117,8 +132,8 @@ Settings load();
 // own encoding and line ends. False, with the reason in `error`.
 bool saveUse(const Settings &settings, QString &error);
 
-// The programs found, for the tokens and for Preferences > C++ DLL Tools.
-// Each a full path, or empty when not found.
+// The programs found, for the tokens and for Preferences > Compilers and
+// Editors. Each a full path, or empty when not found.
 QString vscodePath();   // {vscode}
 QString devenvPath();   // {devenv}
 QString vcvars32Path(); // {vcvars32}
@@ -200,6 +215,18 @@ QString editorLabel(const QString &editor);
 // the reason in `error`, if it could not be started.
 bool openSource(const Settings &settings, const Files &files,
                 const QString &editor, QString &error);
+
+// Opens the text file `path` with the text editor setup `editor`
+// (Settings::textEditor), detached, in the file's folder. False, with the
+// reason in `error`, if it could not be started.
+bool openTextFile(const Settings &settings, const QString &path,
+                  const QString &editor, QString &error);
+
+// Starts the text editor setup `editor` with a new, empty document, in
+// `dir`. False, with the reason in `error`, if it could not be started or
+// cannot start that way.
+bool newTextDocument(const Settings &settings, const QString &dir,
+                     const QString &editor, QString &error);
 
 enum class Result { Built, Failed, Canceled };
 

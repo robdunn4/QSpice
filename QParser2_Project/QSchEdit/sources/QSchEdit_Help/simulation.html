@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Running Simulations - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Running Simulations</h1>
+<h2>Running</h2>
+<p>Choose File &gt; Run Simulation (F5) or click the green button on the File toolbar. QSchEdit writes the netlist and runs QSpice on it.</p>
+<p>The simulation uses the schematic as it is on screen, including changes not yet saved.</p>
+<p>If the schematic has DLL blocks whose DLLs are older than their sources, QSchEdit first offers to compile them (see <a href="cblocks.html">C++ DLL Blocks</a>).</p>
+<h2>Output pane</h2>
+<p>The Output pane below the canvas shows what QSpice reports. If it is closed, it opens when a simulation runs. Its tabs:</p>
+<ul>
+<li><b>Simulation:</b> QSpice&rsquo;s messages as it runs.</li>
+<li><b>Post Process:</b> The results of directives such as .meas and .four.</li>
+<li><b>Compile:</b> What the compiler reports when a DLL is built.</li>
+<li><b>Messages:</b> QSchEdit&rsquo;s own messages.</li>
+</ul>
+<h2>The waveform viewer</h2>
+<p>QSpice&rsquo;s waveform viewer opens with the results. If you close it, File &gt; Reopen Waveform Viewer brings it back.</p>
+<h2>More</h2>
+<ul>
+<li><a href="netlist.html">Viewing the Netlist</a>: The netlist QSchEdit writes.</li>
+<li><a href="oppoint.html">Operating Point and Probes</a>: Values on the schematic, and plotting by clicking.</li>
+</ul>
+</main>
+</body>
+</html>

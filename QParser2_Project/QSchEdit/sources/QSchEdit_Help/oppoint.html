@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Operating Point and Probes - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Operating Point and Probes</h1>
+<h2>The operating point</h2>
+<p>After a simulation, rest the pointer on a wire or a component: A tooltip shows its DC operating point, such as the wire&rsquo;s voltage or the component&rsquo;s current. The tooltip stays until the pointer moves away.</p>
+<p class="fig"><img src="images/OpPointTooltip.png"><br><span class="cap">The pointer resting on the Vout3 wire: Its voltage is 0&nbsp;V.</span></p>
+<p>The values come from the file QSpice leaves beside the schematic (name.qopraw).</p>
+<ul>
+<li><b>View &gt; Suspend Operating Point Display:</b> Stops showing the values without discarding them. Choose it again to show them.</li>
+<li><b>Recompute Operating Point</b> (F6): Not implemented yet (see <a href="knownissues.html">Known Issues</a>).</li>
+</ul>
+<h2>Probes</h2>
+<p>With QSpice&rsquo;s waveform viewer open, a plain click on the schematic plots what is under the pointer:</p>
+<ul>
+<li><b>A wire or net name:</b> Its voltage, V(net).</li>
+<li><b>A component:</b> Its current, I(designator), such as I(R1).</li>
+<li><b>A pin:</b> That pin&rsquo;s current where the results have it, such as Ic(Q1).</li>
+</ul>
+<p>Grounds, buses, and nets with no name have nothing to plot. If the waveform viewer is not open, run a simulation or choose File &gt; Reopen Waveform Viewer first.</p>
+</main>
+</body>
+</html>

@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" ToolsVersion="18.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug-ASan|x64">
@@ -51,7 +51,10 @@
     <ClInclude Include="AppInstances.h" />
     <ClInclude Include="BomWin.h" />
     <ClInclude Include="CodeGenDlg.h" />
+    <ClInclude Include="ComponentBar.h" />
+    <ClInclude Include="DlgHelp.h" />
     <ClInclude Include="LookupMergeCmd.h" />
+    <ClInclude Include="NewFileDlg.h" />
     <ClInclude Include="SchLookup.h" />
     <ClInclude Include="SymPinOverlap.h" />
     <ClInclude Include="ViewNotice.h" />
@@ -150,6 +153,7 @@
     <ClCompile Include="CodeGenDlg.cpp" />
     <ClCompile Include="ColorPickers.cpp" />
     <ClCompile Include="ColorPrefsDlg.cpp" />
+    <ClCompile Include="ComponentBar.cpp" />
     <ClCompile Include="CursorClip.cpp" />
     <ClCompile Include="DllBlock.cpp" />
     <ClCompile Include="DllTools.cpp" />
@@ -173,6 +177,7 @@
     <ClCompile Include="MoveItemsCmd.cpp" />
     <ClCompile Include="NetHighlight.cpp" />
     <ClCompile Include="NetlistDeps.cpp" />
+    <ClCompile Include="NewFileDlg.cpp" />
     <ClCompile Include="OpPoint.cpp" />
     <ClCompile Include="OutputPnl.cpp" />
     <ClCompile Include="PaneTitleBar.cpp" />
@@ -236,7 +241,10 @@
     <ClCompile Include="ViewNotice.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="Maintaining_Help.md" />
+    <None Include="MakeHelpSearch.ps1" />
     <None Include="PrintHeaderFooterFields.md" />
+    <None Include="QSchEdit_Help.html" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{5B9D58AB-A0D0-4125-9784-D2A1500DB831}</ProjectGuid>
@@ -315,6 +323,7 @@
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">
     <OutDir>$(Platform)\$(Configuration)\</OutDir>
+    <DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>
     <IntDir>$(ProjectDir)obj\$(Platform)\$(Configuration)\</IntDir>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
@@ -354,6 +363,10 @@
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
     </Link>
+    <PostBuildEvent>
+      <Command>powershell -NoProfile -ExecutionPolicy Bypass -File "$(ProjectDir)MakeHelpSearch.ps1"</Command>
+      <Message>Help: search.js</Message>
+    </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug-ASan|x64'" Label="Configuration">
     <ClCompile>
@@ -366,6 +379,10 @@
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
     </Link>
+    <PostBuildEvent>
+      <Command>powershell -NoProfile -ExecutionPolicy Bypass -File "$(ProjectDir)MakeHelpSearch.ps1"</Command>
+      <Message>Help: search.js</Message>
+    </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'" Label="Configuration">
     <ClCompile>
@@ -382,6 +399,12 @@
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
     </Link>
+    <PostBuildEvent>
+      <Command>powershell -NoProfile -ExecutionPolicy Bypass -File "$(ProjectDir)MakeHelpSearch.ps1"
+xcopy "$(ProjectDir)QSchEdit_Help" "$(OutDir)QSchEdit_Help\" /E /I /Y /Q
+copy /Y "$(ProjectDir)QSchEdit_Help.html" "$(OutDir)"</Command>
+      <Message>Help: search.js, and the help copied beside the exe</Message>
+    </PostBuildEvent>
   </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Condition="Exists('$(QtMsBuild)\qt.targets')">

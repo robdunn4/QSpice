@@ -268,7 +268,7 @@ public:
   // member's initial value and the "default:" note written into the
   // settings file. Two copies of a default drift apart eventually, and
   // the file would then document something untrue.
-  static constexpr bool   kDefaultGridVisible         = true;
+  static constexpr bool   kDefaultGridVisible         = false;
   static constexpr bool   kDefaultSnapToGrid          = true;
   static constexpr bool   kDefaultShowResistorOrient  = false;
   static constexpr double kDefaultJumperWidthPx       = 3.0;
@@ -521,6 +521,10 @@ public:
   // window, not to Prefs -- is kept in the same file rather than a
   // second one beside it.
   static QString iniFilePath();
+
+  // The help pages: QSchEdit_Help beside the settings file (Debug: in the
+  // project folder, as programFolder() says).
+  static QString helpFolder();
 
 protected:
   void readShortcutOverrides(QSettings &settings);

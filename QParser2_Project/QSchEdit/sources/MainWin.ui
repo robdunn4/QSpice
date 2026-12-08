@@ -204,9 +204,7 @@
    <attribute name="toolBarBreak">
     <bool>false</bool>
    </attribute>
-   <addaction name="actNewSch"/>
-   <addaction name="actNewSym"/>
-   <addaction name="actNewAsciiFile"/>
+   <addaction name="actNew"/>
    <addaction name="actOpen"/>
    <addaction name="actSave"/>
    <addaction name="actSaveAs"/>
@@ -265,10 +263,21 @@
   </widget>
 
   <!-- ===================== File actions ===================== -->
-  <action name="actNewSch">
+  <action name="actNew">
    <property name="icon">
     <iconset theme="document-new"/>
    </property>
+   <property name="text">
+    <string>&amp;New...</string>
+   </property>
+   <property name="toolTip">
+    <string>New: a schematic, symbol or ASCII file</string>
+   </property>
+   <property name="statusTip">
+    <string>Start a new file: a schematic, symbol or ASCII file</string>
+   </property>
+  </action>
+  <action name="actNewSch">
    <property name="text">
     <string>New &amp;Schematic</string>
    </property>
@@ -277,9 +286,6 @@
    </property>
   </action>
   <action name="actNewSym">
-   <property name="icon">
-    <iconset theme="document-new"/>
-   </property>
    <property name="text">
     <string>New S&amp;ymbol</string>
    </property>
@@ -288,14 +294,11 @@
    </property>
   </action>
   <action name="actNewAsciiFile">
-   <property name="icon">
-    <iconset theme="document-new"/>
-   </property>
    <property name="text">
     <string>New &amp;ASCII File</string>
    </property>
    <property name="statusTip">
-    <string>Create a new plain-text ASCII file</string>
+    <string>Start the text editor with a new, empty ASCII file</string>
    </property>
   </action>
   <action name="actOpen">
@@ -945,10 +948,10 @@
   </action>
   <action name="actDllTools">
    <property name="text">
-    <string>C++ &amp;DLL Tools...</string>
+    <string>Co&amp;mpilers and Editors...</string>
    </property>
    <property name="toolTip">
-    <string>The editors and compilers for C++ DLL blocks</string>
+    <string>The compilers and editors for C++ DLL blocks, and the editor for text files</string>
    </property>
   </action>
   <action name="actKeyboardShortcuts">

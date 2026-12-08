@@ -24,6 +24,7 @@
 #include <ItemTypes.h>
 #include <SchStringDecode.h>
 
+#include "DlgHelp.h"
 #include "NetlistDeps.h"
 
 #ifdef Q_OS_WIN
@@ -398,6 +399,7 @@ void showCopied(QWidget *parent, const QString &text) {
   edit->selectAll();
 
   QDialogButtonBox *buttons = new QDialogButtonBox(QDialogButtonBox::Ok, &dlg);
+  dlghelp::addHelp(&dlg, buttons, QStringLiteral("dll.copied"));
   QObject::connect(buttons, &QDialogButtonBox::accepted, &dlg,
                    &QDialog::accept);
 

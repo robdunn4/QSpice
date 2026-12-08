@@ -4,12 +4,14 @@
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDir>
+#include <QFileInfo>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMessageBox>
 #include <QProcess>
+#include <QProcessEnvironment>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QSpinBox>
@@ -20,6 +22,8 @@
 #include <QSpiceInstall.h>
 
 #include <algorithm>
+
+#include "DlgHelp.h"
 
 namespace {
 
@@ -41,12 +45,41 @@ QLabel *pathLabel(const QString &path, QWidget *parent) {
   return label;
 }
 
+// False when `command` starts with a program named by its path --
+// "%ProgramFiles%\Notepad++\notepad++.exe", say -- that is not there.
+// A bare name ("notepad.exe", "start") is taken as found: cmd finds it.
+bool programThere(const QString &command) {
+  static const QRegularExpression varRe(QStringLiteral("%(\\w[\\w()]*)%"));
+
+  QString                   line     = command.trimmed();
+  const QProcessEnvironment env      = QProcessEnvironment::systemEnvironment();
+  QRegularExpressionMatchIterator it = varRe.globalMatch(command.trimmed());
+  while (it.hasNext()) {
+    const QRegularExpressionMatch m = it.next();
+    if (env.contains(m.captured(1)))
+      line.replace(m.captured(0), env.value(m.captured(1)));
+  }
+
+  QString program;
+  if (line.startsWith(QLatin1Char('"'))) {
+    const qsizetype end = line.indexOf(QLatin1Char('"'), 1);
+    program             = end < 0 ? line.mid(1) : line.mid(1, end - 1);
+  } else {
+    program = line.section(QLatin1Char(' '), 0, 0);
+  }
+
+  if (!program.contains(QLatin1Char('\\')) &&
+      !program.contains(QLatin1Char('/')))
+    return true;
+  return QFileInfo::exists(program);
+}
+
 } // namespace
 
 DllToolsDlg::DllToolsDlg(const DllTools::Settings &toolSettings,
                          const QString &project, QWidget *parent)
     : QDialog(parent), settings(toolSettings), projectDir(project) {
-  setWindowTitle(tr("C++ DLL Tools"));
+  setWindowTitle(tr("Compilers and Editors"));
   setWindowFlag(Qt::WindowContextHelpButtonHint, false);
   setSizeGripEnabled(true);
 
@@ -95,6 +128,24 @@ DllToolsDlg::DllToolsDlg(const DllTools::Settings &toolSettings,
                  this);
   note->setWordWrap(true);
   layout->addWidget(note);
+
+  // --- Text files ---
+  QGroupBox   *text     = new QGroupBox(tr("Text Files"), this);
+  QFormLayout *textForm = new QFormLayout(text);
+
+  textEditorCombo = new QComboBox(text);
+  fillText(textEditorCombo);
+  textForm->addRow(tr("Editor for text files:"), textEditorCombo);
+
+  QLabel *textNote = new QLabel(
+      tr("Opens netlists, libraries and other text files from File > Open, "
+         "and starts with an empty document for New ASCII File. Windows 11 "
+         "Notepad starts with its last session unless its \"When Notepad "
+         "starts\" setting opens a new window."),
+      text);
+  textNote->setWordWrap(true);
+  textForm->addRow(textNote);
+  layout->addWidget(text);
 
   // --- Formatting ---
   QGroupBox   *formatting = new QGroupBox(tr("Formatting"), this);
@@ -196,6 +247,7 @@ DllToolsDlg::DllToolsDlg(const DllTools::Settings &toolSettings,
   // --- Buttons ---
   QDialogButtonBox *buttons = new QDialogButtonBox(
       QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+  dlghelp::addHelp(this, buttons, QStringLiteral("dll.tools"));
 
   connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
   connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
@@ -212,6 +264,7 @@ DllTools::Settings DllToolsDlg::chosen() const {
   DllTools::Settings result = settings;
   result.dmcEditor          = dmcEditorCombo->currentData().toString();
   result.otherEditor        = otherEditorCombo->currentData().toString();
+  result.textEditor         = textEditorCombo->currentData().toString();
   result.compiler           = compilerCombo->currentData().toString();
   result.checkBeforeRun     = checkBeforeRunBox->isChecked();
   result.timeoutSecs        = timeoutSpin->value();
@@ -248,6 +301,40 @@ void DllToolsDlg::fill(QComboBox *combo, const QList<DllTools::Setup> &setups,
   if (currentIndex < 0 && !current.isEmpty()) {
     currentIndex = combo->count();
     combo->addItem(tr("%1 (no setup)").arg(current), current);
+  }
+
+  combo->setCurrentIndex(std::max(currentIndex, 0));
+}
+
+void DllToolsDlg::fillText(QComboBox *combo) {
+  QStandardItemModel *model =
+      qobject_cast<QStandardItemModel *>(combo->model());
+
+  int currentIndex = -1;
+  for (const DllTools::TextSetup &setup : settings.textEditors) {
+    QString    error;
+    QString    command;
+    const bool ok = DllTools::expand(setup.open, probe, command, error) &&
+                    programThere(setup.open);
+    const QString label = DllTools::editorLabel(setup.name);
+
+    QString shown = ok ? label : tr("%1 (not found)").arg(label);
+    if (ok && setup.blank.isEmpty())
+      shown = tr("%1 (opens files only)").arg(label);
+
+    if (setup.name.compare(settings.textEditor, Qt::CaseInsensitive) == 0)
+      currentIndex = combo->count();
+    combo->addItem(shown, setup.name);
+    combo->setItemData(combo->count() - 1, setup.open, Qt::ToolTipRole);
+
+    if (!ok && model != nullptr)
+      model->item(combo->count() - 1)->setEnabled(false);
+  }
+
+  if (currentIndex < 0 && !settings.textEditor.isEmpty()) {
+    currentIndex = combo->count();
+    combo->addItem(tr("%1 (no setup)").arg(settings.textEditor),
+                   settings.textEditor);
   }
 
   combo->setCurrentIndex(std::max(currentIndex, 0));

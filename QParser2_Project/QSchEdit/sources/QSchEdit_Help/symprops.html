@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Symbol Properties - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Symbol Properties</h1>
+<p>The Symbol Properties pane, at the right of the window, shows the properties of the component selected on a schematic, or of the symbol being edited. Click a cell to edit it; each change is one undo step. The area at the bottom of the pane explains the row selected.</p>
+<h2>Basics</h2>
+<ul>
+<li><b>Symbol Type:</b> The kind of device such as R, C, QN, or X; see QSpice Help for the types.</li>
+<li><b>Description:</b> A line describing the symbol.</li>
+<li><b>Allow Shorted Pins:</b> See QSpice Help.</li>
+<li><b>Library File:</b> The file that holds the device&rsquo;s model or subcircuit, or the subcircuit text itself (see <a href="properties.html">Component Properties</a>).</li>
+</ul>
+<h2>String Attributes</h2>
+<p>The symbol&rsquo;s texts, in order: The first is the reference designator. Each row has an Invis. column; a text marked Invis. is not shown on the schematic.</p>
+<p>A programmable attribute shows by its name, with only its value in the cell and its description below. View &gt; Raw Attributes shows it as it is stored instead (see <a href="progattr.html">Programmable Attributes and LOOKUP</a>).</p>
+<p class="fig"><img src="images/SymPropsChoice.png"><br><span class="cap">Symbol Properties for a switch component: POS is a programmable attribute with a list of choices, and the area at the bottom describes it.</span></p>
+<h2>Pin Nets</h2>
+<p>The pins, in order, with any net each one is tied to inside the symbol.</p>
+</main>
+</body>
+</html>

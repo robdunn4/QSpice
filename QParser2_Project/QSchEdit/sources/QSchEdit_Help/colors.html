@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Colors - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Colors</h1>
+<p>Preferences &gt; Color Preferences&hellip; sets the colors QSchEdit draws schematics and symbols with. These are the 20 colors of QSpice&rsquo;s own Color Preferences, under the same names. They start as QSpice&rsquo;s colors and follow QSpice until you change them (see <a href="preferences.html">Preferences</a>).</p>
+<p class="fig"><img src="images/ColorPrefsDlg.png"><br><span class="cap">Color Preferences with the Graphic Annotation Color chosen.</span></p>
+<h2>Changing a color</h2>
+<p>Choose the color from the list or click an object on the schematic to choose the color it is drawn with. Clicking empty canvas chooses the Background. The dialog stays open while you click, so you can go from one object to the next.</p>
+<p>Then set it:</p>
+<ul>
+<li><b>Red, Green, and Blue:</b> Type a value from 0 to 255, use the arrows, or turn the mouse wheel over the number.</li>
+<li><b>Choose Color&hellip;:</b> Opens a color dialog.</li>
+</ul>
+<p>The schematic shows each change at once. The note under the boxes says &ldquo;Same as QSpice&rdquo; or gives QSpice&rsquo;s value for a color you have changed.</p>
+<ul>
+<li><b>Default Color:</b> Sets the chosen color back to QSpice&rsquo;s.</li>
+<li><b>Reset Colors:</b> Sets all 20 back to QSpice&rsquo;s, after asking.</li>
+<li><b>OK:</b> Keeps the changes in QSchEdit.ini. QSpice&rsquo;s colors are not changed.</li>
+<li><b>Cancel</b> (or Escape): Puts every color back as it was.</li>
+</ul>
+<p>Some colors are not drawn on anything you can click (Highlight Color, Schematic Grid Color, Sprited Anchor Color, and Incorrect Bus Tap Color). Choose them from the list.</p>
+<h2>Themes</h2>
+<p>Import Theme&hellip; and Export Theme&hellip; are not implemented yet (see <a href="knownissues.html">Known Issues</a>).</p>
+<p>To make or edit a QSpice color theme file (.qcolorpref), use QColorPrefs, a command-line tool in the <a href="https://github.com/robdunn4/QSpice">QSpice repository</a>.</p>
+<h2>QSchEdit&rsquo;s own colors</h2>
+<p>A few colors are QSchEdit&rsquo;s own and are not in this dialog, such as the color of Do Not Stuff parts and of the operating-point tooltip. They are set in QSchEdit.ini (see <a href="preferences.html">Preferences</a>).</p>
+</main>
+</body>
+</html>

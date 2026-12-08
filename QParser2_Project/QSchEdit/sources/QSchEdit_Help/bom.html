@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interactive BOM - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Interactive BOM</h1>
+<p>Tools &gt; Interactive BOM (Ctrl+Shift+B) opens the bill of materials: The schematic&rsquo;s components in a table, one row per component. Values can be edited in the table, and the table can be copied or saved. Pressed again, Ctrl+Shift+B switches between the BOM and its schematic.</p>
+<p class="fig"><img src="images/BomWindow.png"><br><span class="cap">The BOM with identical parts grouped: C2 and C3 expanded, with their new value pending in bold.</span></p>
+<h2>The columns</h2>
+<table class="grid" border="1" cellspacing="0" cellpadding="4">
+<tr><th>Column</th><th>Shows</th></tr>
+<tr><td valign="top">RefID</td><td valign="top">The designator, such as R1. A group shows its parts&rsquo; designators, such as D1-D3.</td></tr>
+<tr><td valign="top">Qty</td><td valign="top">How many parts a group has (grouped only).</td></tr>
+<tr><td valign="top">Value</td><td valign="top">The value. It is the only column that can be edited.</td></tr>
+<tr><td valign="top">Type</td><td valign="top">The component type, such as R or C.</td></tr>
+<tr><td valign="top">Symbol</td><td valign="top">The symbol&rsquo;s name.</td></tr>
+<tr><td valign="top">DNS</td><td valign="top">Do Not Stuff (a disabled block too).</td></tr>
+<tr><td valign="top">Jumper</td><td valign="top">Stuff with Jumper.</td></tr>
+<tr><td valign="top">Other Attributes</td><td valign="top">The component&rsquo;s other visible attributes, separated by semicolons.</td></tr>
+<tr><td valign="top">Library</td><td valign="top">The library file&rsquo;s name, or [Embedded].</td></tr>
+</table>
+<p>Drag a column header to move the column. Click a header to sort by that column; parts that tie keep their order, so clicking one header and then another sorts by both.</p>
+<p>The BOM keeps its size, column order, sort, grouping, and filter until QSchEdit closes. Close only hides it. None of this is saved in QSchEdit.ini.</p>
+<h2>Grouping</h2>
+<p>Group identical parts puts parts that are alike (same Type, Symbol, Value, Other Attributes, Library, DNS, and Jumper) on one line. Click a group&rsquo;s triangle to show its parts. Right-click the table for Expand All and Collapse All.</p>
+<h2>Filter</h2>
+<p>Filter shows only the lines that match. In chooses one column or All Columns.</p>
+<ul>
+<li><b>Wildcards:</b> * matches any characters and ? any one character, anywhere in a cell.</li>
+<li><b>Regular expression:</b> The filter is a regular expression instead, such as ^R1$ for R1 only.</li>
+<li><b>Match case:</b> Upper and lower case must match.</li>
+<li><b>Show only pending:</b> Only the parts with edits not yet applied.</li>
+</ul>
+<p>A group shows if any of its parts match, and under it only those parts.</p>
+<h2>Editing values</h2>
+<p>To edit a value, double-click its cell, press F2, or start typing. Ctrl+C copies the one cell selected, and Ctrl+V pastes it into every Value cell selected. Editing a group&rsquo;s line changes all of its parts. It is not allowed while the filter hides some of them.</p>
+<p>Edits are pending until you apply them: They show in bold, and Ctrl+Z and Ctrl+Y undo and redo them in the BOM.</p>
+<ul>
+<li><b>Apply:</b> Makes the pending edits in the schematic as one undo step.</li>
+<li><b>Discard:</b> Drops them.</li>
+</ul>
+<p>If you close the BOM or its schematic with edits pending, QSchEdit asks whether to apply or discard them. Groups are made again after Apply.</p>
+<h2>Finding a part in the schematic</h2>
+<p>Double-click a RefID: Its parts are selected in the schematic, which pans and zooms to them and comes to the front. Show Schematic brings the schematic to the front without selecting anything.</p>
+<h2>Copying and saving</h2>
+<ul>
+<li><b>Copy Table:</b> Puts the whole table on the clipboard, separated by tabs, for pasting into a spreadsheet.</li>
+<li><b>Save As:</b> Saves the table as text or as CSV.</li>
+</ul>
+<p>Both write the table as it is shown: The lines the filter shows and the columns in their order, with any pending edits. If there are any, QSchEdit asks first: Continue, or Apply and Continue.</p>
+</main>
+</body>
+</html>

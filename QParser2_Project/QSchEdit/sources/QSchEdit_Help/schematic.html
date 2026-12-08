@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Editing Schematics - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Editing Schematics</h1>
+<p>A schematic holds:</p>
+<ul>
+<li>The circuit&rsquo;s components, and the wires and net names that connect them.</li>
+<li>The text and SPICE directives that tell QSpice what to simulate.</li>
+<li>Graphics that annotate the drawing.</li>
+<li>The blocks of a hierarchical design.</li>
+</ul>
+<p>The pages in this section describe each of them.</p>
+<h2>Working on the canvas</h2>
+<ul>
+<li><b>Select:</b> Click an item to select it, or drag across empty canvas to select everything in an area (see <a href="selecting.html">Selecting, Moving, and Rotating</a>).</li>
+<li><b>Right-click:</b> On empty canvas, a menu of things to add, view commands, and simulation commands. On a selected item, a menu of commands for that item.</li>
+<li><b>Keys:</b> W adds a wire; G a ground; N a net name; and T or . (period) text or a SPICE directive. The component keys, such as R, C, and Q, place components (see <a href="placing.html">Placing Components</a>). Esc cancels whatever is being added.</li>
+<li><b>Pan and zoom:</b> Drag with the middle mouse button to pan; turn the mouse wheel to zoom (see <a href="viewing.html">Viewing and Zooming</a>).</li>
+</ul>
+<p class="fig"><img src="images/CanvasMenu.png"><br><span class="cap">The right-click menu on empty canvas.</span></p>
+<h2>Undo and redo</h2>
+<p>Edit &gt; Undo (Ctrl+Z) takes back the last change, and Edit &gt; Redo (Ctrl+Y) puts it back. Every change can be undone, and that includes a Revert.</p>
+<h2>In this section</h2>
+<ul>
+<li><a href="placing.html">Placing Components</a>: The component keys and their built-in symbols; the Components toolbar; and the Symbol &amp; IP Browser.</li>
+<li><a href="wiring.html">Wires and Nets</a>: Wires, junctions, grounds, net names, and ports.</li>
+<li><a href="selecting.html">Selecting, Moving, and Rotating</a>: Selecting, moving, rotating, and mirroring; the grid; and cut, copy, and paste.</li>
+<li><a href="annotations.html">Text, Shapes, and Images</a>: Text and SPICE directives; comments; shapes; and images.</li>
+<li><a href="properties.html">Component Properties</a>: A component&rsquo;s attributes, standard values, and library file.</li>
+<li><a href="hierarchy.html">Hierarchy</a>: Hierarchical blocks, their ports, and parent schematics.</li>
+</ul>
+</main>
+</body>
+</html>

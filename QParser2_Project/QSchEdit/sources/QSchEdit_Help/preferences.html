@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preferences - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Preferences</h1>
+<p>The Preferences menu:</p>
+<ul>
+<li><b>Preferences&hellip;:</b> Not implemented yet (see <a href="knownissues.html">Known Issues</a>).</li>
+<li><b>Color Preferences&hellip;:</b> The colors QSchEdit draws with (see <a href="colors.html">Colors</a>).</li>
+<li><b>Printing Defaults&hellip;:</b> What the Print dialog opens with (see <a href="printdefaults.html">Printing Defaults</a>).</li>
+<li><b>Headers/Footers&hellip;:</b> What the printed header and footer say (see <a href="headerfooter.html">Header and Footer</a>).</li>
+<li><b>Compilers and Editors&hellip;:</b> The tools for C++ DLL blocks and the editor for text files (see <a href="cblocks.html">C++ DLL Blocks</a>).</li>
+<li><b>Keyboard Shortcuts&hellip;:</b> See and change the shortcuts (see <a href="shortcuts.html">Keyboard Shortcuts</a>).</li>
+</ul>
+<h2>Where settings are kept</h2>
+<p>QSchEdit keeps its settings in QSchEdit.ini in the folder with QSchEdit.exe. The compilers and editors are in QSchEdit_DllTools.ini beside it. Settings changed in a dialog are written there for you.</p>
+<h2>Settings without a dialog</h2>
+<p>Some settings can be changed only in QSchEdit.ini. To change one, close QSchEdit, open the file in a text editor, and edit the value. Each setting is followed by its default:</p>
+<pre>EdgePanSpeed=[] // default: 300
+ProbeTipDelayMs=500 // default: 300</pre>
+<p>Here EdgePanSpeed uses its default, shown by [], and ProbeTipDelayMs has been set to 500. To return a setting to its default, put [] back or leave the value empty.</p>
+<h2>Following QSpice&rsquo;s settings</h2>
+<p>QSchEdit draws with QSpice&rsquo;s colors and sizes (line width, junction size, bus width, and text size) and uses QSpice&rsquo;s user symbol folders. It keeps its own copies of them in QSchEdit.ini and never changes QSpice&rsquo;s settings.</p>
+<ul>
+<li><b>A setting you have not changed</b> follows QSpice. If QSpice&rsquo;s value has changed when QSchEdit starts, QSchEdit lists the changes and asks whether to take them. Yes takes them. No keeps QSchEdit&rsquo;s values, which are then your own.</li>
+<li><b>A setting you have changed</b> in QSchEdit stays as you set it, whatever QSpice does.</li>
+</ul>
+<p>A setting you set back to QSpice&rsquo;s value follows QSpice again.</p>
+</main>
+</body>
+</html>

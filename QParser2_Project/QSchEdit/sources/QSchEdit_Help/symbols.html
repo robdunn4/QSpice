@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Editing Symbols - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Editing Symbols</h1>
+<p>A symbol is the drawing a component is placed with: Its shapes, its texts (the attributes), and its pins. A symbol file (.qsym) holds one symbol.</p>
+<h2>Starting</h2>
+<ul>
+<li><b>A new symbol:</b> File &gt; New Symbol.</li>
+<li><b>An existing symbol:</b> File &gt; Open, and choose a .qsym file.</li>
+<li><b>A copy of a library symbol:</b> Right-click it in the Symbol &amp; IP Browser and choose Open a Copy &amp; Edit (see <a href="browser.html">The Symbol &amp; IP Browser</a>).</li>
+</ul>
+<p>A window that edits a symbol has no Symbol &amp; IP Browser, Output pane, or Components toolbar: A symbol holds no components or wires.</p>
+<h2>Drawing</h2>
+<p>Shapes and texts are drawn as on a schematic (see <a href="annotations.html">Text, Shapes, and Images</a>). Pins are added with the Pin tool (see <a href="pins.html">Pins</a>). The axes mark the symbol&rsquo;s origin: The point it is placed by.</p>
+<p class="fig"><img src="images/SymbolEditor.png"><br><span class="cap">Editing the D-flop symbol: The axes cross at its origin. Symbol Properties shows its type, description, attributes, and pins.</span></p>
+<h2>Keys</h2>
+<p>While you edit a symbol, these keys follow QSpice&rsquo;s symbol editor. Every other command keeps its schematic key.</p>
+<table class="grid" border="1" cellspacing="0" cellpadding="4"><tr><th>Key</th><th>Adds</th></tr>
+<tr><td valign="top">P</td><td valign="top">A pin.</td></tr>
+<tr><td valign="top">E</td><td valign="top">An ellipse.</td></tr>
+<tr><td valign="top">Z</td><td valign="top">A zigzag.</td></tr>
+<tr><td valign="top">Ctrl+B</td><td valign="top">A box.</td></tr>
+<tr><td valign="top">Ctrl+3</td><td valign="top">A triangle.</td></tr>
+</table>
+<h2>The right-click menu</h2>
+<p>On empty canvas:</p>
+<ul>
+<li><b>Undo and Redo.</b></li>
+<li><b>Copy Symbol to Clipboard:</b> Copies the whole symbol to paste into a schematic.</li>
+<li><b>Attribute Order:</b> The order of the symbol&rsquo;s texts. The first is the reference designator; for a DLL block or a hierarchical block the second is its file name; the rest go into the netlist in this order.</li>
+<li><b>Mark Text Anchor Points</b> and <b>Show Grid</b> (see <a href="viewing.html">Viewing and Zooming</a>).</li>
+<li><b>Allow Overlapping Pins</b> (see <a href="pins.html">Pins</a>).</li>
+</ul>
+<p>On a box, <b>Hierarchical Block</b> makes it the box of a hierarchical block; choose it again to make it a plain box (see <a href="hierarchy.html">Hierarchy</a>).</p>
+<h2>Properties</h2>
+<p>The <a href="symprops.html">Symbol Properties</a> pane shows the symbol&rsquo;s type, description, attributes, and pins, and edits them.</p>
+</main>
+</body>
+</html>

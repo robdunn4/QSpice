@@ -21,6 +21,7 @@
 #include <SchItemBase.h>
 #include <SchStringDecode.h>
 
+#include "DlgHelp.h"
 #include "SetSymFieldCmd.h"
 
 #include <cmath>
@@ -400,6 +401,7 @@ void StdValueDlg::buildUi() {
 
   QDialogButtonBox *buttons = new QDialogButtonBox(
       QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+  dlghelp::addHelp(this, buttons, QStringLiteral("std.values"));
   layout->addWidget(buttons);
 
   connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);

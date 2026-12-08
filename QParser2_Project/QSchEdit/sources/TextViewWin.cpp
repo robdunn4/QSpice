@@ -17,6 +17,8 @@
 
 #include <SchStringDecode.h>
 
+#include "DlgHelp.h"
+
 TextViewWin::TextViewWin(QWidget *parent) : QMainWindow(parent) {
   // A window of its own, not a child widget painted into the parent.
   setWindowFlag(Qt::Window);
@@ -50,6 +52,12 @@ TextViewWin::TextViewWin(QWidget *parent) : QMainWindow(parent) {
   buttonRow->addStretch(1);
   buttonRow->addWidget(saveAsBtn);
   buttonRow->addWidget(closeBtn);
+
+  // Help, at the far right: the page for what the window shows. The
+  // caller names it (dlghelp::setHelpId(): "netlist.view", say); until
+  // then, the contents.
+  dlghelp::setHelpId(this, QStringLiteral("text.view"));
+  dlghelp::addHelpButton(this, buttonRow);
   layout->addLayout(buttonRow);
   setCentralWidget(central);
 

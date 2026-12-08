@@ -8,6 +8,7 @@
 #include <QRadioButton>
 #include <QVBoxLayout>
 
+#include "DlgHelp.h"
 #include "DllBlock.h"
 #include "SymPropsPnl.h"
 
@@ -57,6 +58,7 @@ bool choose(QWidget *parent, QString &type) {
 
   QDialogButtonBox *buttons = new QDialogButtonBox(
       QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
+  dlghelp::addHelp(&dlg, buttons, QStringLiteral("hier.entry"));
   layout->addWidget(buttons);
   QObject::connect(buttons, &QDialogButtonBox::accepted, &dlg,
                    &QDialog::accept);

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Main Window - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>The Main Window</h1>
+<p>Each QSchEdit window holds one schematic or one symbol, as QSpice opens one window per file. Opening another file opens another window. The title bar shows the program, its version, and the file&rsquo;s name; an asterisk after the name means there are changes not yet saved.</p>
+<p class="fig"><img src="images/MainWindow.png"><br><span class="cap">The main window with a schematic open: (1) Menu bar, (2) toolbars, (3) Components toolbar, (4) Symbol &amp; IP Browser, (5) canvas, (6) Output pane, (7) Symbol Properties, and (8) status bar.</span></p>
+<h2>Menu bar (1)</h2>
+<ul>
+<li><b>File:</b> New, open, save, print, and export files; and run a simulation (see <a href="files.html">New, Open, and Save</a>; <a href="printing.html">Printing</a>; and <a href="simulation.html">Running Simulations</a>).</li>
+<li><b>Edit:</b> Add wires, grounds, net names, text, pins, and shapes; undo and redo; and cut, copy, and paste (see <a href="schematic.html">Editing Schematics</a> and <a href="symbols.html">Editing Symbols</a>).</li>
+<li><b>View:</b> Show or hide the panes, the toolbars, and the status bar; zoom; and change what the canvas shows (see <a href="viewing.html">Viewing and Zooming</a>).</li>
+<li><b>Tools:</b> The Interactive BOM and QSpice&rsquo;s own tools (see <a href="bom.html">Interactive BOM</a> and <a href="qspicetools.html">QSpice Tools</a>).</li>
+<li><b>Preferences:</b> Colors; printing defaults; headers and footers; compilers and editors; and keyboard shortcuts (see <a href="preferences.html">Preferences</a>).</li>
+<li><b>Help:</b> This help, QSpice&rsquo;s help, and About QSchEdit. About shows the versions of QSchEdit, its libraries, Qt, and Windows, and where QSpice&rsquo;s QUX.exe is. Its Copy button puts them on the clipboard as text, for a problem report (see <a href="troubleshooting.html">Troubleshooting</a>).</li>
+</ul>
+<h2>Toolbars</h2>
+<p>The toolbars (2, 3) hold buttons for the commands used most:</p>
+<ul>
+<li><b>File:</b> Files, printing, and simulation.</li>
+<li><b>Edit:</b> The Interactive BOM; the drawing tools; undo and redo; and the clipboard.</li>
+<li><b>View:</b> The panes, zooming, and what the canvas shows.</li>
+<li><b>Components (3):</b> One button for each built-in component, such as resistors, capacitors, and transistors (see <a href="placing.html">Placing Components</a>).</li>
+</ul>
+<p>Point at a button to see what it does. View &gt; Tool Bar shows or hides all of the toolbars. Right-click a toolbar to show or hide one of them.</p>
+<h2>Canvas (5)</h2>
+<p>The canvas in the middle is where the schematic or symbol is drawn and edited (see <a href="schematic.html">Editing Schematics</a> and <a href="symbols.html">Editing Symbols</a>).</p>
+<h2>Panes</h2>
+<ul>
+<li><b>Symbol &amp; IP Browser (4):</b> At the left. The symbols available to place, with a preview of the one selected (see <a href="browser.html">The Symbol &amp; IP Browser</a>).</li>
+<li><b>Symbol Properties (7):</b> At the right. The properties of the component selected on the canvas, or of the symbol being edited (see <a href="symprops.html">Symbol Properties</a>).</li>
+<li><b>Output (6):</b> Below the canvas. What QSpice and the compilers report, on four tabs: Simulation, Post Process, Compile, and Messages. If the pane is closed, it opens when a simulation is run (see <a href="simulation.html">Running Simulations</a>).</li>
+</ul>
+<p>The View menu shows or hides each pane. The Symbol &amp; IP Browser and Symbol Properties can be dragged to either side of the window.</p>
+<h2>Status bar (8)</h2>
+<p>At the left, the status bar shows the pointer&rsquo;s position on the canvas in schematic units, and messages about what QSchEdit is doing. At the right, CAPS shows when Caps Lock is on and INS when Insert is on.</p>
+<h2>Editing a symbol</h2>
+<p>A window that edits a symbol leaves out the parts that apply only to schematics: The Symbol &amp; IP Browser, the Output pane, and the Components toolbar.</p>
+<h2>Getting help</h2>
+<p>F1 opens the help page for the pane that has the keyboard focus: The one you last clicked in, not the one under the mouse pointer. In a dialog, Help or F1 opens the page about that dialog.</p>
+</main>
+</body>
+</html>

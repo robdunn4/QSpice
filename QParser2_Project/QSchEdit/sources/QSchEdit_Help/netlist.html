@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Viewing the Netlist - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Viewing the Netlist</h1>
+<p>View &gt; Netlist shows the netlist for the schematic: The text QSpice simulates. QSchEdit does not make the netlist itself. It has QSpice (QUX.exe) make it, so the text is exactly what QSpice makes from the same schematic. If QUX.exe cannot be found, QSchEdit says so and shows nothing.</p>
+<p>The netlist is made from the schematic as it is on screen, including changes not yet saved. QSpice reads the schematics used by this one (hierarchical blocks) from their files. If any of them has unsaved changes, QSchEdit asks what to do:</p>
+<ul>
+<li><b>Save Dependent Schematics First:</b> Saves them, then makes the netlist.</li>
+<li><b>Proceed with Temporary Copies:</b> Makes the netlist from temporary copies holding the changes and leaves the files as they are.</li>
+</ul>
+<p>QSchEdit adds your symbol folders to the netlist as .libpath lines, after its first line.</p>
+<p>The netlist opens in a window of its own. Save As writes it to a file, and Close closes the window.</p>
+</main>
+</body>
+</html>

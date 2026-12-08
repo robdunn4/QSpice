@@ -27,6 +27,7 @@
 
 #include "AppInstances.h"
 #include "ColorPickers.h"
+#include "DlgHelp.h"
 #include "InputPrefs.h"
 
 #include <algorithm>
@@ -260,6 +261,7 @@ SchColorDlg::SchColorDlg(Field which, int rawColor, const QColor &defaultColor,
 
   QDialogButtonBox *buttons = new QDialogButtonBox(
       QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+  dlghelp::addHelp(this, buttons, QStringLiteral("fill.color"));
   okBtn = buttons->button(QDialogButtonBox::Ok);
   layout->addWidget(buttons);
 

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Printing - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Printing</h1>
+<p>File &gt; Print (Ctrl+P) opens the Print dialog. It is the only way to print: Everything that changes the output is set here. The preview always shows exactly what will print and Print prints it after one last confirmation (no Windows printer dialog follows).</p>
+<p><b>Changes are for this print only.</b> The Print dialog always opens with the printing defaults (see <a href="printdefaults.html">Printing Defaults</a>). Whatever you change in it (settings, printer, Page Setup) applies to this print and is forgotten afterwards. The one exception is the header and footer text which you can choose to keep (see <a href="headerfooter.html">Header and Footer</a>).</p>
+<p class="fig"><img src="images/PrintAsOnePage.png"><br><span class="cap">The Print dialog after Fit: The whole schematic on one page at 5.5 mm per 1000 units.</span></p>
+<h2>Printer and copies</h2>
+<p>Printer lists the printers installed in Windows. Copies sets how many copies to print.</p>
+<p>If Windows cannot open the chosen printer (it is off, asleep, or not connected), a dialog says so instead of showing a preview. Wake the printer. Then choose another printer and back again; or close the dialog and open it again. A network printer that is asleep may first show Windows&rsquo; own &ldquo;connecting to printer&rdquo; message: Wait for it rather than canceling it.</p>
+<h2>What to print</h2>
+<p>Print chooses what is printed and how:</p>
+<table class="grid" border="1" cellspacing="0" cellpadding="4"><tr><th>Choice</th><th>Prints</th></tr><tr><td valign="top">Visible area - fit to page</td><td valign="top">What the window shows, fitted to one page.</td></tr><tr><td valign="top">Whole schematic - fit to page</td><td valign="top">The whole schematic, fitted to one page.</td></tr><tr><td valign="top">Whole schematic - to scale</td><td valign="top">The whole schematic at the scale below, on as many pages as it needs.</td></tr><tr><td valign="top">Visible area - to scale</td><td valign="top">What the window shows at the scale below.</td></tr></table>
+<p>The default is Whole schematic - to scale.</p>
+<h2>Scale</h2>
+<p>The scale is the length on paper of 1000 schematic units. The default is 25.4 mm (1 inch) per 1000 units. It can be shown in millimeters (to 0.1 mm, from 2.5 to 254 mm) or inches (to 0.01 inch, from 0.10 to 10 inches); click mm or in to switch. The reset button returns to the default.</p>
+<p>Fit calculates the scale that makes the drawing a chosen number of pages wide (rounded down).</p>
+<p>Below the settings, the dialog shows what the scale means on paper (the size of QSpice&rsquo;s 100-unit grid and the point size of normal text) and how many pages will print.</p>
+<h2>Several pages</h2>
+<p>At scale, a large schematic is printed on a grid of pages. It optionally includes markers to simplify cutting/joining pages into a single large print-out:</p>
+<ul>
+<li><b>Overlap:</b> The strip, in mm, that neighboring pages share (6 mm by default), so they can be trimmed and joined.</li>
+<li><b>Crop marks:</b> Marks on each page where it meets its neighbors.</li>
+<li><b>Page limit:</b> The maximum number of pages one print may use. A job that would need more is not printed in part: The dialog asks for a smaller scale or a higher limit.</li>
+</ul>
+<p>The page map shows the area being printed with the page grid over it. Click a page to leave it out and again to put it back. Pages with nothing on them are skipped.</p>
+<p class="fig"><img src="images/Print_Pages.png"><br><span class="cap">The Print dialog at 25.4 mm per 1000 units: Ten pages in a 2 x 5 grid.</span></p>
+<h2>Other settings</h2>
+<ul>
+<li><b>Choose orientation automatically:</b> Turns the page to whichever orientation needs fewer pages (or, when fitting, gives the larger drawing).</li>
+<li><b>Thinnest line:</b> No line prints thinner than this (0.10 mm by default) so fine lines do not vanish when printed small.</li>
+</ul>
+<h2>Header and footer</h2>
+<p>Include turns the Header and Footer on or off. A band that is off gives its space to the drawing. Configure&hellip; sets what they say (see <a href="headerfooter.html">Header and Footer</a>). Background prints the canvas color behind the drawing.</p>
+<h2>Page Setup, Print to PDF, and Help</h2>
+<p>Page Setup&hellip; chooses the paper, orientation, and margins. It also gives access to the printer&rsquo;s own properties. It changes settings only; it does not print.</p>
+<p>Print to PDF&hellip; writes the same pages, exactly as previewed, to a PDF file. It suggests the schematic&rsquo;s own name and folder.</p>
+<p>Help opens this page.</p>
+</main>
+</body>
+</html>

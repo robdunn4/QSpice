@@ -47,6 +47,18 @@ QPixmap fontSizeButton(int size, const QColor &color, const QFont &font);
 QPixmap textColorButton(int size, const QColor &color, const QFont &font,
                         bool dark);
 
+// File > New Schematic, New Symbol and New ASCII File, after QSpice's
+// own (Robert, 2026-12-05); the Start a New File dialog shows them too.
+// Schematic: three yellow boxes, outlined blue, joined by blue wires.
+QPixmap newSchematicButton(int size, bool dark);
+
+// Symbol: a blue AND gate's outline with two input pins and an output.
+QPixmap newSymbolButton(int size, bool dark);
+
+// ASCII File: a white page with a black border, a dog-ear, and three
+// dashed lines of text.
+QPixmap newAsciiButton(int size, bool dark);
+
 // Font Size and Text Color for the menus built outside MainWin -- the text
 // and pin menus -- so every menu shows the same pictures. Set by MainWin;
 // null until then.

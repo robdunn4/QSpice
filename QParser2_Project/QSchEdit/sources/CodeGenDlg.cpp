@@ -10,6 +10,8 @@
 
 #include <algorithm>
 
+#include "DlgHelp.h"
+
 using sch::codegen::Option;
 using sch::codegen::Template;
 
@@ -49,6 +51,7 @@ CodeGenDlg::CodeGenDlg(const QString         &caption,
 
   QDialogButtonBox *buttons = new QDialogButtonBox(
       QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+  dlghelp::addHelp(this, buttons, QStringLiteral("codegen"));
   connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
   connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
   layout->addWidget(buttons);

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wires and Nets - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Wires and Nets</h1>
+<h2>Drawing wires</h2>
+<p>Press W, or choose Edit &gt; Add Wire. Then:</p>
+<ul>
+<li><b>Click</b> to start the wire and click again at each corner. Each click ends one segment and starts the next.</li>
+<li><b>Angles:</b> After the first point, segments run horizontally, vertically, or at 45 degrees. Hold Shift for any angle.</li>
+<li><b>Backspace</b> takes back the last segment and goes on from there.</li>
+<li><b>Double-click or Esc</b> ends the wire. The tool stays ready for the next one.</li>
+<li><b>Esc</b> (with no wire in progress) <b>or a right-click</b> puts the tool away.</li>
+</ul>
+<p>Wire ends always land on the grid. Each segment is its own undo step, so Undo takes a long wire back one segment at a time.</p>
+<h2>Connections and junctions</h2>
+<p>A wire end on a pin or on another wire connects to it. Junction dots appear and disappear by themselves as wires are joined and separated. Moving a component stretches the wires attached to it.</p>
+<h2>Grounds</h2>
+<p>Press G, or use the G button on the Components toolbar, to place a ground. G steps through the ground symbols (see <a href="placing.html">Placing Components</a>).</p>
+<h2>Net names</h2>
+<p>Press N, or choose Edit &gt; Add Net Name, and click to place a label on a wire; then type the name. Wires with the same name are connected even when no wire joins them.</p>
+<p>Right-click a net name for:</p>
+<ul>
+<li><b>This is a Port:</b> Marks the net name as a port of the schematic: A connection the netlist carries out of this schematic to the hierarchical block or DLL block it belongs to (see <a href="hierarchy.html">Hierarchy</a>).</li>
+<li><b>Add/Edit Description:</b> Opens the Port Description dialog.</li>
+<li><b>Highlight Net:</b> See <a href="#highlight">Highlighting a net</a> below.</li>
+</ul>
+<h2>Buses and bus taps</h2>
+<p>A bus groups several nets into a single wire. It is most useful for passing a group of nets to or from a child schematic, but a bus can also be split back into its nets on the same schematic.</p>
+<ul>
+<li><b>The bus:</b> Name the bus wire with a range, such as Bus[3:0].</li>
+<li><b>Its nets:</b> Name each member wire with one index: Bus[0], Bus[1], Bus[2], and Bus[3]. The names are required; a tap does not name a wire.</li>
+<li><b>Bus taps:</b> Choose Edit &gt; Add Bus Tap and click where a member wire meets the bus. Each click places a tap and the tool stays ready for the next. Ctrl+R and Ctrl+M turn the tap before it is placed.</li>
+<li><b>How a tap looks:</b> A tap shows whether it is used correctly, both while it follows the pointer and after it is placed:
+<ul>
+<li><b>Valid:</b> A thin triangle in the wire color, its base on the bus and its point at the member wire.</li>
+<li><b>Invalid, out of range:</b> The same triangle in red. The wire at its point is not a member of the bus: Its name is wrong or its index is outside the bus&rsquo;s range.</li>
+<li><b>Invalid, loose:</b> A red spindle, pointed at both ends. The tap is not connected to a bus, or it has a bus at both ends.</li>
+</ul>
+Only a valid tap connects anything.
+<p class="fig"><img src="images/BusTaps.png" style="width: 28.8%"><br><span class="cap">One valid bus tap and two invalid ones.</span></p></li>
+<li><b>Into a block:</b> A bus enters a hierarchical block through a single pin named the same way, such as BusIn[3:0]. Inside the block, taps split it into BusIn[0] through BusIn[3] again.</li>
+</ul>
+<p class="fig"><img src="images/BusExample.png"><br><span class="cap">Four nets, Bus[0] to Bus[3], tapped onto the bus Bus[3:0], which enters the block X1 through its BusIn[3:0] pin.</span></p>
+<p class="fig"><img src="images/BusSubCircuit.png"><br><span class="cap">Inside X1: Taps split BusIn[3:0] back into BusIn[0] to BusIn[3]. The names in boxes are ports.</span></p>
+<p><b>DLL blocks.</b> Do not connect a bus to a DLL block. The code inside a DLL block has no buses: Each of its ports is a single net. Connect each member net to its own port instead. For more about DLL blocks, see the C-Block Basics series in the repository at <a href="https://github.com/robdunn4/QSpice">https://github.com/robdunn4/QSpice</a>.</p>
+<h2 id="highlight">Highlighting a net</h2>
+<p>Right-click a wire or net name and choose Highlight Net. Every wire, net name, and junction of that net on the schematic lights up along with any valid taps that join it to a bus. Highlighting a bus lights the bus and all of its member nets. Click anywhere on the canvas to clear it. No simulation is needed.</p>
+<p class="fig"><img src="images/BusHighlighted.png"><br><span class="cap">The bus Bus[3:0] highlighted, with its four member nets and their taps.</span></p>
+</main>
+</body>
+</html>

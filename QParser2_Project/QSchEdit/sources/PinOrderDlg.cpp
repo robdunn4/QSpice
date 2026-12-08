@@ -10,6 +10,8 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
+#include "DlgHelp.h"
+
 namespace {
 // Each row remembers which pin it was.
 constexpr int kIndexRole = Qt::UserRole;
@@ -67,6 +69,7 @@ PinOrderDlg::PinOrderDlg(QWidget *parent, const QString &title,
 
   QDialogButtonBox *buttons = new QDialogButtonBox(
       QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+  dlghelp::addHelp(this, buttons, QStringLiteral("pin.order"));
 
   QVBoxLayout *layout = new QVBoxLayout(this);
   layout->addWidget(noteLbl);

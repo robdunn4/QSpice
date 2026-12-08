@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C++ DLL Blocks - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>C++ DLL Blocks</h1>
+<p>A DLL block is a component whose behavior is C++ code, built into a DLL that QSpice calls while it simulates. The block&rsquo;s second text is the DLL&rsquo;s name: For a block named Counter, the source is Counter.cpp and the DLL is Counter.dll, both in the schematic&rsquo;s folder.</p>
+<p>This page covers what QSchEdit does with DLL blocks. For writing the C++ itself, see the C-Block Basics series in the repository at <a href="https://github.com/robdunn4/QSpice">https://github.com/robdunn4/QSpice</a>.</p>
+<h2>Adding a DLL block</h2>
+<p>Choose Edit &gt; Add Hierarchical Entry (Ctrl+H), pick DLL Block, and click to place it (see <a href="hierarchy.html">Hierarchy</a>). Then give it its name and its ports: Right-click the block and choose Add Port for each one.</p>
+<h2>The block&rsquo;s right-click menu</h2>
+<p class="fig"><img src="images/DllBlockMenu.png"><br><span class="cap">The right-click menu of a DLL block.</span></p>
+<ul>
+<li><b>Add Port:</b> Adds a port to the block.</li>
+<li><b>.DLL/Verilog Help File Page:</b> Opens QSpice&rsquo;s help page on DLL blocks.</li>
+<li><b>C++ Interface:</b> The commands below.</li>
+<li><b>Verilog Interface</b> and <b>Berkeley Socket API:</b> Not implemented yet (see <a href="knownissues.html">Known Issues</a>).</li>
+<li><b>Disable Block:</b> Leaves the block out of the netlist.</li>
+</ul>
+<p>The C++ Interface submenu first says where things stand: Whether the source exists and whether the DLL is up to date. Then:</p>
+<ul>
+<li><b>Create C++ Template:</b> Writes the source from a template. Save the schematic first: The source is written beside it.</li>
+<li><b>Open C++ Source:</b> Opens the source in the editor chosen in Compilers and Editors.</li>
+<li><b>Compile .DLL:</b> Builds the DLL. What the compiler reports appears on the Compile tab of the Output pane.</li>
+<li><b>Copy the port definitions to the clipboard:</b> The C++ declarations of the block&rsquo;s ports, to paste into existing code.</li>
+</ul>
+<h2>Templates</h2>
+<p>Create C++ Template first asks which template to use and offers that template&rsquo;s options, and the editor to open the new source in.</p>
+<p class="fig"><img src="images/CppTemplateOptionsDlg.png"><br><span class="cap">Advanced C++ Template Options: The options come from the template chosen.</span></p>
+<p>Two templates come with QSchEdit, in the CodeGen folder beside it:</p>
+<ul>
+<li><b>C++ DLL for Digital Mars (QSpice&rsquo;s):</b> Code for the Digital Mars compiler that comes with QSpice.</li>
+<li><b>C++ DLL for Visual Studio (modern C++):</b> Code for Microsoft&rsquo;s compiler.</li>
+</ul>
+<p>Templates are plain text files that can be copied and edited. Lines that start with @ are instructions to QSchEdit: The template&rsquo;s name, the compiler it is written for, and the options it offers. The two that come with QSchEdit show how. Put your own in a folder of your choice and name it with the UserTemplateDir setting in QSchEdit.ini; QSchEdit offers them after its own.</p>
+<h2>Compilers and Editors</h2>
+<p>Preferences &gt; Compilers and Editors chooses the tools QSchEdit uses:</p>
+<p class="fig"><img src="images/CompilersEditorsDlg.png"><br><span class="cap">Compilers and Editors. The Found section lists the tools found on this computer.</span></p>
+<ul>
+<li><b>Editors:</b> One for Digital Mars code, one for other code, and one for text files (see <a href="files.html">New, Open, and Save</a>).</li>
+<li><b>Compiler for files with no mark:</b> A source made by Create C++ Template names the compiler it is written for and is compiled with that one; any other source uses this compiler. The choices are DMC (Digital Mars), MSVC (Visual Studio), and MinGW.</li>
+<li><b>Stop a compile after:</b> How long a compile may run.</li>
+<li><b>Before Run Simulation, offer to compile DLLs older than their source:</b> When it is checked, Run Simulation offers to compile any DLL whose source has changed since it was built.</li>
+<li><b>Formatting:</b> Use .clang-format formats new sources, and has VS Code format on save, in the style of the nearest .clang-format file at or above the source&rsquo;s folder. Apply to Current Project writes that VS Code setting for the current schematic&rsquo;s folder.</li>
+<li><b>Found:</b> The tools QSchEdit found: QSpice&rsquo;s editor, Digital Mars, VS Code, Visual Studio and its 32-bit tools, and clang-format.</li>
+</ul>
+<p>The choices are kept in QSchEdit_DllTools.ini beside QSchEdit, which also holds each tool&rsquo;s command line. Edit that file to add tools of your own.</p>
+</main>
+</body>
+</html>

@@ -169,6 +169,12 @@ QString Prefs::programFolder() {
 #endif
 }
 
+QString Prefs::helpFolder() {
+  return QDir(programFolder())
+      .filePath(QString::fromLatin1(Version::kProgramName) +
+                QStringLiteral("_Help"));
+}
+
 QString Prefs::iniFilePath() {
   return QDir(programFolder())
       .filePath(QString::fromLatin1(Version::kProgramName) +

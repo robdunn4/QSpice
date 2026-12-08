@@ -9,6 +9,8 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
+#include "DlgHelp.h"
+
 ParentSchDlg::ParentSchDlg(const QStringList &parents,
                            const QStringList &openOnes,
                            const QString &childPath, QWidget *parent)
@@ -31,6 +33,7 @@ ParentSchDlg::ParentSchDlg(const QStringList &parents,
   QPushButton      *createBtn = buttons->addButton(tr("Create New Parent..."),
                                                    QDialogButtonBox::ActionRole);
   buttons->addButton(QDialogButtonBox::Cancel);
+  dlghelp::addHelp(this, buttons, QStringLiteral("parent.schematic"));
 
   if (parents.isEmpty()) {
     QLabel *none = new QLabel(tr("No schematic in %1 has a block that opens "

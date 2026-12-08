@@ -39,6 +39,7 @@ class QMenu;
 namespace sch::render {
 class SchItemBase;
 }
+class ComponentBar;
 class QSplitter;
 class QStackedWidget;
 class QTimer;
@@ -199,6 +200,8 @@ protected:
   void logPanelFlags(const char *when) const;
 
 protected slots:
+  // The toolbar's New: asks which kind (NewFileDlg), as QSpice does.
+  void onNew();
   void onNewSch();
   void onNewSym();
   void onNewAsciiFile();
@@ -217,6 +220,13 @@ protected slots:
   void onTglStatBar(bool visible);
   void onTglTbars(bool visible);
   void onAbout();
+
+  // Help > QSchEdit Help, and F1 anywhere (SchApp's F1Filter, which also
+  // takes it inside dialogs): the help page for `helpId` -- the context's
+  // (contextId()) -- in the web browser. Pages by help ID: helpPage().
+  void           onHelp();
+  void           showHelp(const QString &helpId);
+  static QString helpPage(const QString &helpId);
   void onZoomToFit();
   void onZoomIn();
   void onZoomOut();
@@ -509,6 +519,16 @@ protected:
   // once saved somewhere of the user's own.
   bool loadFile(const QString &path, bool demo = false);
 
+  // File > Open by the file's extension (Robert, 2026-12-05): a .qsch or
+  // .qsym is left to openFile() -- false; a text file (textSuffixes())
+  // opens in the editor for text files; anything else is refused with a
+  // message. True when handled here.
+  bool openByExtension(const QString &path);
+
+  // Opens the text file `path` in the editor for text files (Preferences
+  // > Compilers and Editors), saying so if it cannot.
+  void openInTextEditor(const QString &path);
+
   // Where Save As starts for a document that has no folder of the user's
   // own yet -- an untitled one, or a demo: Prefs::defaultSaveDir(),
   // created if it is missing. If it cannot be created, Documents.
@@ -693,8 +713,8 @@ protected:
   QList<ShortcutsDlg::Command>
   contextMenuCommands(Prefs::ShortcutSet set) const;
 
-  // Preferences > C++ DLL Tools: the editors and compiler (DllToolsDlg), saved
-  // to the [Use] lines of the DLL tools' settings file.
+  // Preferences > Compilers and Editors: the editors and compiler
+  // (DllToolsDlg), saved to the [Use] lines of the DLL tools' settings file.
   void onDllTools();
 
   // Preferences > Keyboard Shortcuts (ShortcutsDlg): every menu command's
@@ -783,6 +803,10 @@ protected:
   static constexpr int kPartMarkMs   = 600;
   QTimer              *partMarkTimer = nullptr;
   NodePtr              markedPart;
+
+  // The status-bar message shown for the LOOKUP warning under the pointer
+  // (SchView::hoverWarningChanged).
+  QString lookupHoverMsg;
 
   // The Debug menu (Debug builds only), hidden for a symbol.
   QAction              *debugMenuAct      = nullptr;
@@ -945,6 +969,14 @@ protected:
   // schematic.
   void applySymBrowserBar();
   bool symBrowserBarred = false;
+
+  // The Components toolbar (ComponentBar) likewise: hidden while a symbol
+  // is in this window, and back as it was with a schematic. compBarShown
+  // is whether it is to be shown then.
+  void          applyCompBar();
+  ComponentBar *compTbar     = nullptr;
+  bool          compBarred   = false;
+  bool          compBarShown = true;
 
   // The symbol canvas's right-click menu: QSpice's symbol editor's.
   void onSymContextMenu(const QPoint &globalPos);

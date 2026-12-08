@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New, Open, and Save - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>New, Open, and Save</h1>
+<h2>Starting a new file</h2>
+<p>The New button on the File toolbar opens Start a New File. Choose Schematic, Symbol, or ASCII File and click OK, or double-click your choice.</p>
+<p class="fig"><img src="images/StartNewFileDlg.png"><br><span class="cap">Start a New File: The line under the list describes the choice selected.</span></p>
+<p>File &gt; New Schematic, New Symbol, and New ASCII File start each kind directly.</p>
+<ul>
+<li><b>Schematic or symbol:</b> An untitled one opens in this window if the window holds an untitled file with no changes, otherwise in a new window.</li>
+<li><b>ASCII file:</b> Starts the editor for text files chosen in Preferences &gt; Compilers and Editors with a new, empty document. From then on the document is the editor&rsquo;s: Save it from the editor. Windows 11 Notepad starts with its last session unless its own &ldquo;When Notepad starts&rdquo; setting opens a new window.</li>
+</ul>
+<h2>Opening files</h2>
+<p>File &gt; Open opens one or more files. The extension decides how each one opens:</p>
+<ul>
+<li><b>.qsch and .qsym:</b> In QSchEdit, each in its own window.</li>
+<li><b>.txt, .cir, .net, .lib, .sp, .spice, .inc, .mod, and .sub:</b> In the editor for text files chosen in Preferences &gt; Compilers and Editors.</li>
+<li><b>Anything else:</b> QSchEdit says it cannot open the file.</li>
+</ul>
+<p>Schematics and symbols can also be dragged from Explorer onto the canvas.</p>
+<p><b>A file already open.</b> If a file is already open in another QSchEdit window, QSchEdit asks whether to bring that window to the front or open another copy. When several files are being opened, Apply to all gives the same answer for the rest.</p>
+<p><b>Open Recent.</b> File &gt; Open Recent lists the files opened or saved lately. Every QSchEdit window shares the list.</p>
+<p><b>Open Demo.</b> File &gt; Open Demo opens one of QSpice&rsquo;s example schematics. Its first Save is a Save As so QSpice&rsquo;s own copy is never changed; it joins Open Recent once it is saved.</p>
+<h2>Saving</h2>
+<ul>
+<li><b>File &gt; Save:</b> Writes the file. An untitled file asks for a name and folder the first time.</li>
+<li><b>File &gt; Save As:</b> Saves the file under a new name or in another folder.</li>
+</ul>
+<p>An asterisk after the file&rsquo;s name in the title bar means there are changes not yet saved. Closing a window with unsaved changes asks whether to save them and says how many there are.</p>
+<h2>Revert</h2>
+<p>File &gt; Revert asks first and then returns to the file as it was last opened or saved. Edit &gt; Undo takes a Revert back.</p>
+<h2>Open in Explorer</h2>
+<p>File &gt; Open in Explorer opens the file&rsquo;s folder in Explorer with the file selected.</p>
+</main>
+</body>
+</html>

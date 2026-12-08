@@ -10,6 +10,7 @@
 #include <QCursor>
 #include <QDateTime>
 #include <QDebug>
+#include <QDesktopServices>
 #include <QDir>
 #include <QDockWidget>
 #include <QEvent>
@@ -49,6 +50,7 @@
 #include <QToolBar>
 #include <QToolButton>
 #include <QUndoStack>
+#include <QUrl>
 #include <cmath>
 #include <numbers>
 
@@ -79,12 +81,15 @@
 #include "AppInstances.h"
 #include "BomWin.h"
 #include "CodeGenDlg.h"
+#include "ComponentBar.h"
+#include "DlgHelp.h"
 #include "DllBlock.h"
 #include "DllTools.h"
 #include "DllToolsDlg.h"
 #include "HierEntryDlg.h"
 #include "LookupMergeCmd.h"
 #include "NetlistDeps.h"
+#include "NewFileDlg.h"
 #include "OutputPnl.h"
 #include "PaneTitleBar.h"
 #include "ParentSchDlg.h"
@@ -256,6 +261,23 @@ MainWin::MainWin(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWin) {
   ui->actAbout->setText(tr("&About %1").arg(appName));
   ui->actHelpDoc->setText(tr("%1 &Help").arg(appName));
 
+  // Help, however it is asked for -- a dialog's Help button, F1 -- opens
+  // a page of QSchEdit_Help in the web browser (SchCore's
+  // SchHelpRequest.h), as QSchView's does. Set before any dialog is
+  // made: a dialog shows its Help button only if help is offered. Once
+  // per program; every window is a process of its own.
+  sch::core::setHelpHandler(
+      [this](const QString &helpId) { showHelp(helpId); });
+
+  // F1 opens the page for where it is pressed (SchApp's ContextHelp.h):
+  // the focused pane's, or a dialog's, else the contents. It is shown on
+  // Help > QSchEdit Help, but handled by the F1Filter, which also takes
+  // it inside dialogs.
+  setProperty(sch::app::kHelpIdProperty, QStringLiteral("main.window"));
+  sch::app::F1Filter::install();
+  ui->actHelpDoc->setShortcut(QKeySequence::HelpContents);
+  connect(ui->actHelpDoc, &QAction::triggered, this, &MainWin::onHelp);
+
   // Their icons are Windows' standard ones, by theme name in the .ui:
   // help-browser (a question mark) and help-about (an "i"). Qt draws
   // those from Windows' icon font; elsewhere applyFallbackIcons() fills
@@ -364,6 +386,21 @@ MainWin::MainWin(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWin) {
     if (symIpPnl != nullptr) symIpPnl->reload();
   }
 
+  // The Components toolbar, in a row of its own under the others. Needs
+  // the built-ins: a button per hotkey group, a picture per symbol.
+  compTbar = new ComponentBar(this);
+  compTbar->setProperty(sch::app::kHelpIdProperty,
+                        QStringLiteral("components.toolbar"));
+  compTbar->setIconSize(ui->editTbar->iconSize());
+  addToolBarBreak(Qt::TopToolBarArea);
+  addToolBar(Qt::TopToolBarArea, compTbar);
+  compTbar->setPlaceHandler([this](QChar key, int index) {
+    SchView *currView = activeView();
+    if (currView == nullptr) return;
+    if (currView->placeBuiltIn(key, index)) currView->setFocus();
+  });
+  compTbar->rebuild();
+
   // Needs the built-ins: whether there is a G to show.
   updtGroundLabel();
 
@@ -452,9 +489,7 @@ void MainWin::applyFallbackIcons() {
   };
 
   const QList<FallbackEntry> fallbacks = {
-      {ui->actNewSch, QStyle::SP_FileIcon},
-      {ui->actNewSym, QStyle::SP_FileIcon},
-      {ui->actNewAsciiFile, QStyle::SP_FileIcon},
+      {ui->actNew, QStyle::SP_FileIcon},
       {ui->actOpen, QStyle::SP_DialogOpenButton},
       {ui->actSave, QStyle::SP_DialogSaveButton},
       {ui->actSaveAs, QStyle::SP_DialogSaveButton},
@@ -594,6 +629,8 @@ void MainWin::createCentralWidgets() {
 
   outputPnl = new OutputPnl(this);
   outputPnl->setVisible(false);
+  outputPnl->setProperty(sch::app::kHelpIdProperty,
+                         QStringLiteral("output.pane"));
 
   innerVertSplitter = new QSplitter(Qt::Vertical, this);
   innerVertSplitter->addWidget(docHost);
@@ -631,6 +668,12 @@ void MainWin::createCentralWidgets() {
   symPropsDock =
       makeDock(symPropsPnl, tr("Symbol Properties"),
                QStringLiteral("SymPropsDock"), Qt::RightDockWidgetArea);
+
+  // F1 in each pane: its own help page (helpPage()).
+  symIpDock->setProperty(sch::app::kHelpIdProperty,
+                         QStringLiteral("symbol.browser"));
+  symPropsDock->setProperty(sch::app::kHelpIdProperty,
+                            QStringLiteral("symbol.properties"));
 
   // Narrow side panels, dominant center, as before.
   resizeDocks({symIpDock, symPropsDock}, {220, 260}, Qt::Horizontal);
@@ -672,6 +715,7 @@ void MainWin::createStatBar() {
 // ---------------------------------------------------------------------------
 
 void MainWin::connectSignals() {
+  connect(ui->actNew, &QAction::triggered, this, &MainWin::onNew);
   connect(ui->actNewSch, &QAction::triggered, this, &MainWin::onNewSch);
   connect(ui->actNewSym, &QAction::triggered, this, &MainWin::onNewSym);
   connect(ui->actNewAsciiFile, &QAction::triggered, this,
@@ -831,9 +875,7 @@ void MainWin::connectSignals() {
       // Renumbering is a feature of its own, still to be designed.
       ui->actRenumberRefs,
 
-      // Views of things we do not produce yet, and our own help, whose
-      // format is still undecided.
-      ui->actHelpDoc,
+      // Views of things we do not produce yet.
 
       // TEST GEAR, which talks to instruments we do not yet talk to.
       //
@@ -1004,6 +1046,21 @@ SchView *MainWin::installDocView(SchView::DocType docType,
   SchView *view = new SchView(docType, &prefs, docHost);
   view->setProperty(kBaseTabLblProp, label);
   connect(view, &SchView::cursorPosChanged, this, &MainWin::onCursorPosChanged);
+
+  // A broken LOOKUP's warning while the pointer is over its component,
+  // held until it leaves; then the status bar's usual text again -- unless
+  // another message has taken its place meanwhile.
+  connect(view, &SchView::hoverWarningChanged, this,
+          [this](const QString &warning) {
+            if (!warning.isEmpty()) {
+              ui->statBar->showMessage(warning);
+              lookupHoverMsg = warning;
+              return;
+            }
+            if (ui->statBar->currentMessage() == lookupHoverMsg)
+              ui->statBar->clearMessage();
+            lookupHoverMsg.clear();
+          });
   connect(view, &SchView::filesDropped, this, &MainWin::openDroppedFiles);
 
   // Keep the shared Undo/Redo/Revert actions in sync with this tab's
@@ -1187,13 +1244,47 @@ void MainWin::newDoc(SchView::DocType docType) {
   view->setTree(std::move(tree));
 }
 
-// File > New: here if this window is free, otherwise in a new window.
+void MainWin::onNew() {
+  NewFileDlg dlg(ui->actNewSch->icon(), ui->actNewSym->icon(),
+                 ui->actNewAsciiFile->icon(), this);
+  if (dlg.exec() != QDialog::Accepted) return;
+
+  const NewFileDlg::Kind kind = dlg.chosen();
+  if (kind == NewFileDlg::Kind::Symbol) {
+    onNewSym();
+    return;
+  }
+  if (kind == NewFileDlg::Kind::AsciiFile) {
+    onNewAsciiFile();
+    return;
+  }
+  onNewSch();
+}
+
+// File > New Schematic: here if this window is free, otherwise in a new
+// window.
 void MainWin::onNewSch() { newDocOrSpawn(SchView::DocType::Sch); }
 // File > New Symbol: likewise.
 void MainWin::onNewSym() { newDocOrSpawn(SchView::DocType::Sym); }
-// An ASCII file document is not built yet: File > New ASCII File (and
-// QSchView's request for one) says so rather than opening a stand-in.
-void MainWin::onNewAsciiFile() { onNotImplemented(); }
+
+// File > New ASCII File (and QSchView's request for one): the editor for
+// text files, started with a new, empty document that is its from then
+// on (Robert, 2026-12-05) -- in the active document's folder, when it
+// has one, so the editor's Save As starts there.
+void MainWin::onNewAsciiFile() {
+  QString dir = QDir::homePath();
+  if (SchView *view = activeView();
+      view != nullptr && !view->filePath().isEmpty())
+    dir = QFileInfo(view->filePath()).absolutePath();
+
+  const DllTools::Settings settings = DllTools::load();
+  QString                  error;
+  if (DllTools::newTextDocument(settings, dir, settings.textEditor, error))
+    return;
+
+  qWarning().noquote() << "New ASCII File:" << error;
+  QMessageBox::warning(this, tr("New ASCII File"), error);
+}
 
 QString MainWin::docExtension(SchView::DocType docType) {
   if (docType == SchView::DocType::Sym) return QStringLiteral(".qsym");
@@ -1228,12 +1319,43 @@ void MainWin::newDocOrSpawn(SchView::DocType docType) {
   spawnInstance({QString::fromLatin1(AppInstances::kNewSwitch), kind});
 }
 
+namespace {
+
+// The extensions File > Open takes for text files -- netlists, libraries
+// and notes -- and opens in the editor for text files.
+const QStringList &textSuffixes() {
+  static const QStringList suffixes = {
+      QStringLiteral("txt"), QStringLiteral("cir"), QStringLiteral("net"),
+      QStringLiteral("lib"), QStringLiteral("sp"),  QStringLiteral("spice"),
+      QStringLiteral("inc"), QStringLiteral("mod"), QStringLiteral("sub"),
+  };
+  return suffixes;
+}
+
+bool hasSuffix(const QString &path, const QStringList &suffixes) {
+  const QString suffix = QFileInfo(path).suffix();
+  for (const QString &one : suffixes)
+    if (suffix.compare(one, Qt::CaseInsensitive) == 0) return true;
+  return false;
+}
+
+// "*.txt *.cir ...", for a file dialog's filter.
+QString textPatterns() {
+  QStringList patterns;
+  for (const QString &suffix : textSuffixes())
+    patterns.append(QStringLiteral("*.") + suffix);
+  return patterns.join(QLatin1Char(' '));
+}
+
+} // namespace
+
 void MainWin::onOpen() {
   // Several at once, as a drop opens them.
   const QStringList paths = QFileDialog::getOpenFileNames(
-      this, tr("Open Schematic/Symbol"), QString(),
+      this, tr("Open"), QString(),
       tr("QSpice Files (*.qsch *.qsym);;Schematic Files (*.qsch);;Symbol "
-         "Files (*.qsym);;All Files (*)"));
+         "Files (*.qsym);;Text Files (%1);;All Files (*)")
+          .arg(textPatterns()));
   if (paths.isEmpty()) return;
   if (paths.size() == 1) openFile(paths.first());
   else openFiles(paths);
@@ -1308,7 +1430,43 @@ MainWin::OpenElsewhere MainWin::askOpenElsewhere(const QString &path,
   return OpenElsewhere::Cancel;
 }
 
-void MainWin::openFiles(const QStringList &paths) {
+bool MainWin::openByExtension(const QString &path) {
+  if (hasSuffix(path, {QStringLiteral("qsch"), QStringLiteral("qsym")}))
+    return false;
+
+  if (hasSuffix(path, textSuffixes())) {
+    openInTextEditor(path);
+    return true;
+  }
+
+  qWarning().noquote() << "Open: not a file QSchEdit opens:" << path;
+  QMessageBox::information(
+      this, tr("Open"),
+      tr("%1 cannot be opened.\n\nSchematics (.qsch) and symbols (.qsym) "
+         "open here. Text files (.%2) open in the editor for text files.")
+          .arg(QDir::toNativeSeparators(path),
+               textSuffixes().join(QStringLiteral(", ."))));
+  return true;
+}
+
+void MainWin::openInTextEditor(const QString &path) {
+  const DllTools::Settings settings = DllTools::load();
+  QString                  error;
+  if (DllTools::openTextFile(settings, path, settings.textEditor, error))
+    return;
+
+  qWarning().noquote() << "Open:" << error;
+  QMessageBox::warning(this, tr("Open"), error);
+}
+
+void MainWin::openFiles(const QStringList &allPaths) {
+  // Text files to their editor, and files of no kind QSchEdit opens
+  // refused, first: the rest are schematics and symbols.
+  QStringList paths;
+  for (const QString &path : allPaths)
+    if (!openByExtension(path)) paths.append(path);
+  if (paths.isEmpty()) return;
+
   const int limit = prefs.dropConfirmCount();
   if (limit > 0 && paths.size() > limit) {
     const QMessageBox::StandardButton answer = QMessageBox::question(
@@ -1358,6 +1516,8 @@ void MainWin::openFiles(const QStringList &paths) {
 }
 
 void MainWin::openFile(const QString &path, bool demo, bool asked) {
+  if (openByExtension(path)) return;
+
   // The SAME file in this window: nothing to do.
   if (docView != nullptr && AppInstances::samePath(docView->filePath(), path))
     return;
@@ -1957,6 +2117,7 @@ void MainWin::openSymbolCopy(const NodePtr &component, const QString &fileName,
   if (asText) {
     TextViewWin *win = new TextViewWin(this);
     win->setDocTitle(tr("%1 (copy)").arg(copyName));
+    dlghelp::setHelpId(win, QStringLiteral("symbol.text"));
     win->setFileFilters({tr("QSpice Symbol (*.qsym)"), tr("All Files (*.*)")});
     win->setSuggestedPath(QDir(saveStartDir()).filePath(copyName));
     win->setRawText(bytes, sch::core::decodeCp1252(bytes.mid(4)));
@@ -2125,6 +2286,7 @@ void MainWin::onViewNetlist() {
 
   TextViewWin *win = new TextViewWin(this);
   win->setDocTitle(tr("Netlist - %1").arg(title));
+  dlghelp::setHelpId(win, QStringLiteral("netlist.view"));
   win->setFileFilters({tr("Netlist Files (*.cir *.net *.sp)"),
                        tr("Text Files (*.txt *.log)"), tr("All Files (*.*)")});
   win->setSuggestedPath(suggested);
@@ -2765,6 +2927,19 @@ void MainWin::createToolIcons() {
   ui->actMirrorX->setIcon(mirror);
   toolicons::setMenuIcons(fontSize, textColorIcon);
 
+  // File > New's three, after QSpice's; the toolbar's New keeps its own.
+  QIcon newSch;
+  QIcon newSym;
+  QIcon newAscii;
+  for (const int size : kToolIconSizes) {
+    newSch.addPixmap(toolicons::newSchematicButton(size, dark));
+    newSym.addPixmap(toolicons::newSymbolButton(size, dark));
+    newAscii.addPixmap(toolicons::newAsciiButton(size, dark));
+  }
+  ui->actNewSch->setIcon(newSch);
+  ui->actNewSym->setIcon(newSym);
+  ui->actNewAsciiFile->setIcon(newAscii);
+
   // A symbol's Pin is a block's port: the same picture as Add Port.
   ui->actSymPin->setIcon(addPortIcon);
 
@@ -2807,6 +2982,10 @@ void MainWin::updtDrawIcons() {
   }
   ui->actAnnotCmnt->setIcon(comment);
   ui->actAnnotImage->setIcon(image);
+
+  // The symbols in the schematic's colors (null during startup: the
+  // toolbar is made once the built-ins are in).
+  if (compTbar != nullptr) compTbar->refreshIcons();
 }
 
 void MainWin::createRunIcons() {
@@ -4905,8 +5084,8 @@ void MainWin::onDllTools() {
   QString error;
   if (DllTools::saveUse(dlg.chosen(), error)) return;
 
-  qWarning().noquote() << "C++ DLL Tools:" << error;
-  QMessageBox::warning(this, tr("C++ DLL Tools"), error);
+  qWarning().noquote() << "Compilers and Editors:" << error;
+  QMessageBox::warning(this, tr("Compilers and Editors"), error);
 }
 
 QList<ShortcutsDlg::Command>
@@ -5407,6 +5586,7 @@ void MainWin::updtActsForCurrTab() {
   // The keys this kind of document uses, and its panels.
   applyShortcutSet();
   applySymBrowserBar();
+  applyCompBar();
 
   ui->actZoomToFit->setEnabled(hasDoc);
   ui->actAddWire->setEnabled(hasDoc);
@@ -5434,6 +5614,25 @@ void MainWin::applySymBrowserBar() {
   // handler that puts back a dock Qt hid is not woken.
   const QSignalBlocker quiet(symIpDock->toggleViewAction());
   symIpDock->setVisible(!barred && ui->actViewSymIpBrwsr->isChecked());
+}
+
+void MainWin::applyCompBar() {
+  const bool barred =
+      (docView != nullptr && docView->docType() == SchView::DocType::Sym);
+  if (compTbar == nullptr || barred == compBarred) return;
+  compBarred = barred;
+
+  // Nor offered on the toolbars' right-click menu while it cannot show.
+  compTbar->toggleViewAction()->setVisible(!barred);
+
+  // isHidden(), not isVisible(): before the window is first shown,
+  // nothing is visible.
+  if (barred) {
+    compBarShown = !compTbar->isHidden();
+    compTbar->setVisible(false);
+    return;
+  }
+  compTbar->setVisible(compBarShown);
 }
 
 void MainWin::updtContentActs() {
@@ -6130,17 +6329,103 @@ void MainWin::onTglTbars(bool visible) {
   ui->fileTbar->setVisible(visible);
   ui->editTbar->setVisible(visible);
   ui->viewTbar->setVisible(visible);
+
+  // Kept out of sight with a symbol; shown or not when a schematic comes.
+  if (compTbar == nullptr) return;
+  if (compBarred) compBarShown = visible;
+  else compTbar->setVisible(visible);
 }
 
 // ---------------------------------------------------------------------------
 // Help
 // ---------------------------------------------------------------------------
 
+void MainWin::onHelp() { showHelp(sch::app::contextId(this)); }
+
+QString MainWin::helpPage(const QString &helpId) {
+  // The help IDs QSchEdit uses, and the page for each (Maintaining_Help.md
+  // in the project folder). Any other ID, or none, opens the contents.
+  static const QHash<QString, QString> pages = {
+      // Panes and canvases.
+      {QStringLiteral("schematic.canvas"), QStringLiteral("schematic.html")},
+      {QStringLiteral("symbol.canvas"), QStringLiteral("symbols.html")},
+      {QStringLiteral("symbol.browser"), QStringLiteral("browser.html")},
+      {QStringLiteral("symbol.properties"), QStringLiteral("symprops.html")},
+      {QStringLiteral("output.pane"), QStringLiteral("simulation.html")},
+      {QStringLiteral("components.toolbar"), QStringLiteral("placing.html")},
+
+      // QSchEdit's own windows (DlgHelp.h). The text window's other uses
+      // (Connectivity, a debugging aid) open the contents.
+      {QStringLiteral("bom"), QStringLiteral("bom.html")},
+      {QStringLiteral("about"), QStringLiteral("project.html")},
+      {QStringLiteral("netlist.view"), QStringLiteral("netlist.html")},
+      {QStringLiteral("symbol.text"), QStringLiteral("symbols.html")},
+
+      // QSchEdit's own dialogs (DlgHelp.h).
+      {QStringLiteral("new.file"), QStringLiteral("files.html")},
+      {QStringLiteral("dll.tools"), QStringLiteral("cblocks.html")},
+      {QStringLiteral("codegen"), QStringLiteral("cblocks.html")},
+      {QStringLiteral("dll.copied"), QStringLiteral("cblocks.html")},
+      {QStringLiteral("color.prefs"), QStringLiteral("colors.html")},
+      {QStringLiteral("shortcuts"), QStringLiteral("shortcuts.html")},
+      {QStringLiteral("font.size"), QStringLiteral("preferences.html")},
+      {QStringLiteral("user.symdirs"), QStringLiteral("browser.html")},
+      {QStringLiteral("std.values"), QStringLiteral("properties.html")},
+      {QStringLiteral("lib.file"), QStringLiteral("properties.html")},
+      {QStringLiteral("lib.omitted"), QStringLiteral("properties.html")},
+      {QStringLiteral("selection.guide"), QStringLiteral("properties.html")},
+      {QStringLiteral("fill.color"), QStringLiteral("annotations.html")},
+      {QStringLiteral("parent.schematic"), QStringLiteral("hierarchy.html")},
+      {QStringLiteral("hier.entry"), QStringLiteral("hierarchy.html")},
+      {QStringLiteral("port.description"), QStringLiteral("hierarchy.html")},
+      {QStringLiteral("pin.order"), QStringLiteral("pins.html")},
+      {QStringLiteral("pin.assoc"), QStringLiteral("pins.html")},
+
+      // SchOutput's dialogs: generic IDs, shared with QSchView.
+      {QStringLiteral("print.dialog"), QStringLiteral("printing.html")},
+      {QStringLiteral("print.defaults"), QStringLiteral("printdefaults.html")},
+      {QStringLiteral("print.headerFooter"),
+       QStringLiteral("headerfooter.html")},
+  };
+  return pages.value(helpId, QStringLiteral("index.html"));
+}
+
+void MainWin::showHelp(const QString &helpId) {
+  // The page in whatever browser opens .html files. No dialog can block a
+  // browser, and every QSchEdit window shares it.
+  const QString folder = Prefs::helpFolder();
+  const QString title =
+      tr("%1 Help").arg(QString::fromLatin1(Version::kProgramName));
+
+  QString path = QDir(folder).filePath(helpPage(helpId));
+  if (!QFileInfo::exists(path))
+    path = QDir(folder).filePath(QStringLiteral("index.html"));
+  if (!QFileInfo::exists(path)) {
+    qInfo().noquote() << "Help not found:" << QDir::toNativeSeparators(folder);
+    QMessageBox::information(
+        this, title,
+        tr("The help was not found. It should be the folder:\n\n%1")
+            .arg(QDir::toNativeSeparators(folder)));
+    return;
+  }
+
+  if (QDesktopServices::openUrl(QUrl::fromLocalFile(path))) return;
+
+  // Found, but nothing on this machine opened it.
+  qWarning().noquote() << "Help could not be opened:"
+                       << QDir::toNativeSeparators(path);
+  QMessageBox::warning(this, title,
+                       tr("Could not open the help in a web browser:\n\n%1")
+                           .arg(QDir::toNativeSeparators(path)));
+}
+
 void MainWin::onAbout() {
   // The name, version, linked libraries and icon -- SchApp's, shared
-  // with every program.
+  // with every program.  Its Help opens the Project page, which says where
+  // to report problems.
   showAbout(this, QString::fromLatin1(Version::kProgramName),
-            QString::fromStdString(Version::aboutVersionStr()));
+            QString::fromStdString(Version::aboutVersionStr()),
+            QStringLiteral("about"));
 }
 
 // ---------------------------------------------------------------------------
@@ -6525,6 +6810,13 @@ void MainWin::restoreLayout() {
   restoreBytes(kMainGeometryKey,
                [this](const QByteArray &b) { restoreGeometry(b); });
   restoreBytes(kMainStateKey, [this](const QByteArray &b) { restoreState(b); });
+
+  // restoreState() may have shown the Components toolbar while a symbol
+  // is in this window: what it restored is kept for a schematic.
+  if (compTbar != nullptr && compBarred) {
+    compBarShown = !compTbar->isHidden();
+    compTbar->setVisible(false);
+  }
 
   // Where the waveform viewer last was, in screen pixels.
   viewerRect =
