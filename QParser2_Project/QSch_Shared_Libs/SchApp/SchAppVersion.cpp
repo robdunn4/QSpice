@@ -2,6 +2,6 @@
 
 namespace sch::app {
 
-LibraryInfo libraryInfo() { return LibraryInfo{"SchApp", "0.1.12"}; }
+LibraryInfo libraryInfo() { return LibraryInfo{"SchApp", "0.1.16"}; }
 
 } // namespace sch::app
