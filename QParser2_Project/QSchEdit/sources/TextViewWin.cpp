@@ -13,6 +13,7 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QScrollBar>
 #include <QVBoxLayout>
 
 #include <SchStringDecode.h>
@@ -45,11 +46,15 @@ TextViewWin::TextViewWin(QWidget *parent) : QMainWindow(parent) {
 
   // The buttons, at the bottom right. Closed also by Alt+F4 and the
   // title bar -- no Escape, no Ctrl+W.
+  showSrcBtn             = new QPushButton(central);
+  refreshBtn             = new QPushButton(tr("&Refresh"), central);
   saveAsBtn              = new QPushButton(tr("Save &As..."), central);
   QPushButton *closeBtn  = new QPushButton(tr("&Close"), central);
   QHBoxLayout *buttonRow = new QHBoxLayout();
   buttonRow->setContentsMargins(8, 6, 8, 8);
+  buttonRow->addWidget(showSrcBtn);
   buttonRow->addStretch(1);
+  buttonRow->addWidget(refreshBtn);
   buttonRow->addWidget(saveAsBtn);
   buttonRow->addWidget(closeBtn);
 
@@ -62,6 +67,14 @@ TextViewWin::TextViewWin(QWidget *parent) : QMainWindow(parent) {
   setCentralWidget(central);
 
   connect(saveAsBtn, &QPushButton::clicked, this, &TextViewWin::saveAs);
+  connect(refreshBtn, &QPushButton::clicked, this, [this]() {
+    if (refreshHandler) refreshHandler();
+  });
+  refreshBtn->setVisible(false);
+  connect(showSrcBtn, &QPushButton::clicked, this, [this]() {
+    if (showSrcHandler) showSrcHandler();
+  });
+  showSrcBtn->setVisible(false);
   connect(closeBtn, &QPushButton::clicked, this, &QWidget::close);
 
   // Save is gone with the menu: both of its keys mean Save As.
@@ -97,10 +110,31 @@ void TextViewWin::setText(const QString &text, Encoding enc) {
   encoding = enc;
   haveRaw  = false;
   rawBytes.clear();
+
+  // Where the reader was, kept: refreshed text is usually much the same,
+  // and a jump to the top would lose their place.
+  const int top  = textEdit->verticalScrollBar()->value();
+  const int left = textEdit->horizontalScrollBar()->value();
   textEdit->setPlainText(text);
+  textEdit->verticalScrollBar()->setValue(top);
+  textEdit->horizontalScrollBar()->setValue(left);
 
   saveAsBtn->setEnabled(true);
   saveAsAct->setEnabled(true);
+}
+
+void TextViewWin::setRefreshHandler(std::function<void()> handler) {
+  refreshHandler = std::move(handler);
+  refreshBtn->setVisible(static_cast<bool>(refreshHandler));
+}
+
+void TextViewWin::setRefreshing(bool busy) { refreshBtn->setEnabled(!busy); }
+
+void TextViewWin::setShowSourceHandler(const QString        &label,
+                                       std::function<void()> handler) {
+  showSrcHandler = std::move(handler);
+  showSrcBtn->setText(label);
+  showSrcBtn->setVisible(static_cast<bool>(showSrcHandler));
 }
 
 void TextViewWin::setRawText(const QByteArray &raw, const QString &shown) {

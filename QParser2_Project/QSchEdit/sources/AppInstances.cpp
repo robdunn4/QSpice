@@ -3,6 +3,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
+#include <QObject>
 #include <QProcess>
 #include <QWidget>
 
@@ -446,6 +447,114 @@ bool samePath(const QString &a, const QString &b) {
   const QString ca = QDir::cleanPath(QFileInfo(a).absoluteFilePath());
   const QString cb = QDir::cleanPath(QFileInfo(b).absoluteFilePath());
   return ca.compare(cb, Qt::CaseInsensitive) == 0;
+}
+
+namespace {
+
+// Switches are matched without regard to case: -Version works too.
+bool is(const QString &arg, const char *name) {
+  return arg.compare(QLatin1String(name), Qt::CaseInsensitive) == 0;
+}
+
+} // namespace
+
+StartArgs parseStartArgs(const QStringList &args) {
+  StartArgs parsed;
+
+  for (qsizetype i = 0; i < args.size(); ++i) {
+    const QString &arg = args.at(i);
+
+    // --version and --help too, as QSchView spells them.
+    if (is(arg, kVersionSwitch) || is(arg, "--version")) {
+      parsed.version = true;
+      continue;
+    }
+    if (is(arg, kHelpSwitch) || is(arg, "--help") ||
+        arg == QLatin1String("-?") || arg == QLatin1String("/?")) {
+      parsed.help = true;
+      continue;
+    }
+    if (is(arg, kCopySwitch)) {
+      parsed.copy = true;
+      continue;
+    }
+    if (is(arg, kDemoSwitch)) {
+      parsed.demo = true;
+      continue;
+    }
+
+    // The switches that take a value.
+    QString *value = nullptr;
+    if (is(arg, kNewSwitch)) value = &parsed.newKind;
+    else if (is(arg, kPosSwitch)) value = &parsed.pos;
+    else if (is(arg, kParentSwitch)) value = &parsed.parentPath;
+    else if (is(arg, kFromSwitch)) value = &parsed.fromPath;
+    if (value != nullptr) {
+      if (i + 1 >= args.size()) {
+        parsed.errors << QObject::tr("%1 needs a value.").arg(arg);
+        continue;
+      }
+      *value = args.at(++i);
+      continue;
+    }
+
+    if (arg.startsWith(QLatin1Char('-'))) {
+      parsed.errors << QObject::tr("Unknown argument: %1").arg(arg);
+      continue;
+    }
+
+    if (!parsed.path.isEmpty()) {
+      parsed.errors << QObject::tr("Only one file can be given. %1 is one "
+                                   "too many.")
+                           .arg(arg);
+      continue;
+    }
+    parsed.path = arg;
+  }
+
+  if (!parsed.newKind.isEmpty()) {
+    parsed.newKind = parsed.newKind.toLower();
+    if (parsed.newKind != QLatin1String("sch") &&
+        parsed.newKind != QLatin1String("sym"))
+      parsed.errors
+          << QObject::tr("-new takes sch or sym, not %1.").arg(parsed.newKind);
+  }
+
+  if (!parsed.newKind.isEmpty() && !parsed.path.isEmpty())
+    parsed.errors << QObject::tr("Give a file or -new but not both.");
+
+  // Only schematics and symbols open from the command line.  Text files
+  // are an error here (Robert, 2026-12-10) though File > Open sends them
+  // to the editor for text files.
+  if (!parsed.path.isEmpty()) {
+    const QFileInfo info(parsed.path);
+    const QString   suffix = info.suffix().toLower();
+    const QString   shown  = QDir::toNativeSeparators(parsed.path);
+    if (suffix != QLatin1String("qsch") && suffix != QLatin1String("qsym"))
+      parsed.errors << QObject::tr("%1 is not a schematic (.qsch) or a "
+                                   "symbol (.qsym).")
+                           .arg(shown);
+    else if (!info.isFile())
+      parsed.errors << QObject::tr("%1 does not exist.").arg(shown);
+  }
+
+  return parsed;
+}
+
+QString usageText() {
+  return QObject::tr(
+      "Usage:  QSchEdit [file] [-new sch|sym]\n"
+      "        QSchEdit -version\n"
+      "        QSchEdit -help\n"
+      "\n"
+      "  file       A schematic (.qsch) or symbol (.qsym) to open.\n"
+      "  -new sch   Start with a new, untitled schematic.\n"
+      "  -new sym   Start with a new, untitled symbol.\n"
+      "  -version   Show the version information and stop.\n"
+      "  -help      Show this list and stop.\n"
+      "\n"
+      "With no file and no -new, QSchEdit starts with a new, untitled "
+      "schematic.\n");
 }
 
 } // namespace AppInstances

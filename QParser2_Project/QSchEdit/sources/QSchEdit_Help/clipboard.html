@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Copy, Paste, and Drop - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Copy, Paste, and Drop</h1>
+<p>This page covers what can be brought into a schematic or symbol: Items cut or copied, here or in QSpice; whole symbols on the clipboard; and files from File Explorer, dropped on the canvas or copied and pasted.</p>
+<h2>Cut, copy, and paste</h2>
+<p>Edit &gt; Cut (Ctrl+X), Copy (Ctrl+C), and Paste (Ctrl+V) work within a schematic and between QSchEdit windows. Pasted items follow the pointer until you click to place them.</p>
+<p>Copy and paste also work between QSpice and QSchEdit, both ways. Pasted designators that clash with ones already in the schematic are renumbered.</p>
+<p>To move whole schematics and symbols between QSpice and QSchEdit, saving and opening files is still the preferred way: Save in one program and open the file in the other. The file keeps everything as it was including attributes, pin order, embedded symbols, and library references. Use copy and paste for parts of a design.</p>
+<h2>Whole symbols</h2>
+<p>A whole symbol on the clipboard comes from Copy Symbol to Clipboard in either program. Pasted into a schematic, it becomes a part. In a symbol, a single part copied from a schematic counts as a whole symbol too. Pasted into a symbol:</p>
+<ul>
+<li><b>Into a new, empty symbol</b> (untitled and not yet changed): It is pasted where it was drawn with its attributes as one step that Undo takes back.</li>
+<li><b>Into any other symbol:</b> QSchEdit offers to open it as a new symbol instead. The new symbol is untitled and unsaved; its first save asks for a file name.</li>
+</ul>
+<h2>Files from File Explorer</h2>
+<p>Files dragged from File Explorer onto the canvas, or copied there and pasted, are used as follows:</p>
+<ul>
+<li><b>Schematics and symbols (.qsch and .qsym):</b> Opened, each in its own window. One symbol dropped on a schematic is placed as a part instead and follows the pointer.</li>
+<li><b>One picture:</b> Placed as Insert Image would place it, its file kept as it is (see <a href="annotations.html">Text, Shapes, and Images</a>).</li>
+<li><b>One file of SPICE model text:</b> The Autogenerate Symbol dialog asks whether to make a symbol (see <a href="spicemodels.html">Symbols from SPICE Models</a>).</li>
+<li><b>Several files, all of SPICE model text:</b> Each opens in a text window to copy from, as QSpice shows them.</li>
+</ul>
+<p>QSchEdit looks at what a file holds and not at its name. A picture is a picture whatever it is called. A file of model text may have any extension.</p>
+<p>Anything else is refused: Several pictures; pictures mixed with other files; schematics or symbols mixed with other files; and files that are neither pictures nor model text. The pointer shows the refusal as you drag. Pictures are taken one at a time. To add several, drop or paste them one by one or use Insert Image.</p>
+<h2>When Paste is available</h2>
+<p>Paste is available only when the clipboard holds something QSchEdit can paste: Schematic or symbol records; SPICE model text; a picture; or files copied in File Explorer that a drop would take. If records cannot be read, QSchEdit says so and shows the text.</p>
+</main>
+</body>
+</html>

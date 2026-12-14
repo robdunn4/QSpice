@@ -102,6 +102,9 @@ constexpr const char *kAnchorMarkFillKey      = "AnchorMarkFill";
 constexpr const char *kFilesGroup             = "Files";
 constexpr const char *kDropConfirmCountKey    = "DropConfirmCount";
 constexpr const char *kAutoDeleteRawFilesKey  = "AutoDeleteRawFiles";
+constexpr const char *kConvertToPngKey        = "ConvertToPng";
+constexpr const char *kBlendWithCanvasKey     = "BlendWithCanvas";
+constexpr const char *kExcludeModelCommentsKey = "ExcludeModelComments";
 constexpr const char *kReverseMouseWheelKey   = "ReverseMouseWheel";
 constexpr const char *kMaxRecentFilesKey      = "MaxRecentFiles";
 constexpr const char *kDefaultSaveDirKey      = "DefaultSaveDir";
@@ -572,6 +575,11 @@ void Prefs::load() {
       prefValue(settings, kDefaultSaveDirKey, stockSaveDir()));
   autoDeleteRawFiles_ =
       prefBool(settings, kAutoDeleteRawFilesKey, kDefaultAutoDeleteRawFiles);
+  convertToPng_ = prefBool(settings, kConvertToPngKey, kDefaultConvertToPng);
+  blendWithCanvas_ =
+      prefBool(settings, kBlendWithCanvasKey, kDefaultBlendWithCanvas);
+  excludeModelComments_ = prefBool(settings, kExcludeModelCommentsKey,
+                                   kDefaultExcludeModelComments);
   settings.endGroup();
 
   settings.beginGroup(kQSpiceGroup);
@@ -620,6 +628,18 @@ void Prefs::storeGridVisible(bool visible) {
   QSettings settings(iniFilePath(), QSettings::IniFormat);
   settings.beginGroup(kGridGroup);
   setPrefBool(settings, kGridVisibleKey, gridVisible_, kDefaultGridVisible);
+  settings.endGroup();
+  settings.sync();
+}
+
+void Prefs::storeExcludeModelComments(bool exclude) {
+  excludeModelComments_ = exclude;
+
+  // Written now, this one key only, as storeGridVisible() writes.
+  QSettings settings(iniFilePath(), QSettings::IniFormat);
+  settings.beginGroup(kFilesGroup);
+  setPrefBool(settings, kExcludeModelCommentsKey, excludeModelComments_,
+              kDefaultExcludeModelComments);
   settings.endGroup();
   settings.sync();
 }
@@ -712,6 +732,11 @@ void Prefs::writeAll() const {
   setPrefValue(settings, kDefaultSaveDirKey, defaultSaveDir_, stockSaveDir());
   setPrefBool(settings, kAutoDeleteRawFilesKey, autoDeleteRawFiles_,
               kDefaultAutoDeleteRawFiles);
+  setPrefBool(settings, kConvertToPngKey, convertToPng_, kDefaultConvertToPng);
+  setPrefBool(settings, kBlendWithCanvasKey, blendWithCanvas_,
+              kDefaultBlendWithCanvas);
+  setPrefBool(settings, kExcludeModelCommentsKey, excludeModelComments_,
+              kDefaultExcludeModelComments);
   settings.endGroup();
 
   settings.beginGroup(kQSpiceGroup);

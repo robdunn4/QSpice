@@ -208,8 +208,9 @@ SchView::FileDrop SchView::classifyFileDrop(const QMimeData *mime,
   paths.clear();
   if (mime == nullptr || !mime->hasUrls()) return FileDrop::None;
 
-  int schCount = 0;
-  int symCount = 0;
+  int schCount   = 0;
+  int symCount   = 0;
+  int otherCount = 0;
 
   for (const QUrl &url : mime->urls()) {
     if (!url.isLocalFile()) return FileDrop::Refused;
@@ -224,12 +225,23 @@ SchView::FileDrop SchView::classifyFileDrop(const QMimeData *mime,
       ++schCount;
     else if (suffix.compare(QLatin1String("qsym"), Qt::CaseInsensitive) == 0)
       ++symCount;
-    else return FileDrop::Refused;
+    else ++otherCount;
 
     paths.append(path);
   }
 
   if (paths.isEmpty() || interact.isBusy()) return FileDrop::Refused;
+
+  // Other files: Pictures or model text, by their contents, read now so
+  // the cursor says at once whether the drop is taken
+  // (SchClpbrd::filesUse()).  Not mixed with documents, which are
+  // opened.
+  if (otherCount > 0) {
+    if (schCount + symCount > 0) return FileDrop::Refused;
+    return (SchClpbrd::filesUse(paths) == SchClpbrd::FilesUse::None)
+               ? FileDrop::Refused
+               : FileDrop::Content;
+  }
 
   // One symbol onto a schematic: placed. Anything else: opened.
   if (schCount == 0 && symCount == 1 && docType_ == DocType::Sch)
@@ -398,7 +410,7 @@ void SchView::dragEnterEvent(QDragEnterEvent *event) {
 void SchView::dragMoveEvent(QDragMoveEvent *event) {
   const NetModelTouch touch(this);
 
-  if (fileDrop_ == FileDrop::Open) {
+  if (fileDrop_ == FileDrop::Open || fileDrop_ == FileDrop::Content) {
     event->acceptProposedAction();
     return;
   }
@@ -443,6 +455,13 @@ void SchView::dropEvent(QDropEvent *event) {
   if (kind == FileDrop::Open) {
     event->acceptProposedAction();
     emit filesDropped(paths);
+    return;
+  }
+
+  if (kind == FileDrop::Content) {
+    event->acceptProposedAction();
+    setFocus();
+    emit contentDropped(paths);
     return;
   }
 

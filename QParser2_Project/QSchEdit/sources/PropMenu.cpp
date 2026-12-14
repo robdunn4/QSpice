@@ -1,15 +1,27 @@
 #include "PropMenu.h"
 
 #include <QAction>
+#include <QDir>
+#include <QFileDialog>
 #include <QIcon>
+#include <QImage>
 #include <QMenu>
+#include <QMessageBox>
 #include <QObject>
+#include <QPair>
 #include <QUndoCommand>
 #include <QUndoStack>
 
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <utility>
+
 #include <RenderStyle.h>
+#include <SchColorDecode.h>
 #include <SchItemBase.h>
 #include <SchItemNet.h>
+#include <SchItemRect.h>
 #include <SchItemText.h>
 
 #include "LineWidthMenu.h"
@@ -20,7 +32,9 @@
 
 using sch::render::RenderStyle;
 using sch::render::SchItemBase;
+namespace SchColorDecode = sch::render::SchColorDecode;
 using sch::render::SchItemNet;
+using sch::render::SchItemRect;
 using sch::render::SchItemText;
 
 namespace {
@@ -144,8 +158,10 @@ void PropMenu::addLineColors(QMenu &menu, const QIcon &lineIcon,
   QList<SchItemBase *> lined;
   QList<SchItemBase *> filled;
 
+  // A picture's line and fill are Image Properties' -- see
+  // addImageEntries().  Its line is never drawn.
   for (SchItemBase *item : subjects) {
-    if (item == nullptr) continue;
+    if (item == nullptr || isPicture(item)) continue;
     if (item->lineColorRaw() >= 0) lined.append(item);
     if (item->fillColorRaw() >= 0) filled.append(item);
   }
@@ -154,6 +170,70 @@ void PropMenu::addLineColors(QMenu &menu, const QIcon &lineIcon,
            lined);
   addColor(menu, fillIcon, ColorField::Fill, QObject::tr("F&ill Color..."),
            filled);
+  addImageEntries(menu);
+}
+
+ReplaceImageCmd::ReplaceImageCmd(SchItemRect *picture, QByteArray bytes,
+                                 Point pt2, QUndoCommand *parent)
+    : QUndoCommand(QObject::tr("Image"), parent), rect(picture),
+      oldBytes(picture->imageBytes()), newBytes(std::move(bytes)),
+      oldPt2(picture->controlPoints().value(1)), newPt2(pt2) {}
+
+void ReplaceImageCmd::undo() { rect->setImage(oldBytes, oldPt2); }
+void ReplaceImageCmd::redo() { rect->setImage(newBytes, newPt2); }
+
+bool PropMenu::isPicture(const SchItemBase *item) {
+  const SchItemRect *rect = dynamic_cast<const SchItemRect *>(item);
+  return rect != nullptr && rect->hasImageData();
+}
+
+void PropMenu::addImageEntries(QMenu &menu) {
+  // One picture alone: QSpice's one entry, Image Properties.  Several
+  // pictures get none -- one change to all of them would rarely be what
+  // was meant (Robert, 2026.12.10).
+  if (subjects.size() != 1 || !isPicture(subjects.first())) return;
+  SchItemRect *rect = static_cast<SchItemRect *>(subjects.first());
+
+  QAction *act = menu.addAction(QObject::tr("Image &Properties..."));
+  acts.append(act);
+  QObject::connect(act, &QAction::triggered, act, [this, rect]() {
+    const QList<Point> corners = rect->controlPoints();
+    if (corners.size() < 2 || target.undoStack == nullptr) return;
+    const Point p1 = corners.at(0);
+    const Point p2 = corners.at(1);
+
+    // The picture's own size: An SVG picture's SVG's, not its PNG's.
+    const QByteArray bytes = rect->imageBytes();
+    const QSize      own   = rect->pictureSize();
+    const QSize      placed(std::abs(p2.x - p1.x), std::abs(p2.y - p1.y));
+
+    SchColorDlg dlg(SchColorDlg::Field::Picture, rect->fillColorRaw(),
+                    RenderStyle::current().solidAnnotationFill, 1,
+                    target.parent);
+    dlg.setPicture(bytes, own.isEmpty() ? placed : own, placed);
+    if (dlg.exec() != QDialog::Accepted) return;
+
+    // One undo step: the fill, and the picture and its size, as changed.
+    QUndoCommand *group = new QUndoCommand(QObject::tr("Image Properties"));
+    if (dlg.rawColor() != rect->fillColorRaw())
+      new SetColorCmd({rect}, SetColorCmd::Field::Fill, {rect->fillColorRaw()},
+                      dlg.rawColor(), group);
+
+    // The far corner moved to the size chosen, in the direction each
+    // side already ran.
+    const QSize size = dlg.placedSize();
+    const Point newPt2(p1.x + ((p2.x >= p1.x) ? size.width() : -size.width()),
+                       p1.y +
+                           ((p2.y >= p1.y) ? size.height() : -size.height()));
+    if (dlg.pictureBytes() != bytes || newPt2.x != p2.x || newPt2.y != p2.y)
+      new ReplaceImageCmd(rect, dlg.pictureBytes(), newPt2, group);
+
+    if (group->childCount() == 0) {
+      delete group;
+      return;
+    }
+    target.undoStack->push(group);
+  });
 }
 
 void PropMenu::addColor(QMenu &menu, const QIcon &icon, ColorField field,
@@ -233,7 +313,8 @@ void PropMenu::applyColor(ColorField field, const QList<SchItemBase *> &items) {
 void PropMenu::addLineStyle(QMenu &menu) {
   QList<SchItemBase *> items;
   for (SchItemBase *item : subjects)
-    if (item != nullptr && item->lineWidth() >= 0) items.append(item);
+    if (item != nullptr && !isPicture(item) && item->lineWidth() >= 0)
+      items.append(item);
 
   if (items.isEmpty()) return;
 

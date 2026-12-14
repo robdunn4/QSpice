@@ -22,6 +22,8 @@ constexpr int kZigzagTurns = 4;
 
 QIcon fontSizeIcon_;
 QIcon textColorIcon_;
+QIcon overbarIcon_;
+QIcon invertCaseIcon_;
 
 // A transparent square canvas, `size` pixels.
 QPixmap canvas(int size) {
@@ -40,19 +42,26 @@ QPen strokeOf(const QColor &color, int size) {
 
 // A capital "A" in `font`, `height` of the icon tall, its ink centered at
 // `center`.
-void drawLetter(QPainter &painter, const QFont &font, double height,
-                const QPointF &center) {
+// `text`, bold, in a font `height` pixels tall, its INK centered on
+// `center`.  Returns where the ink landed.
+QRectF drawInk(QPainter &painter, const QFont &font, double height,
+               const QPointF &center, const QString &text) {
   QFont letter(font);
   letter.setBold(true);
   letter.setPixelSize(std::max(1, static_cast<int>(std::lround(height))));
 
-  const QString a   = QStringLiteral("A");
-  const QRectF  ink = QFontMetricsF(letter).tightBoundingRect(a);
+  const QRectF  ink = QFontMetricsF(letter).tightBoundingRect(text);
+  const QPointF at(center.x() - ink.width() / 2.0 - ink.left(),
+                   center.y() - ink.height() / 2.0 - ink.top());
 
   painter.setFont(letter);
-  painter.drawText(QPointF(center.x() - ink.width() / 2.0 - ink.left(),
-                           center.y() - ink.height() / 2.0 - ink.top()),
-                   a);
+  painter.drawText(at, text);
+  return ink.translated(at);
+}
+
+void drawLetter(QPainter &painter, const QFont &font, double height,
+                const QPointF &center) {
+  drawInk(painter, font, height, center, QStringLiteral("A"));
 }
 
 } // namespace
@@ -407,12 +416,58 @@ QPixmap textColorButton(int size, const QColor &color, const QFont &font,
   return pixmap;
 }
 
+QPixmap overbarButton(int size, const QColor &color, const QFont &font) {
+  QPixmap  pixmap = canvas(size);
+  QPainter painter(&pixmap);
+  painter.setRenderHint(QPainter::TextAntialiasing);
+  painter.setPen(color);
+
+  // The letter low, to leave room for the bar above it.
+  const QRectF ink =
+      drawInk(painter, font, size * 0.92, QPointF(size / 2.0, size * 0.62),
+              QStringLiteral("A"));
+
+  // The bar: As wide as the letter, a gap above it.
+  const double bar = std::max(1.5, size * 0.11);
+  const double gap = std::max(1.0, size * 0.08);
+  painter.fillRect(QRectF(ink.left(), ink.top() - gap - bar, ink.width(), bar),
+                   color);
+  return pixmap;
+}
+
+QPixmap invertCaseButton(int size, const QColor &color, const QFont &font) {
+  QPixmap  pixmap = canvas(size);
+  QPainter painter(&pixmap);
+  painter.setRenderHint(QPainter::TextAntialiasing);
+  painter.setPen(color);
+
+  // "A" and "a" standing on one line.
+  const QRectF upper =
+      drawInk(painter, font, size * 0.86, QPointF(size * 0.32, size * 0.50),
+              QStringLiteral("A"));
+
+  QFont small(font);
+  small.setBold(true);
+  small.setPixelSize(std::max(1, static_cast<int>(std::lround(size * 0.70))));
+  const QRectF lowerInk =
+      QFontMetricsF(small).tightBoundingRect(QStringLiteral("a"));
+  const double centerY = upper.bottom() - lowerInk.height() / 2.0;
+  drawInk(painter, font, size * 0.70, QPointF(size * 0.77, centerY),
+          QStringLiteral("a"));
+  return pixmap;
+}
+
 const QIcon &fontSizeIcon() { return fontSizeIcon_; }
 const QIcon &textColorIcon() { return textColorIcon_; }
+const QIcon &overbarIcon() { return overbarIcon_; }
+const QIcon &invertCaseIcon() { return invertCaseIcon_; }
 
-void setMenuIcons(const QIcon &fontSize, const QIcon &textColor) {
-  fontSizeIcon_  = fontSize;
-  textColorIcon_ = textColor;
+void setMenuIcons(const QIcon &fontSize, const QIcon &textColor,
+                  const QIcon &overbar, const QIcon &invertCase) {
+  fontSizeIcon_   = fontSize;
+  textColorIcon_  = textColor;
+  overbarIcon_    = overbar;
+  invertCaseIcon_ = invertCase;
 }
 
 } // namespace toolicons

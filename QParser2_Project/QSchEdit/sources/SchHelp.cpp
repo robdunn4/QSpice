@@ -43,6 +43,14 @@ QString pageForSymbolType(const QString &type) {
 
 bool showContents(QWidget *parent) { return display(parent, QString()); }
 
+bool search(QWidget *parent, const QString &query) {
+  const QString error = sch::link::help::search(query);
+  if (error.isEmpty()) return true;
+
+  QMessageBox::warning(parent, QObject::tr("QSpice Help"), error);
+  return false;
+}
+
 bool showTopic(QWidget *parent, const QString &pageName) {
   return display(parent, pageName);
 }

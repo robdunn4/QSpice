@@ -5,6 +5,7 @@
 #include "AppInstances.h"
 #include "DlgHelp.h"
 #include "InputPrefs.h"
+#include "ModelText.h"
 
 #include <QDialogButtonBox>
 #include <QDir>
@@ -57,63 +58,20 @@ constexpr int kDefaultHeight = 480;
 } // namespace
 
 QString SchLibFileDlg::decodeLines(const QString &stored) {
-  QString out;
-  out.reserve(stored.size());
-
-  for (int i = 0; i < stored.size(); ++i) {
-    if (stored.at(i) != QLatin1Char('\\') || i + 1 >= stored.size()) {
-      out.append(stored.at(i));
-      continue;
-    }
-
-    const QChar next = stored.at(i + 1);
-
-    // "\n" is a newline and "\\" a single backslash. Anything else
-    // keeps BOTH characters: an unknown escape is more likely to be a
-    // path (C:\temp) than a mistake, and silently eating the backslash
-    // would corrupt it.
-    if (next == QLatin1Char('n')) {
-      out.append(QLatin1Char('\n'));
-      ++i;
-      continue;
-    }
-
-    if (next == QLatin1Char('\\')) {
-      out.append(QLatin1Char('\\'));
-      ++i;
-      continue;
-    }
-
-    out.append(stored.at(i));
-  }
-
-  return out;
+  // Every "\n" is a line break, as QSpice reads it.  Nothing else is
+  // escaped: A backslash is a backslash (EmbedTests, 2026-12-12).
+  QString text = stored;
+  text.replace(QStringLiteral("\\n"), QStringLiteral("\n"));
+  return text;
 }
 
 QString SchLibFileDlg::encodeLines(const QString &text) {
-  QString out;
-  out.reserve(text.size());
+  QString out = text;
 
-  for (const QChar c : text) {
-    // Backslash first: encoding it after the newlines would escape the
-    // backslashes this very pass introduced.
-    if (c == QLatin1Char('\\')) {
-      out.append(QStringLiteral("\\\\"));
-      continue;
-    }
-
-    if (c == QLatin1Char('\n')) {
-      out.append(QStringLiteral("\\n"));
-      continue;
-    }
-
-    // A CR from a Windows file or a paste is dropped, not encoded: the
-    // field's line separator is "\n" alone.
-    if (c == QLatin1Char('\r')) continue;
-
-    out.append(c);
-  }
-
+  // A CR from a Windows file or a paste is dropped, not encoded: The
+  // field's line separator is "\n" alone.
+  out.remove(QLatin1Char('\r'));
+  out.replace(QLatin1Char('\n'), QStringLiteral("\\n"));
   return out;
 }
 
@@ -207,10 +165,16 @@ SchLibFileDlg::SchLibFileDlg(const QString &raw, const QString &schematicDir,
   QPushButton *clearBtn = new QPushButton(tr("C&lear"), this);
   clearBtn->setToolTip(tr("Empty the text (Ctrl+Z brings it back)"));
 
+  removeCommentsBtn = new QPushButton(tr("Remove &Comments"), this);
+  removeCommentsBtn->setToolTip(
+      tr("Remove comments and blank lines, and join continued lines, as "
+         "QSpice embeds a model (Ctrl+Z brings them back)"));
+
   buttons->addWidget(loadBtn);
   buttons->addWidget(linkBtn);
   buttons->addWidget(saveBtn);
   buttons->addWidget(clearBtn);
+  buttons->addWidget(removeCommentsBtn);
   buttons->addStretch(1);
 
   // OK and Cancel on the same row, at its right end.
@@ -224,6 +188,8 @@ SchLibFileDlg::SchLibFileDlg(const QString &raw, const QString &schematicDir,
   connect(loadBtn, &QPushButton::clicked, this, &SchLibFileDlg::onLoadFile);
   connect(saveBtn, &QPushButton::clicked, this, &SchLibFileDlg::onSaveAs);
   connect(clearBtn, &QPushButton::clicked, this, &SchLibFileDlg::onClear);
+  connect(removeCommentsBtn, &QPushButton::clicked, this,
+          &SchLibFileDlg::onRemoveComments);
 
   connect(box, &QDialogButtonBox::accepted, this, &QDialog::accept);
   connect(box, &QDialogButtonBox::rejected, this, &QDialog::reject);
@@ -259,6 +225,10 @@ SchLibFileDlg::~SchLibFileDlg() {
 
 void SchLibFileDlg::updtStatus() {
   const QString text = editor->toPlainText();
+
+  if (removeCommentsBtn != nullptr)
+    removeCommentsBtn->setEnabled(looksEmbedded(text) &&
+                                  ModelText::hasComments(text));
 
   if (withoutBlankEnds(text).trimmed().isEmpty()) {
     status->setText(tr("Empty: no library."));
@@ -422,6 +392,48 @@ void SchLibFileDlg::onClear() {
   cursor.select(QTextCursor::Document);
   cursor.removeSelectedText();
   editor->setFocus();
+}
+
+void SchLibFileDlg::onRemoveComments() {
+  const QString text = editor->toPlainText();
+  if (!looksEmbedded(text) || !ModelText::hasComments(text)) return;
+
+  // As an edit, not setPlainText(): The editor's undo brings them back.
+  QTextCursor cursor(editor->document());
+  cursor.select(QTextCursor::Document);
+  cursor.insertText(ModelText::logicalLines(text).join(QLatin1Char('\n')));
+  editor->setFocus();
+}
+
+void SchLibFileDlg::accept() {
+  const QString text = editor->toPlainText();
+  if (!looksEmbedded(text)) {
+    QDialog::accept();
+    return;
+  }
+
+  QStringList       lines  = text.split(QLatin1Char('\n'));
+  const QStringList before = lines;
+  if (ModelText::fixLineBreakEscapes(lines) == 0) {
+    QDialog::accept();
+    return;
+  }
+
+  QStringList changed;
+  for (qsizetype i = 0; i < lines.size(); ++i)
+    if (lines.at(i) != before.at(i)) changed.append(lines.at(i).trimmed());
+
+  // Into the editor as an edit too so what is stored is what was shown.
+  QTextCursor cursor(editor->document());
+  cursor.select(QTextCursor::Document);
+  cursor.insertText(lines.join(QLatin1Char('\n')));
+
+  QMessageBox::information(
+      this, tr("Library File"),
+      tr("QSpice reads a backslash followed by n as a line break, even in a "
+         "path. The backslash was changed to / in these lines:\n\n%1")
+          .arg(changed.join(QLatin1Char('\n'))));
+  QDialog::accept();
 }
 
 bool SchLibFileDlg::edit(QWidget *parent, const QString &raw,

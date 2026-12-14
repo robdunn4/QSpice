@@ -1,19 +1,23 @@
 #pragma once
 
+#include <QByteArray>
 #include <QColor>
 #include <QDialog>
 #include <QMap>
+#include <QSize>
 
 class ColorHoneycomb;
 class ColorSwatches;
 class QAbstractButton;
 class QButtonGroup;
 class QColorDialog;
+class QComboBox;
 class QLabel;
 class QLineEdit;
 class QPushButton;
 class QSpinBox;
 class QTabWidget;
+class QVBoxLayout;
 
 // Choosing a color for an element, in QSpice's terms.
 //
@@ -49,7 +53,12 @@ class SchColorDlg : public QDialog {
   Q_OBJECT
 
 public:
-  enum class Field { Line, Text, Fill };
+  // PICTURE: a picture's fill, as QSpice's Image Properties -- the Fill
+  // options and, first, Picture, whose Raster OP list (fill modes 0x05
+  // to 0x0B) draws the picture.  Below them, the picture's size, Image...
+  // and Reset Size -- see setPicture().  Choosing a color option turns
+  // the picture off; its data stays, and Picture brings it back.
+  enum class Field { Line, Text, Fill, Picture };
 
   // `typeDefault` is the color this element would draw in with mode
   // 0x01 -- it differs by element (symbol line work, text inside a
@@ -67,6 +76,18 @@ public:
 
   // The chosen value, in ArgColor form.
   int rawColor() const { return raw; }
+
+  // PICTURE only, before exec(): the picture's file bytes, its own size
+  // in pixels, and the size it is placed at, in units.
+  void setPicture(const QByteArray &bytes, QSize pixels, QSize placed);
+
+  // PICTURE only, after exec(): the picture's bytes (new if Image... chose
+  // another, Convert to PNG or Blend with Canvas Color changed it, or an
+  // SVG picture's PNG was redrawn for a new size) and the size to place
+  // it at (changed by Image... and Reset
+  // Size).
+  QByteArray pictureBytes() const;
+  QSize      placedSize() const { return picPlaced; }
 
   // Runs the dialog for one field, for `count` elements; returns false
   // if canceled.
@@ -142,6 +163,19 @@ protected:
   void         updtPickState();
 
   bool syncing = false; // see showCustom()
+
+  // PICTURE: the option's row, and the rows below the pickers.
+  void addPictureOption();
+  void addPictureRows(QVBoxLayout *layout);
+  void updtPictureInfo();
+
+  QComboBox   *ropCombo   = nullptr;
+  QLabel      *picInfo    = nullptr;
+  QPushButton *convertBtn = nullptr;
+  QPushButton *blendBtn   = nullptr;
+  QByteArray picBytes;
+  QSize      picPixels;
+  QSize      picPlaced;
 
   // The color dialogs open in this QSchEdit -- see reloadRecent().
   static inline QList<SchColorDlg *> openDlgs;

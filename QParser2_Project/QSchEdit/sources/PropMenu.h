@@ -1,7 +1,9 @@
 #pragma once
 
+#include <QByteArray>
 #include <QList>
 #include <QString>
+#include <QUndoCommand>
 
 #include <functional>
 #include <memory>
@@ -14,9 +16,31 @@ class QMenu;
 class QUndoStack;
 class QWidget;
 
+#include <ArgUtils.h>
+
 namespace sch::render {
 class SchItemBase;
+class SchItemRect;
 }
+
+// A picture's change: Its bytes and its far corner, before and after.
+// Image Properties, a resize redrawing an SVG picture's PNG, and Tools >
+// Convert BMP Pictures to PNG use it.
+class ReplaceImageCmd : public QUndoCommand {
+public:
+  ReplaceImageCmd(sch::render::SchItemRect *picture, QByteArray bytes,
+                  Point pt2, QUndoCommand *parent = nullptr);
+
+  void undo() override;
+  void redo() override;
+
+protected:
+  sch::render::SchItemRect *rect;
+  QByteArray                oldBytes;
+  QByteArray                newBytes;
+  Point                     oldPt2;
+  Point                     newPt2;
+};
 
 // The PROPERTY entries of a context menu -- Font Size, Text Color, Line
 // Width, Line Style, Line Color, Fill Color -- for one element or many.
@@ -64,7 +88,8 @@ public:
   // Line Width and Line Style, drawn as examples (LineWidthMenu).
   void addLineStyle(QMenu &menu);
 
-  // Line Color and Fill Color.
+  // Line Color and Fill Color -- and, for one picture (an image rect)
+  // alone, Image Properties in their place, as QSpice's menu has it.
   void addLineColors(QMenu &menu, const QIcon &lineIcon, const QIcon &fillIcon);
 
   // Whether `act` is one of this object's entries -- already acted on.
@@ -92,5 +117,12 @@ protected:
   std::unique_ptr<FontSizeMenu>     fontSizes;
 
   QList<const QAction *> acts;  // owns()
+
+  // Image Properties, for one picture alone -- see addLineColors().
+  void addImageEntries(QMenu &menu);
+
+  // An image rect with picture data, whatever its fill: Image
+  // Properties' alone, kept out of the line and fill entries.
+  static bool            isPicture(const sch::render::SchItemBase *item);
   QList<const QMenu *>   menus; // owns(): the submenus' entries
 };

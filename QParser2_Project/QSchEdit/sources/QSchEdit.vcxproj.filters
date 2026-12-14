@@ -150,6 +150,15 @@
     <ClInclude Include="AppInstances.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="AutoSymbol.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="AutoSymbolDlg.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="ModelText.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="SchOmittedDlg.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -292,6 +301,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="ComponentBar.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="ClipInspectDlg.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="DlgHelp.h">
@@ -460,6 +472,15 @@
     <ClCompile Include="AppInstances.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="AutoSymbol.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="AutoSymbolDlg.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="ModelText.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="SchOmittedDlg.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -608,6 +629,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="ComponentBar.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="ClipInspectDlg.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

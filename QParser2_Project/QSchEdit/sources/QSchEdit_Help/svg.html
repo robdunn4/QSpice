@@ -12,12 +12,12 @@
 <h1>Exporting to SVG</h1>
 <p>File &gt; Export as SVG writes the whole schematic to an SVG file. It suggests the schematic&rsquo;s own name and folder.</p>
 <ul>
-<li><b>Size:</b> Always 25.4 mm (1 inch) per 1000 units, at true size in millimeters, so it opens at real size in Inkscape. The size can be changed in the SVG editor without loss: Everything is drawn as lines and shapes, not pixels.</li>
-<li><b>Line width:</b> Scaling the drawing down in an editor thins its lines in proportion, unless the editor is set not to scale line widths.</li>
+<li><b>Size:</b> Always 25.4 mm (1 inch) per 1000 units at true size in millimeters so it opens at real size in Inkscape. The size can be changed in the SVG editor without loss: Everything is drawn as lines and shapes, not pixels.</li>
+<li><b>Line width:</b> Scaling the drawing down in an editor thins its lines in proportion unless the editor is set not to scale line widths.</li>
 <li><b>No print settings apply:</b> No header or footer; a single page; and the background always included (on its own layer, which can be hidden).</li>
 </ul>
 <h2>Layers</h2>
-<p>The file is built for editing. Each kind of element is on a layer of its own (Inkscape&rsquo;s layers), from bottom to top:</p>
+<p>The file is built for editing. Each kind of element is on a layer of its own (Inkscape&rsquo;s layers) from bottom to top:</p>
 <table class="grid" border="1" cellspacing="0" cellpadding="4"><tr><th>Layer</th><th>Holds</th></tr><tr><td valign="top">Background</td><td valign="top">One rectangle in the canvas color; locked.</td></tr><tr><td valign="top">Graphics</td><td valign="top">Lines, rectangles, ellipses, arcs, and images drawn on the schematic.</td></tr><tr><td valign="top">Symbols</td><td valign="top">One group per component, named by its designator (R1, U3).</td></tr><tr><td valign="top">Wires</td><td valign="top">One sub-group per net, holding that net&rsquo;s wires and bus taps.</td></tr><tr><td valign="top">Net labels/ports</td><td valign="top">One group per label or port.</td></tr><tr><td valign="top">Junctions</td><td valign="top">One group per junction dot.</td></tr><tr><td valign="top">Text</td><td valign="top">Free text, comments, and directives.</td></tr></table>
 <p>Within each layer, elements keep their stacking order from the schematic.</p>
 <h2>Information carried in the file</h2>

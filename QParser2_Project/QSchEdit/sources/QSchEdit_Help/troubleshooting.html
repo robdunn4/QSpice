@@ -25,21 +25,19 @@
 <ol>
 <li>Close QSchEdit.</li>
 <li>Open QSchEdit.ini in a text editor.</li>
-<li>In the [Log] section, set MaxSizeKB to the largest size the log may grow to, in kilobytes, such as MaxSizeKB=1024.</li>
+<li>In the [Log] section, set MaxSizeKB to the largest size in kilobytes the log may grow to (such as MaxSizeKB=1024).</li>
 <li>Start QSchEdit and repeat what went wrong.</li>
 </ol>
-<p>Every QSchEdit window writes to the same log. When it reaches MaxSizeKB, it is renamed QSchEdit.log.old (replacing any older one) and a new log is started. Sizes below 64 are raised to 64. Set MaxSizeKB to 0, or back to [], to turn the log off again.</p>
+<p>Every QSchEdit window writes to the same log. When it reaches MaxSizeKB, it is renamed QSchEdit.log.old (replacing any older one) and a new log is started. Sizes below 64 are raised to 64. Set MaxSizeKB to 0 or back to [] to turn the log off again.</p>
 <h2>Reporting a problem</h2>
 <p>Include:</p>
 <ul>
-<li>QSchEdit&rsquo;s versions: Open Help &gt; About QSchEdit, click Copy, and paste the text into your report.</li>
-<li>QSpice&rsquo;s versions: In QSpice, open Help &gt; About QSPICE and include a screen capture of it.</li>
-<li>The schematic or symbol, if you can share it.</li>
+<li>The versions of QSchEdit and QSpice: Open Help &gt; About QSchEdit, click Copy, and paste the text into your report. It includes the build time of each QSpice program, which identifies the QSpice version.</li>
+<li>The schematic or symbol if you can share it.</li>
 <li>The steps that make the problem happen.</li>
-<li>The log, if it was on (QSchEdit.log and QSchEdit.log.old).</li>
+<li>The log if it was on (QSchEdit.log and QSchEdit.log.old).</li>
 </ul>
 <p class="fig"><img src="images/AboutQSchEditDlg.png"><br><span class="cap">About QSchEdit: Copy puts this information on the clipboard as text.</span></p>
-<p class="fig"><img src="images/QSpiceAboutDlg.png"><br><span class="cap">QSpice&rsquo;s About box: The build dates of its programs identify the QSpice version.</span></p>
 <p>Where to send it is on <a href="project.html">The Project</a> page.</p>
 </main>
 </body>

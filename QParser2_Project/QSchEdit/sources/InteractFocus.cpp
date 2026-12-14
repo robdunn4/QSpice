@@ -18,9 +18,11 @@
 #include <RenderStyle.h>
 #include <SchItemBase.h>
 #include <SchItemComp.h>
+#include <SchItemEllipse.h>
 #include <SchItemLine.h>
 #include <SchItemNet.h>
 #include <SchItemPin.h>
+#include <SchItemRect.h>
 #include <SchItemTap.h>
 #include <SchItemText.h>
 #include <SchItemWire.h>
@@ -785,6 +787,51 @@ HandlesFocus::HandlesFocus(SchViewInteract &owner, SchItemBase *element,
   rebuild();
 }
 
+bool HandlesFocus::isBox(const SchItemBase *item) {
+  if (dynamic_cast<const sch::render::SchItemRect *>(item) == nullptr &&
+      dynamic_cast<const sch::render::SchItemEllipse *>(item) == nullptr)
+    return false;
+  if (item->orientCode() % 2 != 0) return false;
+  if (BlockResizeGesture::blockOfBox(item) != nullptr) return false;
+  return item->controlPoints().size() == 2;
+}
+
+QList<Point> HandlesFocus::boxCorners(const QList<Point> &stored) {
+  if (stored.size() < 2) return stored;
+  const Point p1 = stored.at(0);
+  const Point p2 = stored.at(1);
+  return {p1, p2, Point(p1.x, p2.y), Point(p2.x, p1.y)};
+}
+
+QList<Point> HandlesFocus::storedAfterCorner(const QList<Point> &stored,
+                                             int index, const Point &p) {
+  if (stored.size() < 2) return stored;
+  Point p1 = stored.at(0);
+  Point p2 = stored.at(1);
+
+  // Each corner is made of one stored point's x and one's y; those two
+  // follow the pointer.  The opposite corner is made of the other two.
+  switch (index) {
+  case 0:
+    p1 = p;
+    break;
+  case 1:
+    p2 = p;
+    break;
+  case 2:
+    p1.x = p.x;
+    p2.y = p.y;
+    break;
+  case 3:
+    p2.x = p.x;
+    p1.y = p.y;
+    break;
+  default:
+    break;
+  }
+  return {p1, p2};
+}
+
 void HandlesFocus::release() {
   for (SchEditHandle *handle : handles) delete handle;
   handles.clear();
@@ -812,6 +859,7 @@ void HandlesFocus::rebuild() {
   orig = item->controlPoints();
   if (BlockResizeGesture::blockOfBox(item) != nullptr)
     orig = BlockResizeGesture::handleCorners(item, interact.view);
+  else if (isBox(item)) orig = boxCorners(orig);
   for (const Point &p : orig) {
     SchEditHandle *handle = new SchEditHandle();
     handle->setPos(item->mapToScene(QPointF(p.x, p.y)));

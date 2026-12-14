@@ -52,7 +52,7 @@ class SchView : public sch::render::SchViewBase {
   Q_OBJECT
 
 public:
-  enum class DocType { Sch, Sym, AsciiFile };
+  enum class DocType { Sch, Sym };
 
   // True for a window that has never held anything: untitled, nothing
   // ever done to it. Such a window may be reused for a file.
@@ -227,12 +227,15 @@ public:
     return interact.placeBuiltIn(key, index);
   }
 
-  // Places a picture as an image rect, at the size it shows on screen
-  // right now -- one image pixel per screen pixel at the current zoom.
-  bool placeImage(const QImage &image) {
-    const double pxPerUnit = std::hypot(transform().m11(), transform().m12());
-    const bool   placed =
-        interact.placeImage(image, (pxPerUnit > 0.0) ? 1.0 / pxPerUnit : 1.0);
+  // Places a picture as an image rect: an image file's bytes, one unit
+  // per pixel of `pixels` -- as QSpice places one, whatever the zoom.
+  bool placeImage(const QByteArray &fileBytes, QSize pixels) {
+    return placeImages({{fileBytes, pixels}});
+  }
+
+  // Several, side by side -- see SchViewInteract::placeImages().
+  bool placeImages(const QList<QPair<QByteArray, QSize>> &pictures) {
+    const bool placed = interact.placeImages(pictures);
     if (placed) setFocus(); // so Escape reaches the view
     return placed;
   }
@@ -292,7 +295,7 @@ public:
   // The window's Undo -- see SchViewInteract::undoStep().
   void undoStep() { interact.undoStep(); }
 
-  // Add New Attribute on a block or component -- see
+  // Add Attribute on a block or component -- see
   // SchViewInteract::beginAddAttribute().
   bool beginAddAttribute(sch::render::SchItemBase *comp) {
     return interact.beginAddAttribute(comp);
@@ -343,6 +346,11 @@ signals:
   // emitted from this view's dropEvent().
   void filesDropped(const QStringList &paths);
 
+  // Other files dropped from Explorer -- pictures or SPICE model text, by
+  // their contents -- to be placed (MainWin::dropContent()).  The same
+  // caution as filesDropped(): Emitted from dropEvent().
+  void contentDropped(const QStringList &paths);
+
   // The LOOKUP warning of the component under the pointer
   // (SchItemComp::lookupWarning()), or empty when the pointer leaves it:
   // for the status bar, as QSpice shows it. Sent only when it changes.
@@ -367,12 +375,16 @@ protected:
   //   - exactly one .qsym on a SCHEMATIC window: placed as a component,
   //     exactly like a symbol dragged from the browser;
   //   - any other set of .qsch and .qsym files, on either kind of
-  //     window: opened, each as File > Open would (MainWin::openFiles()).
-  // Anything else is refused with the no-entry cursor: other file
-  // types, folders, a .qsym to place that cannot be read, and any drop
-  // while the view is busy (SchViewInteract::isBusy()). Extensions are
-  // matched without regard to case.
-  enum class FileDrop { None, Refused, Open, PlaceSymbol };
+  //     window: opened, each as File > Open would (MainWin::openFiles());
+  //   - other files, none of them .qsch or .qsym: One picture or one
+  //     file of SPICE model text, or several files all of model text
+  //     (SchClpbrd::filesUse(), MainWin::dropContent(), 2026-12-13).
+  // Anything else is refused with the no-entry cursor:  Documents mixed
+  // with other files; other files filesUse() has no use for; folders; a
+  // .qsym to place that cannot be read; and any drop while the view is
+  // busy (SchViewInteract::isBusy()).
+  // Extensions are matched without regard to case.
+  enum class FileDrop { None, Refused, Open, PlaceSymbol, Content };
 
   // What a drag of files may do here, and the files.
   FileDrop classifyFileDrop(const QMimeData *mime, QStringList &paths) const;

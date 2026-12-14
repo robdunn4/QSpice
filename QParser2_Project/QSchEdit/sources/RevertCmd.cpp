@@ -41,9 +41,9 @@ QList<QGraphicsItem *> documentItems(const SchView *view) {
 
 RevertCmd::RevertCmd(SchView *view, ItemTree fileTree,
                      const QList<QGraphicsItem *> &fileItems,
-                     QUndoCommand                 *parent)
-    : QUndoCommand(QObject::tr("Revert"), parent), view(view),
-      fileTree(std::move(fileTree)), fileItems(fileItems) {}
+                     const QString &text, QUndoCommand *parent)
+    : QUndoCommand(text.isEmpty() ? QObject::tr("Revert") : text, parent),
+      view(view), fileTree(std::move(fileTree)), fileItems(fileItems) {}
 
 RevertCmd::~RevertCmd() {
   // The set out of the scene is ours.

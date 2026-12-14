@@ -47,6 +47,10 @@ const HELP_CONTENTS = [
         "file": "selecting.html"
       },
       {
+        "title": "Copy, Paste, and Drop",
+        "file": "clipboard.html"
+      },
+      {
         "title": "Text, Shapes, and Images",
         "file": "annotations.html"
       },
@@ -55,7 +59,7 @@ const HELP_CONTENTS = [
         "file": "properties.html"
       },
       {
-        "title": "Hierarchy",
+        "title": "Hierarchical Blocks",
         "file": "hierarchy.html"
       }
     ]
@@ -83,6 +87,20 @@ const HELP_CONTENTS = [
     "file": "progattr.html"
   },
   {
+    "title": "Models and Library Files",
+    "file": "models.html",
+    "children": [
+      {
+        "title": "Symbols from SPICE Models",
+        "file": "spicemodels.html"
+      },
+      {
+        "title": "Library Files",
+        "file": "libfiles.html"
+      }
+    ]
+  },
+  {
     "title": "C++ DLL Blocks",
     "file": "cblocks.html"
   },
@@ -93,6 +111,10 @@ const HELP_CONTENTS = [
       {
         "title": "Viewing the Netlist",
         "file": "netlist.html"
+      },
+      {
+        "title": "Unsaved Changes and Hierarchy",
+        "file": "unsaved.html"
       },
       {
         "title": "Operating Point and Probes",
@@ -159,6 +181,158 @@ const HELP_CONTENTS = [
 ];
 
 const HELP_INDEX = [
+  {
+    "term": "Search QSpice Help",
+    "file": "annotations.html"
+  },
+  {
+    "term": "Related QSpice Help",
+    "file": "properties.html"
+  },
+  {
+    "term": "Copy, Paste, and Drop",
+    "file": "clipboard.html"
+  },
+  {
+    "term": "Library File dialog",
+    "file": "libfiles.html"
+  },
+  {
+    "term": "Pasting into a symbol",
+    "file": "clipboard.html"
+  },
+  {
+    "term": "Exclude Comments",
+    "file": "spicemodels.html"
+  },
+  {
+    "term": "Remove Comments",
+    "file": "libfiles.html"
+  },
+  {
+    "term": "Backslashes in library text",
+    "file": "libfiles.html"
+  },
+  {
+    "term": "Autogenerate Symbol",
+    "file": "spicemodels.html"
+  },
+  {
+    "term": "Model text, symbols from",
+    "file": "spicemodels.html"
+  },
+  {
+    "term": "Subcircuits, symbols from",
+    "file": "spicemodels.html"
+  },
+  {
+    "term": "Dropping files",
+    "file": "clipboard.html"
+  },
+  {
+    "term": "BlendWithCanvas",
+    "file": "annotations.html"
+  },
+  {
+    "term": "TIFF pictures",
+    "file": "annotations.html"
+  },
+  {
+    "term": "Raster OP",
+    "file": "annotations.html"
+  },
+  {
+    "term": "Drawing order, pictures",
+    "file": "annotations.html"
+  },
+  {
+    "term": "BMP pictures",
+    "file": "annotations.html"
+  },
+  {
+    "term": "Convert BMP and TIFF Pictures to PNG",
+    "file": "annotations.html"
+  },
+  {
+    "term": "ConvertToPng",
+    "file": "annotations.html"
+  },
+  {
+    "term": "Transparency in QSpice",
+    "file": "annotations.html"
+  },
+  {
+    "term": "Blend with Canvas Color",
+    "file": "annotations.html"
+  },
+  {
+    "term": "SVG pictures, PNG for QSpice",
+    "file": "annotations.html"
+  },
+  {
+    "term": "-version",
+    "file": "cmdline.html"
+  },
+  {
+    "term": "-help",
+    "file": "cmdline.html"
+  },
+  {
+    "term": "Version, from the command line",
+    "file": "cmdline.html"
+  },
+  {
+    "term": "Exit codes",
+    "file": "cmdline.html"
+  },
+  {
+    "term": "Resizing pictures",
+    "file": "annotations.html"
+  },
+  {
+    "term": "Pictures, resizing",
+    "file": "annotations.html"
+  },
+  {
+    "term": "Raster OP",
+    "file": "annotations.html"
+  },
+  {
+    "term": "Image Properties",
+    "file": "annotations.html"
+  },
+  {
+    "term": "SVG pictures",
+    "file": "annotations.html"
+  },
+  {
+    "term": "Pasting pictures",
+    "file": "annotations.html"
+  },
+  {
+    "term": "Pictures",
+    "file": "annotations.html"
+  },
+  {
+    "term": "Unsaved changes, hierarchy",
+    "file": "unsaved.html"
+  },
+  {
+    "term": "Temporary copies",
+    "file": "unsaved.html"
+  },
+  {
+    "term": "Save Dependent Schematics First",
+    "file": "unsaved.html"
+  },
+  {
+    "term": "Hierarchy, unsaved changes",
+    "file": "unsaved.html"
+  },
+  {
+    "term": "Refresh (netlist)",
+    "file": "netlist.html"
+  },
   {
     "term": "Open With",
     "file": "cmdline.html"
@@ -300,6 +474,10 @@ const HELP_INDEX = [
     "file": "hierarchy.html"
   },
   {
+    "term": "Hierarchical blocks",
+    "file": "hierarchy.html"
+  },
+  {
     "term": "Hotkeys",
     "file": "placing.html"
   },
@@ -321,7 +499,7 @@ const HELP_INDEX = [
   },
   {
     "term": "Library files",
-    "file": "properties.html"
+    "file": "libfiles.html"
   },
   {
     "term": "Known issues",
@@ -581,13 +759,55 @@ const HELP_INDEX = [
     if (results) search(results, q || "");
   }
 
-  // The search page: every page holding all the words typed, those with
-  // the most matches first, each with a line of its text around the first
-  // match. HELP_PAGES is in search.js, made from the pages by
-  // MakeHelpSearch.ps1.
+  // Little words a question carries that say nothing about the subject.
+  const STOP_WORDS = new Set([
+    "a", "an", "and", "are", "can", "do", "does", "for", "from", "how", "i",
+    "in", "into", "is", "it", "my", "of", "on", "or", "the", "to", "what",
+    "when", "where", "which", "why", "with"
+  ]);
+
+  // A word with its common ending removed, so "dropped", "dropping", and
+  // "drops" all search for "drop". Matching is by part of a word, so the
+  // stem finds every form: "past" finds "paste" and "pasting".
+  function stem(word) {
+    const rules = [["ies", "y"], ["ing", ""], ["ion", ""], ["ed", ""],
+                   ["es", ""], ["s", ""]];
+    for (const [end, put] of rules) {
+      if (!word.endsWith(end) || word.length - end.length < 3) continue;
+      if (end === "s" && word.endsWith("ss")) continue;
+      let base = word.slice(0, word.length - end.length);
+      // A doubled last letter, as in "dropped" or "running".
+      const n = base.length;
+      if ((end === "ed" || end === "ing") && n >= 3 && base[n - 1] === base[n - 2] &&
+          !"lsz".includes(base[n - 1]))
+        base = base.slice(0, n - 1);
+      return base + put;
+    }
+    return word;
+  }
+
+  // Each page's index terms, for ranking.
+  function indexTermsByFile() {
+    const terms = new Map();
+    if (typeof HELP_INDEX === "undefined") return terms;
+    for (const entry of HELP_INDEX) {
+      const file = entry.file.split("#")[0];
+      if (!terms.has(file)) terms.set(file, []);
+      terms.get(file).push(entry.term.toLowerCase());
+    }
+    return terms;
+  }
+
+  // The search page. HELP_PAGES is in search.js, made from the pages by
+  // MakeHelpSearch.ps1. Each word typed is stemmed, and little words are
+  // skipped unless they are all there is. Pages holding every word are
+  // listed, those with the most matches first; a match in the title or
+  // an index term counts extra. If no page holds every word, the pages
+  // holding the most of them are listed instead. Each page shows a line
+  // of its text around the first match.
   function search(results, query) {
-    const words = query.toLowerCase().split(/\s+/).filter((w) => w.length > 0);
-    if (words.length === 0) {
+    const typed = query.toLowerCase().split(/\s+/).filter((w) => w.length > 0);
+    if (typed.length === 0) {
       results.textContent = "Type words in the search box above.";
       return;
     }
@@ -596,29 +816,47 @@ const HELP_INDEX = [
       return;
     }
 
+    let kept = typed.filter((w) => !STOP_WORDS.has(w));
+    if (kept.length === 0) kept = typed;
+    const words = [...new Set(kept.map(stem))];
+    const termsOf = indexTermsByFile();
+
     const hits = [];
     for (const page of HELP_PAGES) {
       const text = page.text.toLowerCase();
       const title = page.title.toLowerCase();
+      const terms = termsOf.get(page.file) || [];
       let score = 0;
-      let all = true;
+      let found = 0;
       for (const word of words) {
         let count = 0;
         for (let at = text.indexOf(word); at >= 0; at = text.indexOf(word, at + word.length)) ++count;
-        if (count === 0 && !title.includes(word)) { all = false; break; }
-        score += count + (title.includes(word) ? 10 : 0);
+        const inTitle = title.includes(word);
+        const inTerms = terms.some((t) => t.includes(word));
+        if (count === 0 && !inTitle && !inTerms) continue;
+        ++found;
+        score += count + (inTitle ? 10 : 0) + (inTerms ? 5 : 0);
       }
-      if (all) hits.push({ page: page, score: score });
+      if (found > 0) hits.push({ page: page, score: score, found: found });
     }
-    hits.sort((a, b) => b.score - a.score);
+
+    // Every word if any page has them all; else the most there are.
+    const most = hits.reduce((m, h) => Math.max(m, h.found), 0);
+    const shown = hits.filter((h) => h.found === most);
+    shown.sort((a, b) => b.score - a.score);
 
     const head = document.createElement("p");
-    head.textContent = hits.length === 0
-      ? "No pages hold all of: " + query
-      : hits.length + (hits.length === 1 ? " page" : " pages") + " for: " + query;
+    if (shown.length === 0)
+      head.textContent = "No pages hold any of: " + query;
+    else if (most === words.length)
+      head.textContent = shown.length + (shown.length === 1 ? " page" : " pages") + " for: " + query;
+    else
+      head.textContent = "No page holds all of: " + query + ". " +
+        (shown.length === 1 ? "This page holds " : "These pages hold ") +
+        most + " of the " + words.length + " words:";
     results.appendChild(head);
 
-    for (const hit of hits) {
+    for (const hit of shown) {
       const div = document.createElement("div");
       div.className = "hit";
       div.appendChild(link({ title: hit.page.title, file: hit.page.file }));
@@ -645,11 +883,14 @@ const HELP_INDEX = [
     }
     const piece = (start > 0 ? "\u2026" : "") + text.substr(start, 200) +
                   (start + 200 < text.length ? "\u2026" : "");
-    const pattern = new RegExp("(" + words.map((w) =>
-      w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "gi");
+    // Whole words marked, not only the part matched: A stem such as "fil"
+    // marks "File".
+    const stems = words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+    const pattern = new RegExp("([\\w']*(?:" + stems + ")[\\w']*)", "gi");
+    const whole = new RegExp("^[\\w']*(?:" + stems + ")[\\w']*$", "i");
     for (const part of piece.split(pattern)) {
       if (part.length === 0) continue;
-      if (words.includes(part.toLowerCase())) {
+      if (whole.test(part)) {
         const mark = document.createElement("mark");
         mark.textContent = part;
         into.appendChild(mark);

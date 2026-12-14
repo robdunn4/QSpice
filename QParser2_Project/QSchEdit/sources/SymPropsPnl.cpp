@@ -1,6 +1,8 @@
 #include "SymPropsPnl.h"
 
 #include <QApplication>
+#include <QBrush>
+#include <QColor>
 #include <QFrame>
 #include <QHeaderView>
 #include <QLabel>
@@ -16,6 +18,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <iterator>
 
 #include <ArgUtils2.h>
 #include <ItemDesc.h>
@@ -141,18 +144,37 @@ template <typename T> std::shared_ptr<T> recordOf(const NodePtr &node) {
                            : std::static_pointer_cast<T>(node->item());
 }
 
-// A DLL block port's direction as QSpice's pane shows it: I, O, C (DLL's
-// GND), or ? while unset -- see SchItemPin::portTypeUnset().
-QString directionCode(const ItemPin &pin) {
+// A DLL block port's type as the pane shows it after the pin's name
+// (Robert, 2026-12-14): Its direction -- I, O, or C for DLL's GND -- a
+// colon, and its data type as the uData member a C++ block reads it with
+// (b, d, i, ...).  QSpice's own pane shows the same with an apostrophe.
+// A part not set is "???":  "I:???" or "???:d", and "???" alone when
+// neither is set.  DLL's GND has no data type: "C".
+//
+// FOR LATER: Bit Vector has no uData member; QSpice's letter for it is
+// not known yet, so it shows none.
+QString portCode(const ItemPin &pin) {
   const int info      = pin.pinInfo.getValue();
   const int direction = info & 0x0F;
   const int dataType  = (info >> 4) & 0x0F;
 
   if (direction == ArgPinInfo::TYPE_DLLGND) return QStringLiteral("C");
-  if (dataType == 0) return QStringLiteral("?");
-  if (direction == ArgPinInfo::TYPE_INPORT) return QStringLiteral("I");
-  if (direction == ArgPinInfo::TYPE_OUTPORT) return QStringLiteral("O");
-  return QStringLiteral("?");
+
+  const QString kMissing = QStringLiteral("???");
+  QString       code     = kMissing;
+  if (direction == ArgPinInfo::TYPE_INPORT) code = QStringLiteral("I");
+  else if (direction == ArgPinInfo::TYPE_OUTPORT) code = QStringLiteral("O");
+
+  // The uData members, in ArgPinInfo's order from DATA_BOOL.
+  static const char *const kMembers[] = {"b",  "c", "uc", "s",   "us",  "i",
+                                         "ui", "f", "d",  "i64", "ui64"};
+  constexpr int            kCount     = static_cast<int>(std::size(kMembers));
+
+  if (dataType == ArgPinInfo::DATA_BITVECTOR) return code;
+  if (dataType >= 1 && dataType <= kCount)
+    return code + QLatin1Char(':') + QLatin1String(kMembers[dataType - 1]);
+  if (code == kMissing) return kMissing;
+  return code + QLatin1Char(':') + kMissing;
 }
 // The grid as QSpice's Symbol Properties pane draws it (Robert,
 // 2026-11-18):
@@ -894,9 +916,11 @@ void SymPropsPnl::showSymbolGrid(const NodePtr &symNode, bool inDocument,
   addSubHeader(pins, tr("Pin Name"), tr("Invis."), tr("Net"));
 
   // A DLL block's ports show their direction, as QSpice's pane does:
-  // [0 "name" (I)] -- I, O, or C for DLL's GND; "?" while unset.
+  // [0 "name" (I)] -- I, O, or C for DLL's GND; a red circled "!" while
+  // not complete.
 
   int pinIndex = 0;
+  int unsetCount = 0;
   for (const NodePtr &child : symNode->children()) {
     if (child->getEnumID() != QPI::PIN) continue;
 
@@ -932,10 +956,24 @@ void SymPropsPnl::showSymbolGrid(const NodePtr &symNode, bool inDocument,
     const bool hidden = !net.trimmed().isEmpty();
 
     QString rowName = QStringLiteral("  %1 \"%2\"").arg(pinIndex).arg(label);
-    if (dllBlock) rowName += QStringLiteral(" (%1)").arg(directionCode(*pin));
+    // A DLL port's type, "???" for each part not set, and what to do about
+    // it (Robert, 2026-12-14).
+    const QString problem =
+        dllBlock ? SchItemPin::portProblem(pin->pinInfo.getValue()) : QString();
+    const bool unset = !problem.isEmpty();
+    if (dllBlock) rowName += QStringLiteral(" (%1)").arg(portCode(*pin));
 
-    QTreeWidgetItem *row = addRow(pins, rowName, hidden, shownNet,
-                                  tr("Pin order: %1").arg(pinIndex), true);
+    QString help = tr("Pin order: %1").arg(pinIndex);
+    if (unset)
+      help += tr("\n\nPort type not set: %1.  Choose Input or OutPut and a "
+                 "data type from the pin's right-click menu.")
+                  .arg(problem);
+
+    QTreeWidgetItem *row = addRow(pins, rowName, hidden, shownNet, help, true);
+    if (unset) {
+      ++unsetCount;
+      row->setToolTip(kColName, help);
+    }
 
     row->setData(kColName, kPinRole, QVariant::fromValue(child));
 
@@ -951,6 +989,12 @@ void SymPropsPnl::showSymbolGrid(const NodePtr &symNode, bool inDocument,
 
     ++pinIndex;
   }
+
+  // Spelled out: "%n port(s)" needs a translation file to become "3
+  // ports", and QSchEdit has none.
+  if (unsetCount == 1) pins->setText(kColName, tr("Pin Nets (1 port not set)"));
+  else if (unsetCount > 1)
+    pins->setText(kColName, tr("Pin Nets (%1 ports not set)").arg(unsetCount));
 
   loading_ = false;
 }

@@ -18,9 +18,12 @@ class QWidget;
 // Save As is found under its new name.
 namespace AppInstances {
 
-// Command-line switches between instances.
-//   <path>          open this file
-//   -new sch|sym|ascii   start with a new, untitled document
+// The command line.  For users:
+//   <path>          open this schematic (.qsch) or symbol (.qsym)
+//   -new sch|sym    start with a new, untitled document
+//   -version        show the version information and stop
+//   -help           show the arguments and stop
+// Between instances (Help > Command Line lists these as internal):
 //   -pos x,y        put the window here (frame top-left, screen pixels)
 //   -copy           open the file even if another instance has it
 //   -demo           the file is a QSpice demo (File > Open Demo): its
@@ -29,11 +32,42 @@ namespace AppInstances {
 //   -parent <path>  the file is a block's schematic, entered from the
 //                   schematic at <path>: Open Parent Schematic goes
 //                   straight back to it while it is open
+//   -from <path>    with -new sym: the new, untitled symbol is the one in
+//                   <path>, a temporary file, which is then deleted.  A
+//                   whole symbol pasted from QSpice (Copy Symbol to
+//                   Clipboard) opens this way.
 inline constexpr const char *kNewSwitch  = "-new";
 inline constexpr const char *kPosSwitch  = "-pos";
 inline constexpr const char *kCopySwitch = "-copy";
 inline constexpr const char *kDemoSwitch = "-demo";
 inline constexpr const char *kParentSwitch = "-parent";
+inline constexpr const char *kFromSwitch   = "-from";
+inline constexpr const char *kVersionSwitch = "-version";
+inline constexpr const char *kHelpSwitch    = "-help";
+
+// The command line, read.  `errors` holds one line for each problem:
+//   - An unknown argument.
+//   - A switch without its value.
+//   - A second file.
+//   - A file that does not exist or is not a schematic or a symbol.
+// The program reports them and stops without opening a window.
+struct StartArgs {
+  QString     path;
+  QString     newKind; // "sch", "sym", or empty
+  QString     fromPath;
+  QString     parentPath;
+  QString     pos;
+  bool        copy    = false;
+  bool        demo    = false;
+  bool        version = false;
+  bool        help    = false;
+  QStringList errors;
+};
+
+StartArgs parseStartArgs(const QStringList &args);
+
+// The user's arguments for -help and after an error.
+QString usageText();
 
 // Marks a main window as a QSchEdit instance. Call once its native
 // window exists.

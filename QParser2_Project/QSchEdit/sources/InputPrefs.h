@@ -256,6 +256,29 @@ public:
 
   static constexpr bool kDefaultAutoDeleteRawFiles = true;
 
+  // A BMP or TIFF picture pasted or inserted is converted to PNG: The
+  // same pixels in a fraction of the bytes.  QSpice stores a picture
+  // pasted there as 32-bit BMP.  [Files] ConvertToPng; no dialog edits it
+  // yet.
+  bool convertToPng() const noexcept { return convertToPng_; }
+
+  static constexpr bool kDefaultConvertToPng = true;
+
+  // A picture pasted or inserted with clear areas has them blended with
+  // QSpice's canvas color, which QSpice then shows there -- it ignores
+  // transparency.  [Files] BlendWithCanvas; no dialog edits it yet.
+  bool blendWithCanvas() const noexcept { return blendWithCanvas_; }
+
+  static constexpr bool kDefaultBlendWithCanvas = true;
+
+  // Autogenerate Symbol's Exclude Comments, as last chosen: Comments in
+  // the model text are left out of the symbol, as QSpice leaves them out.
+  // [Files] ExcludeModelComments, written when the dialog is answered.
+  bool excludeModelComments() const noexcept { return excludeModelComments_; }
+  void storeExcludeModelComments(bool exclude);
+
+  static constexpr bool kDefaultExcludeModelComments = false;
+
   // The wheel zooms the other way: toward you to zoom in. [Zoom]
   // ReverseMouseWheel. Missing from the file, it is taken from QSpice's
   // ReverseMouseWheelSense -- see importQSpiceDefaults() -- and from then
@@ -577,6 +600,9 @@ protected:
   QColor  anchorMarkLine_     = QColor(Qt::black);
   QColor  anchorMarkFill_     = QColor(Qt::white);
   bool    autoDeleteRawFiles_ = kDefaultAutoDeleteRawFiles;
+  bool    convertToPng_       = kDefaultConvertToPng;
+  bool    blendWithCanvas_    = kDefaultBlendWithCanvas;
+  bool    excludeModelComments_ = kDefaultExcludeModelComments;
   bool    reverseMouseWheel_  = kDefaultReverseMouseWheel;
   int     maxRecentFiles_     = kDefaultMaxRecentFiles;
   QString defaultSaveDir_     = stockSaveDir();

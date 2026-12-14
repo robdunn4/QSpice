@@ -78,6 +78,11 @@ void add(QMenu &menu, const QList<SchItemPin *> &pins, QUndoStack *undoStack) {
   for (const QPair<QString, int> &dir : directions) {
     QMenu *sub = typeMenu->addMenu(dir.first);
 
+    // The direction a port already has shows even without its data type
+    // -- QSpice lets a port be left that way.
+    sub->menuAction()->setCheckable(true);
+    sub->menuAction()->setChecked(direction == dir.second);
+
     for (int type = ArgPinInfo::DATA_BOOL; type <= ArgPinInfo::DATA_BITVECTOR;
          ++type) {
       QAction *act = sub->addAction(SchItemPin::dataTypeName(type));

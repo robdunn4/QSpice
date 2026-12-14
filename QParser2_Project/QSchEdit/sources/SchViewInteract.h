@@ -217,6 +217,7 @@ public:
   // row selected.
   NodePtr        activePartNode() const;
   bool           textEditHasSel() const;
+  QString        textEditSelText() const;
   bool           textEditCut();
   bool           textEditCopy();
   bool           textEditPaste();
@@ -268,9 +269,14 @@ public:
   // it together.
   bool placeComponent(const NodePtr &component);
 
-  // Places a picture: a new image rect holding `image`, sized at
-  // `unitsPerPixel` -- the same placement gesture as paste.
-  bool placeImage(const QImage &image, double unitsPerPixel);
+  // Starts placing a picture: an image file's bytes, sized one unit per
+  // pixel of `pixels` (SchItemRect::makeImageRecord()) -- the same
+  // placement gesture as paste.
+  bool placeImage(const QByteArray &fileBytes, QSize pixels);
+
+  // Several pictures placed together, left to right with a gap between
+  // them, their bottoms lined up -- files copied in File Explorer, pasted.
+  bool placeImages(const QList<QPair<QByteArray, QSize>> &pictures);
 
   // Content floating under the pointer -- InteractController's Placing
   // activity (PlacingActivity).
@@ -631,7 +637,7 @@ public:
   // dialog's note says, and which is the user's to weigh.
   void showTextOrder(const NodePtr &symNode, const NodePtr &current);
 
-  // Add New Attribute, for the block or component `comp`: a tether
+  // Add Attribute, for the block or component `comp`: a tether
   // follows the pointer, and each click adds an attribute there
   // (AttrPlaceActivity). False, doing nothing, for anything else.
   bool beginAddAttribute(sch::render::SchItemBase *comp);
@@ -1006,7 +1012,7 @@ public:
   // takes its new spelling, and their wires follow -- one undo step.
   void invertNetCase(sch::render::SchItemNet *net);
 
-  // Update all with Same Name, from the editing menu: the open edit of
+  // Update All with Same Name, from the editing menu: the open edit of
   // `net` commits, and every other label that had its old name takes
   // its new one, wires following -- one undo step.
   void updtAllWithSameName(sch::render::SchItemNet *net);

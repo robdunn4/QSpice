@@ -16,6 +16,10 @@ bool showContents(QWidget *parent);
 // "R-device.htm". A topic already showing is brought forward.
 bool showTopic(QWidget *parent, const QString &pageName);
 
+// Opens it at its Search tab and searches for `query`, as QSpice's
+// Search Help does for selected text (sch::link::help::search()).
+bool search(QWidget *parent, const QString &query);
+
 // The help page for a symbol type, as the «type:» record stores it:
 // "R", "QN", "MN", "Ø(.DLL)" -- in any case. Empty when there is no
 // page for it.

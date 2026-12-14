@@ -17,9 +17,12 @@
 #include <cmath>
 
 #include <SchAlign.h>
+#include <SchBoxFrame.h>
 #include <SchHierBlock.h>
+#include <SchItemArc4P.h>
 #include <SchItemBase.h>
 #include <SchItemComp.h>
+#include <SchItemEllipse.h>
 #include <SchItemJunction.h>
 #include <SchItemNet.h>
 #include <SchItemPin.h>
@@ -35,14 +38,17 @@
 #include "InteractFocus.h"
 #include "MoveItemsCmd.h"
 #include "PinCmds.h"
+#include "PropMenu.h"
 #include "SchConnect.h"
 #include "SchEditHandle.h"
 #include "SchEditText.h"
 #include "SchItemMove.h"
 #include "SchViewInteract.h"
 
+using sch::render::SchItemArc4P;
 using sch::render::SchItemBase;
 using sch::render::SchItemComp;
+using sch::render::SchItemEllipse;
 using sch::render::SchItemJunction;
 using sch::render::SchItemNet;
 using sch::render::SchItemPin;
@@ -430,6 +436,69 @@ bool HandleGesture::valid() const {
          index >= 0 && index < handles->count();
 }
 
+namespace {
+
+// A length snapped to the fine grid, never less than one step.
+int snapLength(double length) {
+  constexpr int kStep = sch::core::kFineGrid;
+  return std::max(kStep, static_cast<int>(std::lround(length / kStep)) * kStep);
+}
+
+// A picture's corner `moved` dragged to `curr`, the corner `fixed` staying
+// put: The picture's own proportions kept.  The side the pointer moved further
+// along, as a share of the size at the start, leads, snapped to the fine
+// grid; the other follows the proportions, to the nearest unit.  The corner
+// stays on its own side of the fixed one and at least one fine-grid step
+// from it: A picture is never turned over (Robert, 2026-12-11).  `snapped`
+// is returned where this does not apply: not a picture, a tilted one (an
+// odd rotation code), or one that cannot be decoded.
+Point proportionalCorner(const SchItemRect *rect, const Point &fixed,
+                         const Point &moved, const QPointF &curr,
+                         Point snapped) {
+  if (rect == nullptr || !rect->hasImage() || rect->orientCode() % 2 != 0)
+    return snapped;
+
+  const QSize pixels = rect->pictureSize();
+  if (pixels.isEmpty()) return snapped;
+  const double ratio = static_cast<double>(pixels.width()) / pixels.height();
+
+  // The side the corner is on, and how far the pointer is toward that
+  // side; none at all past the fixed corner.
+  const int    sx = (moved.x >= fixed.x) ? 1 : -1;
+  const int    sy = (moved.y >= fixed.y) ? 1 : -1;
+  const double dx = std::max(0.0, (curr.x() - fixed.x) * sx);
+  const double dy = std::max(0.0, (curr.y() - fixed.y) * sy);
+
+  // The size now, so each direction's pull is compared as a share of it.
+  const double width  = std::max(1, std::abs(moved.x - fixed.x));
+  const double height = std::max(1, std::abs(moved.y - fixed.y));
+
+  int w = 0;
+  int h = 0;
+  if (dx / width >= dy / height) {
+    w = snapLength(dx);
+    h = std::max(1, static_cast<int>(std::lround(w / ratio)));
+  } else {
+    h = snapLength(dy);
+    w = std::max(1, static_cast<int>(std::lround(h * ratio)));
+  }
+  return Point(fixed.x + sx * w, fixed.y + sy * h);
+}
+
+// A box's corner `moved` going to `p`, the corner `fixed` staying put:
+// Kept on its own side of `fixed` and at least `step` from it on each
+// axis.  A resize never makes a box flat or turns it over (Robert,
+// 2026-12-11).  An axis on which the box is flat already is left alone.
+Point keepSide(const Point &fixed, const Point &moved, Point p, int step) {
+  const int dirX = (moved.x > fixed.x) ? 1 : (moved.x < fixed.x) ? -1 : 0;
+  const int dirY = (moved.y > fixed.y) ? 1 : (moved.y < fixed.y) ? -1 : 0;
+  if (dirX != 0 && (p.x - fixed.x) * dirX < step) p.x = fixed.x + dirX * step;
+  if (dirY != 0 && (p.y - fixed.y) * dirY < step) p.y = fixed.y + dirY * step;
+  return p;
+}
+
+} // namespace
+
 void HandleGesture::update(QMouseEvent *event) {
   if (!valid()) return;
 
@@ -450,11 +519,79 @@ void HandleGesture::update(QMouseEvent *event) {
   // -- so a line could be drawn on 10-unit coordinates and then only
   // edited on 100-unit ones. Asking snapGraphicPoint() means the two
   // cannot disagree.
-  const Point p = item->isElectrical()
-                      ? interact.snapWirePoint(curr)
-                      : interact.snapGraphicPoint(curr, event->modifiers());
-  item->setControlPoint(index, p);
-  handles->moveHandle(index, p);
+  Point p = item->isElectrical()
+                ? interact.snapWirePoint(curr)
+                : interact.snapGraphicPoint(curr, event->modifiers());
+
+  // A box's four corners: Any one dragged, the opposite one staying put.
+  // Its handles are not its stored points.  Where each stored point goes
+  // is worked out from the corner and the points as they were at the
+  // start.  A drag past the opposite corner turns the box over as a
+  // two-handle drag does.
+  const bool box = HandlesFocus::isBox(item) && handles->count() == 4;
+  const int  opposite =
+      box ? HandlesFocus::oppositeCorner(index) : (index == 0 ? 1 : 0);
+
+  // A picture keeps its proportions unless Shift is held (Robert,
+  // 2026.12.10).
+  if (!event->modifiers().testFlag(Qt::ShiftModifier))
+    if (const SchItemRect *rect = dynamic_cast<const SchItemRect *>(item))
+      if (box || index <= 1)
+        p = proportionalCorner(rect, handles->origin(opposite),
+                               handles->origin(index), curr, p);
+
+  // Never flat, never turned over: A box's dragged corner stays on its
+  // side of the opposite corner, at least one snap step from it -- an
+  // upright box, a picture, or a 4-point arc's box (handles 0 and 1).  A
+  // tilted box keeps its last good size instead.  A line, a 3-point arc,
+  // a coil, or a zigzag will not take a point onto another of its own.
+  // A wire still may:  An end dropped on its other end removes it, as
+  // QSpice requires.
+  const int step = std::max(
+      1, static_cast<int>(interact.graphicSnapStep(event->modifiers())));
+  const bool boxLike =
+      box || ((dynamic_cast<SchItemRect *>(item) != nullptr ||
+               dynamic_cast<SchItemEllipse *>(item) != nullptr ||
+               dynamic_cast<SchItemArc4P *>(item) != nullptr) &&
+              index <= 1);
+  if (boxLike && item->orientCode() % 2 == 0) {
+    p = keepSide(handles->origin(opposite), handles->origin(index), p, step);
+  } else if (boxLike) {
+    const QList<Point> pts = item->controlPoints();
+    const Point        a   = (index == 0) ? p : pts.value(0);
+    const Point        b   = (index == 1) ? p : pts.value(1);
+    const QRectF now = sch::render::SchBoxFrame::frameFor(a.x, a.y, b.x, b.y,
+                                                          item->orientCode())
+                           .localRect();
+    const QRectF was =
+        sch::render::SchBoxFrame::frameFor(
+            handles->origin(0).x, handles->origin(0).y, handles->origin(1).x,
+            handles->origin(1).y, item->orientCode())
+            .localRect();
+    if (std::abs(now.width()) < step || std::abs(now.height()) < step ||
+        (now.width() > 0) != (was.width() > 0) ||
+        (now.height() > 0) != (was.height() > 0))
+      return;
+  } else if (!item->isElectrical()) {
+    const QList<Point> pts = item->controlPoints();
+    for (int k = 0; k < pts.size(); ++k)
+      if (k != index && pts[k].x == p.x && pts[k].y == p.y) return;
+  }
+
+  if (!box) {
+    item->setControlPoint(index, p);
+    handles->moveHandle(index, p);
+    handles->refreshGuide();
+    return;
+  }
+
+  const QList<Point> stored = HandlesFocus::storedAfterCorner(
+      {handles->origin(0), handles->origin(1)}, index, p);
+  item->setControlPoint(0, stored.at(0));
+  item->setControlPoint(1, stored.at(1));
+  const QList<Point> corners = HandlesFocus::boxCorners(stored);
+  for (int k = 0; k < corners.size(); ++k)
+    handles->moveHandle(k, corners.at(k));
   handles->refreshGuide();
 }
 
@@ -465,13 +602,22 @@ bool HandleGesture::commit(QMouseEvent *) {
   QGraphicsScene *scene     = interact.view->scene();
   QUndoStack     *undoStack = interact.undoStack;
 
-  const Point        oldP    = handles->origin(index);
+  // A box's corners 0 and 1 are its stored points; a drag of any corner
+  // may have moved both.
+  const bool         box = HandlesFocus::isBox(item) && handles->count() == 4;
   const QList<Point> currPts = item->controlPoints();
-  if (index >= currPts.size()) return false;
-
-  const Point newP = currPts[index];
-  if ((oldP.x == newP.x && oldP.y == newP.y) || undoStack == nullptr)
-    return false;
+  QList<int>         changed;
+  if (box) {
+    for (int k = 0; k < 2 && k < currPts.size(); ++k) {
+      const Point was = handles->origin(k);
+      if (was.x != currPts[k].x || was.y != currPts[k].y) changed.append(k);
+    }
+  } else if (index < currPts.size()) {
+    const Point was = handles->origin(index);
+    if (was.x != currPts[index].x || was.y != currPts[index].y)
+      changed.append(index);
+  }
+  if (changed.isEmpty() || undoStack == nullptr) return false;
 
   // Composite, for the same reason a move is: dropping an endpoint can
   // split the wire it landed on, and the split has to undo with the drag
@@ -483,7 +629,17 @@ bool HandleGesture::commit(QMouseEvent *) {
   // the one the selection handles invite) did nothing.
   QUndoCommand *gesture = new QUndoCommand(QObject::tr("Edit Control Point"));
 
-  new EditControlPointCmd(item, index, oldP, newP, gesture);
+  for (const int k : changed)
+    new EditControlPointCmd(item, k, handles->origin(k), currPts[k], gesture);
+
+  // An SVG picture's PNG follows its new size for QSpice.  It is in the
+  // same step so Undo puts both back.
+  if (SchItemRect *rect = dynamic_cast<SchItemRect *>(item)) {
+    const QByteArray png =
+        SchItemRect::svgPngFor(rect->imageBytes(), rect->shownSize());
+    if (!png.isEmpty())
+      new ReplaceImageCmd(rect, png, currPts.value(1), gesture);
+  }
 
   // An endpoint dragged onto its own wire's other end leaves a
   // zero-length wire, which QSpice does not allow -- same rule as a
@@ -499,7 +655,12 @@ bool HandleGesture::commit(QMouseEvent *) {
 
   // Recorded BEFORE the push: pushing can split or delete the element,
   // and the handles with it.
-  handles->setOrigin(index, newP);
+  if (box) {
+    const QList<Point> corners = HandlesFocus::boxCorners(currPts);
+    for (int k = 0; k < corners.size(); ++k) handles->setOrigin(k, corners[k]);
+  } else {
+    handles->setOrigin(index, currPts[index]);
+  }
   undoStack->push(gesture);
 
   // The wire this endpoint belonged to may have just been split or
@@ -511,7 +672,15 @@ bool HandleGesture::commit(QMouseEvent *) {
 void HandleGesture::cancel() {
   if (!valid()) return;
 
-  // The point back to its pre-drag value.
+  // The point back to its pre-drag value -- a box's two stored points and
+  // its four handles.
+  if (HandlesFocus::isBox(handles->element()) && handles->count() == 4) {
+    for (int k = 0; k < 2; ++k)
+      handles->element()->setControlPoint(k, handles->origin(k));
+    for (int k = 0; k < 4; ++k) handles->moveHandle(k, handles->origin(k));
+    handles->refreshGuide();
+    return;
+  }
   const Point orig = handles->origin(index);
   handles->element()->setControlPoint(index, orig);
   handles->moveHandle(index, orig);
@@ -886,10 +1055,16 @@ QList<Point> BlockResizeGesture::handleCorners(const SchItemBase   *rect,
     }
   }
 
-  return {Point(static_cast<int>(std::lround(corners[first].x())),
-                static_cast<int>(std::lround(corners[first].y()))),
-          Point(static_cast<int>(std::lround(corners[last].x())),
-                static_cast<int>(std::lround(corners[last].y())))};
+  // Top-left and bottom-right first, then the other two (Robert,
+  // 2026-12-11: Four corners, as any box has).
+  QList<Point> out;
+  QList<int>   order = {first, last};
+  for (int i = 0; i < corners.size(); ++i)
+    if (i != first && i != last) order.append(i);
+  for (const int i : order)
+    out.append(Point(static_cast<int>(std::lround(corners[i].x())),
+                     static_cast<int>(std::lround(corners[i].y()))));
+  return out;
 }
 
 BlockResizeGesture::BlockResizeGesture(SchViewInteract              &owner,

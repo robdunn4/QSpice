@@ -49,11 +49,15 @@
   <ItemGroup>
     <ClInclude Include="AddRemElemsCmd.h" />
     <ClInclude Include="AppInstances.h" />
+    <ClInclude Include="AutoSymbol.h" />
+    <ClInclude Include="AutoSymbolDlg.h" />
     <ClInclude Include="BomWin.h" />
+    <ClInclude Include="ClipInspectDlg.h" />
     <ClInclude Include="CodeGenDlg.h" />
     <ClInclude Include="ComponentBar.h" />
     <ClInclude Include="DlgHelp.h" />
     <ClInclude Include="LookupMergeCmd.h" />
+    <ClInclude Include="ModelText.h" />
     <ClInclude Include="NewFileDlg.h" />
     <ClInclude Include="SchLookup.h" />
     <ClInclude Include="SymPinOverlap.h" />
@@ -149,7 +153,10 @@
   <ItemGroup>
     <ClCompile Include="AddRemElemsCmd.cpp" />
     <ClCompile Include="AppInstances.cpp" />
+    <ClCompile Include="AutoSymbol.cpp" />
+    <ClCompile Include="AutoSymbolDlg.cpp" />
     <ClCompile Include="BomWin.cpp" />
+    <ClCompile Include="ClipInspectDlg.cpp" />
     <ClCompile Include="CodeGenDlg.cpp" />
     <ClCompile Include="ColorPickers.cpp" />
     <ClCompile Include="ColorPrefsDlg.cpp" />
@@ -172,6 +179,7 @@
     <ClCompile Include="InteractTools.cpp" />
     <ClCompile Include="LineWidthMenu.cpp" />
     <ClCompile Include="LookupMergeCmd.cpp" />
+    <ClCompile Include="ModelText.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="MainWin.cpp" />
     <ClCompile Include="MoveItemsCmd.cpp" />

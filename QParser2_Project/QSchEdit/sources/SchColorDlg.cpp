@@ -2,12 +2,18 @@
 
 #include <QButtonGroup>
 #include <QColorDialog>
+#include <QComboBox>
 #include <QDialogButtonBox>
+#include <QDir>
+#include <QFileDialog>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QLocale>
+#include <QMessageBox>
 #include <QPainter>
+#include <QPair>
 #include <QPixmap>
 #include <QPushButton>
 #include <QRadioButton>
@@ -24,6 +30,7 @@
 
 #include <RenderStyle.h>
 #include <SchColorDecode.h>
+#include <SchItemRect.h>
 
 #include "AppInstances.h"
 #include "ColorPickers.h"
@@ -31,10 +38,12 @@
 #include "InputPrefs.h"
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
 
 // SchRender names used in this file.
 using sch::render::RenderStyle;
+using sch::render::SchItemRect;
 namespace SchColorDecode = sch::render::SchColorDecode;
 
 namespace {
@@ -44,6 +53,21 @@ constexpr int kModeDefault    = 0x01;
 constexpr int kModeBackground = 0x02;
 constexpr int kModeForeground = 0x03;
 constexpr int kModeSolidFill  = 0x04;
+constexpr int kModePicture    = 0x05; // SRCCOPY; the button's id for all 7
+
+// QSpice's raster ops, as its Raster OP list shows them: a picture's fill
+// mode byte, and the name.
+const QList<QPair<int, const char *>> kRasterOps = {
+    {0x05, "SRCCOPY (source)"},
+    {0x06, "SRCPAINT (source OR dest)"},
+    {0x07, "SRCAND (source AND dest)"},
+    {0x08, "SRCINVERT (source XOR dest)"},
+    {0x09, "SRCERASE (source AND NOT dest)"},
+    {0x0A, "NOTSRCERASE (NOT (source OR dest))"},
+    {0x0B, "MERGEPAINT (NOT source OR dest)"},
+};
+
+bool isPictureMode(int mode) { return mode >= 0x05 && mode <= 0x0B; }
 
 // How many colors the Recent row keeps, in one row.
 constexpr int kRecentCount = 16;
@@ -116,9 +140,10 @@ SchColorDlg::SchColorDlg(Field which, int rawColor, const QColor &defaultColor,
                          int count, QWidget *parent)
     : QDialog(parent), field(which), raw(rawColor), typeDefault(defaultColor) {
   // The title says how many elements it goes to, as the menu entry did.
-  const QString title = field == Field::Fill   ? tr("Fill Color")
-                        : field == Field::Text ? tr("Text Color")
-                                               : tr("Line Color");
+  const QString title = field == Field::Fill      ? tr("Fill Color")
+                        : field == Field::Picture ? tr("Image Properties")
+                        : field == Field::Text    ? tr("Text Color")
+                                                  : tr("Line Color");
   setWindowTitle(count > 1 ? tr("%1 [%2 items]").arg(title).arg(count) : title);
   openDlgs.append(this);
 
@@ -127,7 +152,8 @@ SchColorDlg::SchColorDlg(Field which, int rawColor, const QColor &defaultColor,
   // is raised. A fill that is not filled starts from the solid fill.
   const int startMode = SchColorDecode::colorMode(raw);
   if (startMode == kModeCustom) custom = SchColorDecode::rgbFromArgColor(raw);
-  else if (startMode == kModeDefault && field == Field::Fill)
+  else if ((startMode == kModeDefault || isPictureMode(startMode)) &&
+           (field == Field::Fill || field == Field::Picture))
     custom = RenderStyle::current().solidAnnotationFill;
   else custom = colorForMode(startMode);
 
@@ -157,6 +183,12 @@ SchColorDlg::SchColorDlg(Field which, int rawColor, const QColor &defaultColor,
   else if (count > 1)
     blurbText += tr("\n\nChoosing Default gives each object its own.");
 
+  if (field == Field::Picture)
+    blurbText = tr("Picture draws the picture, combined with what is under "
+                   "it by the Raster OP. A color option draws the box in "
+                   "that color instead; the picture is kept, and Picture "
+                   "brings it back.");
+
   QLabel *blurb = new QLabel(blurbText, this);
   blurb->setWordWrap(true);
 
@@ -169,7 +201,8 @@ SchColorDlg::SchColorDlg(Field which, int rawColor, const QColor &defaultColor,
 
   // A FILL has the registry references and calls the default "Not
   // Filled"; a line or text color is default-or-custom.
-  if (field == Field::Fill) {
+  if (field == Field::Picture) addPictureOption();
+  if (field == Field::Fill || field == Field::Picture) {
     addOption(kModeDefault, tr("Not Filled"));
     addOption(kModeBackground, tr("Background Color"));
     addOption(kModeForeground, tr("Foreground Color"));
@@ -259,9 +292,13 @@ SchColorDlg::SchColorDlg(Field which, int rawColor, const QColor &defaultColor,
 
   layout->addLayout(rgbRow);
 
+  if (field == Field::Picture) addPictureRows(layout);
+
   QDialogButtonBox *buttons = new QDialogButtonBox(
       QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-  dlghelp::addHelp(this, buttons, QStringLiteral("fill.color"));
+  dlghelp::addHelp(this, buttons,
+                   field == Field::Picture ? QStringLiteral("image.props")
+                                           : QStringLiteral("fill.color"));
   okBtn = buttons->button(QDialogButtonBox::Ok);
   layout->addWidget(buttons);
 
@@ -269,6 +306,16 @@ SchColorDlg::SchColorDlg(Field which, int rawColor, const QColor &defaultColor,
   connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
   connect(group, &QButtonGroup::idClicked, this, [this](int mode) {
+    // Picture: the raster op its list shows.
+    if (mode == kModePicture && ropCombo != nullptr) {
+      raw = ropCombo->currentData().toInt() << 24;
+      ropCombo->setEnabled(true);
+      updtSwatches();
+      updtPickState();
+      return;
+    }
+    if (ropCombo != nullptr) ropCombo->setEnabled(false);
+
     // Custom with no color yet keeps the value it had: OK is off until a
     // color is picked (updtPickState()).
     if (mode != kModeCustom || custom.isValid()) raw = rawFor(mode, custom);
@@ -304,8 +351,16 @@ SchColorDlg::SchColorDlg(Field which, int rawColor, const QColor &defaultColor,
     setCustom(QColor(QStringLiteral("#") + digits), hexFld);
   });
 
-  // Select whichever option the element currently uses.
-  if (QAbstractButton *btn = group->button(startMode)) btn->setChecked(true);
+  // Select whichever option the element currently uses -- for a picture
+  // drawn, Picture, with its raster op in the list.
+  if (isPictureMode(startMode) && ropCombo != nullptr) {
+    if (QAbstractButton *btn = group->button(kModePicture))
+      btn->setChecked(true);
+    ropCombo->setCurrentIndex(std::max(0, ropCombo->findData(startMode)));
+    ropCombo->setEnabled(true);
+  } else if (QAbstractButton *btn = group->button(startMode)) {
+    btn->setChecked(true);
+  }
 
   // NOTHING PICKED: a group on mixed defaults has no color to start the
   // pickers from. The fields stay blank until a color is picked.
@@ -508,6 +563,222 @@ QColor SchColorDlg::colorForMode(int mode) const {
   }
 }
 
+void SchColorDlg::addPictureOption() {
+  QWidget     *row    = new QWidget(this);
+  QHBoxLayout *rowLay = new QHBoxLayout(row);
+  rowLay->setContentsMargins(0, 0, 0, 0);
+
+  QRadioButton *btn = new QRadioButton(tr("Picture"), row);
+  group->addButton(btn, kModePicture);
+  rowLay->addWidget(btn);
+  rowLay->addStretch(1);
+
+  rowLay->addWidget(new QLabel(tr("Raster OP:"), row));
+  ropCombo = new QComboBox(row);
+  for (const QPair<int, const char *> &op : kRasterOps)
+    ropCombo->addItem(QString::fromLatin1(op.second), op.first);
+  ropCombo->setEnabled(false); // until Picture is chosen
+  rowLay->addWidget(ropCombo);
+
+  connect(ropCombo, &QComboBox::currentIndexChanged, this, [this]() {
+    if (group->checkedId() == kModePicture)
+      raw = ropCombo->currentData().toInt() << 24;
+  });
+
+  layout()->addWidget(row);
+}
+
+void SchColorDlg::addPictureRows(QVBoxLayout *layout) {
+  picInfo = new QLabel(this);
+  picInfo->setTextFormat(Qt::RichText);
+  picInfo->setTextInteractionFlags(Qt::TextSelectableByMouse);
+  layout->addWidget(picInfo);
+
+  QHBoxLayout *row = new QHBoxLayout();
+  row->addStretch(1);
+
+  // Image... keeps the place and width; the height follows the new
+  // picture's proportions, so a different shape is not squashed.
+  QPushButton *imageBtn = new QPushButton(tr("&Image..."), this);
+  imageBtn->setToolTip(tr("Put a picture from a file in this one's place"));
+  row->addWidget(imageBtn);
+  connect(imageBtn, &QPushButton::clicked, this, [this]() {
+    const QString path = QFileDialog::getOpenFileName(
+        this, tr("Image"), QString(),
+        tr("Images (*.png *.bmp *.jpg *.jpeg *.gif *.tif *.tiff *.ico "
+           "*.svg);;All Files (*)"));
+    if (path.isEmpty()) return;
+
+    QByteArray bytes;
+    QSize      pixels;
+    QString    error;
+    if (!SchItemRect::loadImageFile(path, bytes, pixels, error) ||
+        pixels.isEmpty()) {
+      QMessageBox::warning(this, tr("Image"),
+                           tr("This file could not be read as an image:\n\n"
+                              "%1\n\n%2")
+                               .arg(QDir::toNativeSeparators(path), error));
+      return;
+    }
+
+    // Converted and blended as Insert Image does ([Files] ConvertToPng
+    // and BlendWithCanvas).
+    Prefs prefs;
+    prefs.load();
+    if (prefs.convertToPng()) {
+      const QByteArray png = SchItemRect::toPng(bytes);
+      if (!png.isEmpty()) bytes = png;
+    }
+    if (prefs.blendWithCanvas() && SchItemRect::svgInPng(bytes).isEmpty() &&
+        SchItemRect::hasTransparency(QImage::fromData(bytes))) {
+      const QByteArray blended =
+          SchItemRect::blendedPng(bytes, SchItemRect::matteColor());
+      if (!blended.isEmpty()) bytes = blended;
+    }
+
+    picBytes        = bytes;
+    picPixels       = pixels;
+    const int width = std::max(1, picPlaced.width());
+    picPlaced =
+        QSize(width, std::max(1, static_cast<int>(std::lround(
+                                     static_cast<double>(width) *
+                                     pixels.height() / pixels.width()))));
+    updtPictureInfo();
+  });
+
+  // Back to one unit per pixel, as the picture was placed.
+  QPushButton *resetBtn = new QPushButton(tr("&Reset Size"), this);
+  resetBtn->setToolTip(tr("One unit per pixel, as a picture is placed"));
+  row->addWidget(resetBtn);
+  connect(resetBtn, &QPushButton::clicked, this, [this]() {
+    picPlaced = picPixels;
+    updtPictureInfo();
+  });
+
+  // BMP, which QSpice stores for a pasted picture, or TIFF, as PNG: The
+  // same pixels in a fraction of the bytes.
+  convertBtn = new QPushButton(tr("Convert to &PNG"), this);
+  convertBtn->setToolTip(tr("The same pixels as a PNG, much smaller"));
+  row->addWidget(convertBtn);
+  connect(convertBtn, &QPushButton::clicked, this, [this]() {
+    const QByteArray png = SchItemRect::toPng(picBytes);
+    if (png.isEmpty()) return;
+    picBytes = png;
+    updtPictureInfo();
+  });
+
+  // QSpice ignores transparency and shows the colors stored in clear
+  // pixels.  Blended with its canvas color, the picture looks clear there.
+  blendBtn = new QPushButton(tr("&Blend with Canvas Color"), this);
+  blendBtn->setToolTip(
+      tr("Make clear areas show QSpice's canvas color in QSpice"));
+  row->addWidget(blendBtn);
+  connect(blendBtn, &QPushButton::clicked, this, [this]() {
+    const QByteArray png =
+        SchItemRect::blendedPng(picBytes, SchItemRect::matteColor());
+    if (png.isEmpty()) return;
+    picBytes = png;
+    updtPictureInfo();
+  });
+
+  layout->addLayout(row);
+}
+
+void SchColorDlg::setPicture(const QByteArray &bytes, QSize pixels,
+                             QSize placed) {
+  picBytes  = bytes;
+  picPixels = pixels;
+  picPlaced = placed;
+  updtPictureInfo();
+}
+
+QByteArray SchColorDlg::pictureBytes() const {
+  // An SVG picture's PNG follows the size it is placed at.
+  const QByteArray redrawn = SchItemRect::svgPngFor(picBytes, picPlaced);
+  return redrawn.isEmpty() ? picBytes : redrawn;
+}
+
+namespace {
+
+QString bytesText(qsizetype bytes) {
+  return QLocale().toString(static_cast<qlonglong>(bytes));
+}
+
+QString percent(int part, int whole) {
+  if (whole <= 0) return QStringLiteral("?");
+  return QLocale().toString(100.0 * part / whole, 'f', 0) + QLatin1Char('%');
+}
+
+} // namespace
+
+void SchColorDlg::updtPictureInfo() {
+  if (picInfo == nullptr) return;
+
+  const QByteArray             bytes = pictureBytes();
+  const SchItemRect::ImageInfo info  = SchItemRect::imageInfo(bytes);
+  const bool                   isSvg = info.svgBytes > 0;
+
+  QList<QPair<QString, QString>> rows;
+
+  QString stored = info.format.isEmpty() ? tr("Unreadable") : info.format;
+  if (isSvg) stored = tr("PNG drawn from an SVG");
+  if (!info.pixels.isEmpty())
+    stored += tr(", %1 x %2 pixels")
+                  .arg(info.pixels.width())
+                  .arg(info.pixels.height());
+  if (info.depth > 0) stored += tr(", %1-bit").arg(info.depth);
+  if (info.transparent) stored += tr(", with transparency");
+  rows.append({tr("Stored as:"), stored});
+
+  rows.append({tr("Size:"),
+               tr("%1 bytes; %2 in the file as hex text")
+                   .arg(bytesText(info.bytes), bytesText(info.bytes * 2))});
+
+  if (isSvg) {
+    rows.append(
+        {tr("SVG:"),
+         tr("%1 bytes (%2 compressed in the PNG); its own size "
+            "%3 x %4")
+             .arg(bytesText(info.svgBytes), bytesText(info.svgStoredBytes))
+             .arg(info.svgSize.width())
+             .arg(info.svgSize.height())});
+    rows.append({tr("PNG for QSpice:"),
+                 tr("%1 bytes, one pixel per unit at the size placed")
+                     .arg(bytesText(info.bytes - info.svgStoredBytes))});
+  }
+
+  QString placed =
+      tr("%1 x %2 units").arg(picPlaced.width()).arg(picPlaced.height());
+  if (!picPixels.isEmpty())
+    placed += tr("; %1 x %2 of its own size")
+                  .arg(percent(picPlaced.width(), picPixels.width()),
+                       percent(picPlaced.height(), picPixels.height()));
+  rows.append({tr("Placed at:"), placed});
+
+  if (info.matte.isValid())
+    rows.append(
+        {tr("Blended with:"),
+         info.matte.rgb() == SchItemRect::matteColor().rgb()
+             ? tr("%1, QSpice's canvas color").arg(info.matte.name())
+             : tr("%1, not QSpice's canvas color now").arg(info.matte.name())});
+
+  QString html = QStringLiteral("<table>");
+  for (const QPair<QString, QString> &row : rows)
+    html += QStringLiteral("<tr><td>%1</td><td style=\"padding-left:8px\">"
+                           "%2</td></tr>")
+                .arg(row.first.toHtmlEscaped(), row.second.toHtmlEscaped());
+  html += QStringLiteral("</table>");
+  picInfo->setText(html);
+
+  if (convertBtn != nullptr)
+    convertBtn->setEnabled(SchItemRect::needsPng(bytes));
+  if (blendBtn != nullptr)
+    blendBtn->setEnabled(
+        !isSvg && info.transparent &&
+        !(info.matte.isValid() &&
+          info.matte.rgb() == SchItemRect::matteColor().rgb()));
+}
+
 void SchColorDlg::addOption(int mode, const QString &label) {
   QWidget     *row    = new QWidget(this);
   QHBoxLayout *rowLay = new QHBoxLayout(row);
@@ -536,7 +807,8 @@ void SchColorDlg::updtSwatches() {
 
     // A FILL's "default" is NOT a color -- it is no fill at all, so
     // there is nothing to show but the word.
-    if (mode == kModeDefault && field == Field::Fill) {
+    if (mode == kModeDefault &&
+        (field == Field::Fill || field == Field::Picture)) {
       chip->setStyleSheet(QString());
       chip->setText(tr("none"));
       continue;
