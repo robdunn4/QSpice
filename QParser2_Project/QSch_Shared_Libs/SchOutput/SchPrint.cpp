@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include <SchItemRect.h>
 #include <SchPen.h>
 #include <SchRenderSource.h>
 
@@ -26,6 +27,7 @@
 namespace sch::output {
 
 // SchRender names used in this file.
+using sch::render::SchItemRect;
 using sch::render::SchRenderSource;
 namespace SchPen = sch::render::SchPen;
 
@@ -747,9 +749,14 @@ bool SchPrint::render(
     if (settings.footerOn) drawBand(painter, footer, text.footer);
 
     // --- The drawing -----------------------------------------------------
+    // Without the background, a picture's raster op combines it with
+    // the white paper instead of the canvas color.
     SchPen::printMinDevicePx = minLine;
+    SchItemRect::opCanvas =
+        settings.printBackground ? QColor() : QColor(Qt::white);
     view->renderSceneForPrint(&painter, tile.target, tile.scene,
                               settings.printBackground);
+    SchItemRect::opCanvas    = QColor();
     SchPen::printMinDevicePx = 0.0;
 
     if (pages.tiled() && settings.cropMarks)

@@ -69,6 +69,11 @@ public:
   // Called once, at the very end.
   std::function<void(Outcome outcome)> onDone;
 
+  // The netlist is made, just before the simulator starts: the bytes
+  // it is given (see NetlistRun::succeeded()).  For a netlist window
+  // that is open, so it shows what was simulated.  Not after an abort.
+  std::function<void(const QByteArray &netlist)> onNetlistReady;
+
   // The .qraw has this run's data: time for the viewer. At most once a
   // run; not after an abort.
   std::function<void()> onQrawReady;

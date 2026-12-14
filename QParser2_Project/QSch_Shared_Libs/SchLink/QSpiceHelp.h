@@ -49,6 +49,18 @@ QString pageForSymbolType(const QString &type);
 // Returns empty on success, otherwise why the help could not be shown.
 QString show(const QString &pageName);
 
+// Opens the help at its Search tab with `query` and runs the search, as
+// QSpice's Search Help does for text selected in a directive: The
+// matching topics are listed and the first is shown.  Returns empty on
+// success, otherwise why the help could not be shown.
+//
+// HTML Help's HH_DISPLAY_SEARCH opens the Search tab but leaves its box
+// empty (2026-12-13), so the box is filled and List Topics and Display
+// pressed through window messages, a moment later if the tab is still
+// being built.  If that fails, the help is still shown at its Search
+// tab for the user to type in.
+QString search(const QString &query);
+
 // Closes any help window this process opened.
 //
 // Only OURS: a copy of the help the user opened from QSpice itself is

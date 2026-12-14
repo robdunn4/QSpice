@@ -9,8 +9,9 @@ class QWidget;
 // program's own icon beside the text.
 //
 // Below the libraries: What it was built with (compiler, Qt), the
-// system it runs on, and where QSpice's QUX.exe is.  Copy puts the same
-// information on the clipboard as plain text, for a problem report.
+// system it runs on, QSpice's folder, and the build time of each QSpice
+// program.  Copy puts the same information on the clipboard as plain text
+// for a problem report.
 namespace sch::app {
 
 // The libraries, one row each (name, version), lowest first: each depends

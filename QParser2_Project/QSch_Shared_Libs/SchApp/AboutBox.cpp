@@ -2,6 +2,7 @@
 
 #include <QApplication>
 #include <QClipboard>
+#include <QDeadlineTimer>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDir>
@@ -12,6 +13,7 @@
 #include <QObject>
 #include <QPair>
 #include <QPixmap>
+#include <QProcess>
 #include <QPushButton>
 #include <QStyle>
 #include <QSysInfo>
@@ -20,6 +22,8 @@
 #include <QtGlobal>
 
 #include <algorithm>
+#include <memory>
+#include <vector>
 
 #include "AppIcon.h"
 #include "ContextHelp.h"
@@ -36,6 +40,17 @@
 #include <SchRenderVersion.h>
 
 #include "SchAppVersion.h"
+
+#ifdef Q_OS_WIN
+// Before windows.h, always: It defines min and max as macros otherwise.
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
 
 namespace sch::app {
 namespace {
@@ -130,14 +145,76 @@ QString systemText() {
                                        QSysInfo::kernelVersion());
 }
 
-// Where QUX.exe is, or "Not found".  Not its version: QSpice's files all
-// carry 0.0.0.0, so the QSpice version is in QSpice's own Help > About.
-QString quxText() {
-  const QString path = sch::link::install::quxExePath();
-  if (path.isEmpty() || !QFileInfo::exists(path))
-    return QObject::tr("Not found");
+// How long QSpice's programs together may take to give their build
+// times.  Each normally answers at once.
+constexpr int kBuildTimeoutMs = 5000;
 
-  return QDir::toNativeSeparators(QFileInfo(path).absoluteFilePath());
+// QSpice's folder, then the build time of each of its programs.  QSpice's
+// files all carry the file version 0.0.0.0.  Each program prints its
+// build time when started with -buildtimestamp (Robert, 2026-12-11).
+// The four are started together and waited for together.
+QList<Row> qspiceRows() {
+  const QString folder = sch::link::install::installPath();
+  if (folder.isEmpty() || !QFileInfo(folder).isDir())
+    return {{QObject::tr("Folder"), QObject::tr("Not found")}};
+
+  QList<Row> rows = {
+      {QObject::tr("Folder"),
+       QDir::toNativeSeparators(QFileInfo(folder).absoluteFilePath())}};
+
+  const QStringList names = {
+      QStringLiteral("QUX.exe"), QStringLiteral("QSPICE64.exe"),
+      QStringLiteral("QSPICE80.exe"), QStringLiteral("QPOST.exe")};
+
+  // nullptr for a program that is not there.
+  std::vector<std::unique_ptr<QProcess>> processes;
+  for (const QString &name : names) {
+    const QString path = sch::link::install::filePath(name);
+    if (!QFileInfo::exists(path)) {
+      processes.push_back(nullptr);
+      continue;
+    }
+
+    std::unique_ptr<QProcess> process = std::make_unique<QProcess>();
+    process->setProgram(path);
+    process->setArguments({QStringLiteral("-buildtimestamp")});
+    process->setWorkingDirectory(folder);
+#ifdef Q_OS_WIN
+    // The simulators are console programs: No console window of their
+    // own.
+    process->setCreateProcessArgumentsModifier(
+        [](QProcess::CreateProcessArguments *arguments) {
+          arguments->flags |= CREATE_NO_WINDOW;
+        });
+#endif
+    process->start(QIODevice::ReadOnly);
+    processes.push_back(std::move(process));
+  }
+
+  QDeadlineTimer deadline(kBuildTimeoutMs);
+  for (qsizetype i = 0; i < names.size(); ++i) {
+    QProcess *process = processes.at(static_cast<size_t>(i)).get();
+    if (process == nullptr) {
+      rows.append({names.at(i), QObject::tr("Not found")});
+      continue;
+    }
+
+    if (!process->waitForFinished(
+            static_cast<int>(std::max<qint64>(0, deadline.remainingTime())))) {
+      process->kill();
+      process->waitForFinished(500);
+      rows.append({names.at(i), QObject::tr("No answer")});
+      continue;
+    }
+
+    // "Build Dec  9 2026 09:19:46" shown as "Dec 9 2026 09:19:46".
+    QString text =
+        QString::fromLocal8Bit(process->readAllStandardOutput()).simplified();
+    if (text.startsWith(QStringLiteral("Build "))) text = text.mid(6);
+    rows.append({names.at(i),
+                 text.isEmpty() ? QObject::tr("No build time given") : text});
+  }
+  return rows;
 }
 
 QList<Section> sections() {
@@ -147,11 +224,12 @@ QList<Section> sections() {
        {{QObject::tr("Compiler"), compilerText()},
         {QStringLiteral("Qt"), qtText()}}},
       {QObject::tr("System:"), {{kSystemName, systemText()}}},
-      {QObject::tr("QSpice:"), {{QStringLiteral("QUX.exe"), quxText()}}},
+      {QObject::tr("QSpice:"), qspiceRows()},
   };
 }
 
-// The sections as rich text: a heading and a two-column table each.
+// The sections as rich text: a heading and a two-column table each.  The
+// table is set in from its heading as the plain text is (aboutText()).
 // Starts with a tag, so a label takes it as rich text.
 QString sectionsHtml(const QList<Section> &list) {
   QString html;
@@ -160,7 +238,7 @@ QString sectionsHtml(const QList<Section> &list) {
                            "%1</p><table>")
                 .arg(section.title.toHtmlEscaped());
     for (const Row &row : section.rows)
-      html += QStringLiteral("<tr><td>%1</td>"
+      html += QStringLiteral("<tr><td style=\"padding-left:16px\">%1</td>"
                              "<td style=\"padding-left:16px\">%2</td></tr>")
                   .arg(row.first.toHtmlEscaped(), row.second.toHtmlEscaped());
     html += QStringLiteral("</table>");

@@ -7,7 +7,9 @@
 
 #include "RenderStyle.h"
 #include "SchItemBase.h"
+#include "SchItemPin.h"
 #include "SchItemText.h"
+#include "SelHiLiteItem.h"
 
 namespace sch::render {
 

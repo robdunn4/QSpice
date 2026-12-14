@@ -2,6 +2,6 @@
 
 namespace sch::link {
 
-LibraryInfo libraryInfo() { return LibraryInfo{"SchLink", "0.1.19"}; }
+LibraryInfo libraryInfo() { return LibraryInfo{"SchLink", "0.1.22"}; }
 
 } // namespace sch::link

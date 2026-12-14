@@ -117,6 +117,7 @@ void IpcSimRun::onNetlist(const QByteArray &bytes) {
   if (aborted) return;
 
   netlist = bytes;
+  if (onNetlistReady) onNetlistReady(netlist);
   startSim();
 }
 

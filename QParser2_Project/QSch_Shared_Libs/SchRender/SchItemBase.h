@@ -229,10 +229,13 @@ public:
   //              zigzag, arc, pin, pin label, wire, junction, text,
   //              jumper, net
   //
-  // ("arc" is the four-point arc, "arc3p" the three-point one.) Our
-  // additions, as decided: every COMPONENT draws before anything else on
-  // a schematic; a bus before a plain wire; an image rect before a plain
-  // one; a symbol's attribute text (comment flag clear) after its own
+  // ("arc" is the four-point arc, "arc3p" the three-point one.)  A
+  // PICTURE (an image rect) draws after rects and ellipses and before
+  // everything else, whatever the file order; pictures among themselves
+  // in file order.  So does a COMPONENT on a schematic, after the
+  // pictures: Its lines and text draw over a schematic's picture (Robert's
+  // ImageTests3, 2026-12-11).  Our additions, as decided: a bus before a
+  // plain wire; a symbol's attribute text (comment flag clear) after its own
   // text (flag set); a net label's description after the label (drawn
   // by the same item). A symbol document's top level uses the SYMBOL
   // order, so a symbol looks the same wherever it is shown. The jumper

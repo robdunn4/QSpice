@@ -51,14 +51,22 @@ constexpr double kHighlightBoxUnits = 6.0;
 constexpr double kSymBoxUnits = 20.0;
 constexpr double kSymBoxPx    = 4.0;
 
-// A DLL port's mark, in scene units, measured from the pin inward: the
-// gap before it, its length along the pin and its half-width across.
-constexpr double kPortMarkGap  = 6.0;
+// A DLL port's mark, in scene units, on the lead outside the box: the gap
+// between it and the pin's own mark (Robert, 2026-12-14), its length
+// along the lead, and its half-width across.  An unset port's red "!" is
+// a circle as wide as the mark is long, in the same place.
+constexpr double kPortMarkGap  = 4.0;
 constexpr double kPortMarkLen  = 28.0;
 constexpr double kPortMarkHalf = 10.0;
 
-// How far the mark can reach from the pin, for the bounds.
-constexpr double kPortMarkReach = kPortMarkGap + kPortMarkLen + 4.0;
+// How far the mark can reach from the pin, for the bounds:  Past the
+// largest pin mark (a symbol document's box), the gap, and its length.
+// Below this radius, in device pixels, an unset port's circle has no room
+// for its "!".
+constexpr double kGlyphMinRadiusPx = 5.0;
+
+constexpr double kPortMarkReach =
+    kSymBoxUnits + kPortMarkGap + kPortMarkLen + 4.0;
 
 // The block's box, in its own frame: its largest rectangle -- as the
 // editor's blockpin::blockBox() picks it. Null if it has none.
@@ -432,6 +440,9 @@ void SchItemPin::paint(QPainter *painter, const QStyleOptionGraphicsItem *,
 
   painter->setPen(Qt::NoPen);
 
+  // An unset DLL port keeps its own marker:  Its red "!" is drawn on the
+  // lead outside the box, as the other ports' arrows are (paintPortMark(),
+  // Robert, 2026-12-14).
   if (inSymbolDocument()) {
     // QSpice's symbol editor's pin: an open box round the point, filled
     // red while its row is selected in the Symbol Properties pane.
@@ -558,6 +569,30 @@ QColor SchItemPin::defaultTextColor() const {
   return RenderStyle::current().pin;
 }
 
+void SchItemPin::paintMarkGlyph(QPainter *painter, const QPointF &center,
+                                double radius, QChar glyph,
+                                const QColor &fill) {
+  painter->save();
+  painter->setRenderHint(QPainter::Antialiasing, true);
+
+  const QColor red(Qt::red);
+  QPen         ring(red);
+  ring.setWidthF(std::max(1.2, radius * 0.16));
+  painter->setPen(ring);
+  painter->setBrush(fill);
+  painter->drawEllipse(center, radius, radius);
+
+  QFont font = painter->font();
+  font.setBold(true);
+  font.setPixelSize(std::max(6, static_cast<int>(std::lround(radius * 1.4))));
+  painter->setFont(font);
+  painter->setPen(QColor(Qt::red));
+  painter->drawText(QRectF(center.x() - radius, center.y() - radius,
+                           2.0 * radius, 2.0 * radius),
+                    Qt::AlignCenter, QString(glyph));
+  painter->restore();
+}
+
 bool SchItemPin::onDllBlock() const {
   // A component's pin: its symbol. A symbol document's own pin (no
   // parent item): the symbol record it hangs from.
@@ -584,13 +619,24 @@ bool SchItemPin::onDllBlock() const {
   return text.compare(QStringLiteral("Ø(.DLL)"), Qt::CaseInsensitive) == 0;
 }
 
-bool SchItemPin::portTypeUnset() const {
-  if (!onDllBlock()) return false;
+QString SchItemPin::portProblem() const {
+  if (!onDllBlock()) return QString();
+  return portProblem(pinInfoRaw());
+}
 
-  const int direction = portDirection();
-  if (direction == 0) return true;
-  if (direction == ArgPinInfo::TYPE_DLLGND) return false;
-  return portDataType() == 0;
+QString SchItemPin::portProblem(int pinInfo) {
+  const int direction = pinInfo & 0x0F;
+  const int dataType  = (pinInfo >> 4) & 0x0F;
+
+  if (direction == 0) return QObject::tr("Direction not set");
+  if (direction == ArgPinInfo::TYPE_DLLGND) return QString();
+  if (direction != ArgPinInfo::TYPE_INPORT &&
+      direction != ArgPinInfo::TYPE_OUTPORT)
+    return QObject::tr("Unknown direction value %1").arg(direction);
+  if (dataType == 0) return QObject::tr("Data type not set");
+  if (dataType > ArgPinInfo::DATA_BITVECTOR)
+    return QObject::tr("Unknown data type value %1").arg(dataType);
+  return QString();
 }
 
 QString SchItemPin::directionName(int direction) {
@@ -637,7 +683,7 @@ void SchItemPin::paintPortMark(QPainter *painter) {
   // its type can change from the menu, and its block's type from the
   // Symbol Properties pane, neither of which this pin is told about.
   QString tipText;
-  if (unset) tipText = QObject::tr("Port type not set");
+  if (unset) tipText = QObject::tr("Port type not set: %1").arg(portProblem());
   else if (direction == ArgPinInfo::TYPE_DLLGND)
     tipText = directionName(direction);
   else
@@ -651,36 +697,51 @@ void SchItemPin::paintPortMark(QPainter *painter) {
   // OUTSIDE the box, on the lead: inside, the label starts right at the
   // pin (QSpice gives its ports no indent) and the mark would sit under
   // its first letters.
-  const QPointF p   = toQ(item_->pt1.getValue());
+  const QPointF p     = toQ(item_->pt1.getValue());
   const QRectF  frame = (parentItem() != nullptr)
                             ? blockBoxOf(parentItem())
                             : mapRectFromScene(symbolBoxOf(scene()));
   const QPointF out   = -inwardAt(frame, p);
   const QPointF across(-out.y(), out.x());
 
-  const QPointF nearEnd = p + out * kPortMarkGap;
-  const QPointF farEnd  = p + out * (kPortMarkGap + kPortMarkLen);
+  // Past the pin's own mark -- the largest it draws here, at this zoom --
+  // so the two never touch (Robert, 2026-12-14).
+  const double scale   = SchPen::painterScale(painter);
+  const bool   symDoc  = inSymbolDocument();
+  const double boxUnit = symDoc ? kSymBoxUnits : kUnconnectedBoxUnits;
+  const double boxPx   = symDoc ? kSymBoxPx : kUnconnectedBoxPx;
+  const double pinHalf = std::max(boxUnit, (scale > 0.0) ? boxPx / scale : 0.0);
+  const double gap     = pinHalf + kPortMarkGap;
 
-  painter->save();
-  painter->setRenderHint(QPainter::Antialiasing, true);
+  const QPointF nearEnd = p + out * gap;
+  const QPointF farEnd  = p + out * (gap + kPortMarkLen);
 
-  // UNSET: a red "!", upright whatever the block's turn or mirror.
+  // Unset: A red "!" in a circle, where the arrow would be and as wide as
+  // it is long.  Drawn in device pixels from its center so it stays round
+  // and upright however the view turns or flips the scene.
   if (unset) {
-    painter->translate((nearEnd + farEnd) / 2.0);
-    painter->setTransform(labelXform(0.0), /*combine=*/true);
+    const QPointF at =
+        painter->worldTransform().map(p + out * (gap + kPortMarkLen / 2.0));
+    const double radius = (kPortMarkLen / 2.0) * scale;
 
-    QFont font = makeFont(0.5);
-    font.setBold(true);
-    painter->setFont(font);
-    painter->setPen(QColor(Qt::red));
-
-    const QFontMetricsF fm(font);
-    const QRectF        box = fm.boundingRect(QStringLiteral("!"));
-    painter->drawText(QPointF(-box.width() / 2.0, fm.ascent() / 2.0 - 1.0),
-                      QStringLiteral("!"));
+    painter->save();
+    painter->resetTransform();
+    if (radius >= kGlyphMinRadiusPx) {
+      // White inside, whatever the canvas color (Robert, 2026-12-11).
+      paintMarkGlyph(painter, at, radius, QLatin1Char('!'), QColor(Qt::white));
+    } else {
+      // Too small for the "!": A red dot, as the arrows shrink to specks.
+      painter->setRenderHint(QPainter::Antialiasing, true);
+      painter->setPen(Qt::NoPen);
+      painter->setBrush(QColor(Qt::red));
+      painter->drawEllipse(at, std::max(1.0, radius), std::max(1.0, radius));
+    }
     painter->restore();
     return;
   }
+
+  painter->save();
+  painter->setRenderHint(QPainter::Antialiasing, true);
 
   const QColor color = tint(RenderStyle::current().pin);
 

@@ -58,6 +58,11 @@ public:
   NetlistRun(const QString &tempPrefix, QObject *parent = nullptr);
   ~NetlistRun() override;
 
+  // QUX's output as text, for display: UTF-8 if it decodes cleanly,
+  // else Windows-1252.  Public so a netlist made elsewhere (IpcSimRun's,
+  // for the netlist window) is shown the same way.
+  static QString decodeOutput(const QByteArray &bytes);
+
   // schPath   the schematic's file, or empty if never saved
   // title     the document's display name, used for an untitled copy
   // content   the serialized schematic, or empty to netlist schPath as
@@ -115,9 +120,6 @@ protected:
   static QByteArray netlistBytes(const QString &text);
   void              fail(const QString &message);
 
-  // QUX's output as text, for display: UTF-8 if it decodes cleanly,
-  // else Windows-1252.
-  static QString decodeOutput(const QByteArray &bytes);
 
   // Deletes leftover copies in dir older than a day.
   void sweepStaleCopies(const QString &dir) const;
