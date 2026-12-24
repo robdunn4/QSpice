@@ -256,6 +256,29 @@ public:
 
   static constexpr bool kDefaultAutoDeleteRawFiles = true;
 
+  // A BMP or TIFF picture pasted or inserted is converted to PNG: The
+  // same pixels in a fraction of the bytes.  QSpice stores a picture
+  // pasted there as 32-bit BMP.  [Files] ConvertToPng; no dialog edits it
+  // yet.
+  bool convertToPng() const noexcept { return convertToPng_; }
+
+  static constexpr bool kDefaultConvertToPng = true;
+
+  // A picture pasted or inserted with clear areas has them blended with
+  // QSpice's canvas color, which QSpice then shows there -- it ignores
+  // transparency.  [Files] BlendWithCanvas; no dialog edits it yet.
+  bool blendWithCanvas() const noexcept { return blendWithCanvas_; }
+
+  static constexpr bool kDefaultBlendWithCanvas = true;
+
+  // Autogenerate Symbol's Exclude Comments, as last chosen: Comments in
+  // the model text are left out of the symbol, as QSpice leaves them out.
+  // [Files] ExcludeModelComments, written when the dialog is answered.
+  bool excludeModelComments() const noexcept { return excludeModelComments_; }
+  void storeExcludeModelComments(bool exclude);
+
+  static constexpr bool kDefaultExcludeModelComments = false;
+
   // The wheel zooms the other way: toward you to zoom in. [Zoom]
   // ReverseMouseWheel. Missing from the file, it is taken from QSpice's
   // ReverseMouseWheelSense -- see importQSpiceDefaults() -- and from then
@@ -268,7 +291,7 @@ public:
   // member's initial value and the "default:" note written into the
   // settings file. Two copies of a default drift apart eventually, and
   // the file would then document something untrue.
-  static constexpr bool   kDefaultGridVisible         = true;
+  static constexpr bool   kDefaultGridVisible         = false;
   static constexpr bool   kDefaultSnapToGrid          = true;
   static constexpr bool   kDefaultShowResistorOrient  = false;
   static constexpr double kDefaultJumperWidthPx       = 3.0;
@@ -431,6 +454,21 @@ public:
 
   static const QColor kDefaultSelHiLiteColor;
 
+  // The mark on a pin or attribute whose Symbol Properties row is
+  // current, and the brief flash of a selected one's outline when its row
+  // is chosen. QSchEdit.ini only for now (Robert, 2026-12-03).
+  QColor partMarkColor() const noexcept { return partMarkColor_; }
+  void   setPartMarkColor(const QColor &color) noexcept {
+    if (color.isValid()) partMarkColor_ = color;
+  }
+  QColor selFlashColor() const noexcept { return selFlashColor_; }
+  void   setSelFlashColor(const QColor &color) noexcept {
+    if (color.isValid()) selFlashColor_ = color;
+  }
+
+  static const QColor kDefaultPartMarkColor;
+  static const QColor kDefaultSelFlashColor;
+
   // Most-recently-opened file paths, most recent first. At most
   // maxRecentFiles() entries: [Files] MaxRecentFiles in the settings
   // file, 1 to kMaxMaxRecentFiles, default kDefaultMaxRecentFiles. No
@@ -507,6 +545,10 @@ public:
   // second one beside it.
   static QString iniFilePath();
 
+  // The help pages: QSchEdit_Help beside the settings file (Debug: in the
+  // project folder, as programFolder() says).
+  static QString helpFolder();
+
 protected:
   void readShortcutOverrides(QSettings &settings);
 
@@ -532,6 +574,8 @@ protected:
   QColor tetherColor_      = kDefaultTetherColor;
 
   QColor selHiLiteColor_ = kDefaultSelHiLiteColor;
+  QColor partMarkColor_  = kDefaultPartMarkColor;
+  QColor selFlashColor_  = kDefaultSelFlashColor;
 
   qreal minZoomScale_ = kDefaultMinZoomScale;
   qreal maxZoomScale_ = kDefaultMaxZoomScale;
@@ -556,6 +600,9 @@ protected:
   QColor  anchorMarkLine_     = QColor(Qt::black);
   QColor  anchorMarkFill_     = QColor(Qt::white);
   bool    autoDeleteRawFiles_ = kDefaultAutoDeleteRawFiles;
+  bool    convertToPng_       = kDefaultConvertToPng;
+  bool    blendWithCanvas_    = kDefaultBlendWithCanvas;
+  bool    excludeModelComments_ = kDefaultExcludeModelComments;
   bool    reverseMouseWheel_  = kDefaultReverseMouseWheel;
   int     maxRecentFiles_     = kDefaultMaxRecentFiles;
   QString defaultSaveDir_     = stockSaveDir();

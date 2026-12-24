@@ -5,6 +5,8 @@
 #include <QStringList>
 #include <QWidget>
 
+#include "DlgHelp.h"
+
 namespace SchOmittedDlg {
 
 void warn(QWidget *parent, const QString &title, const QString &intro,
@@ -24,6 +26,7 @@ void warn(QWidget *parent, const QString &title, const QString &intro,
 
   QMessageBox box(QMessageBox::Warning, title, text, QMessageBox::Ok, parent);
   box.setDetailedText(details.join(QLatin1Char('\n')));
+  dlghelp::setHelpId(&box, QStringLiteral("lib.omitted")); // F1 only
   box.exec();
 }
 

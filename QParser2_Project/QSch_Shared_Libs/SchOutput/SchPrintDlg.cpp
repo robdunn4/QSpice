@@ -27,6 +27,7 @@
 #include <QStringList>
 #include <QToolButton>
 #include <QVBoxLayout>
+#include <QVariant>
 #include <QWidget>
 
 #include <algorithm>
@@ -35,6 +36,7 @@
 #include <initializer_list>
 #include <limits>
 
+#include <SchHelpRequest.h>
 #include <SchRenderSource.h>
 #include <SchTextLayout.h> // fontPixelSize()
 
@@ -208,6 +210,9 @@ SchPrintDlg::SchPrintDlg(SchPrint *schPrint, const SchRenderSource *schView,
                          const QString &docTitle, QWidget *parent)
     : QDialog(parent), print(schPrint), view(schView), title(docTitle) {
   setWindowTitle(tr("Print - %1").arg(title));
+  // Its help ID, for F1 (SchApp's ContextHelp.h): generic, so each
+  // program's help says which of its pages it means.
+  setProperty("helpId", QStringLiteral("print.dialog"));
 
   // A scale Fit left behind in an earlier dialog is not carried over.
   print->settings().mmPer1000 = print->settings().savedMmPer1000;
@@ -356,8 +361,9 @@ void SchPrintDlg::buildUi() {
   printBtn->setToolTip(tr("Print the included pages, exactly as shown"));
   pdfBtn->setToolTip(
       tr("Write the included pages to a PDF file, exactly as shown"));
-  // One row: Page Setup at the left, a settings button set apart by
-  // the stretch; the two ways of printing and Close at the right. The
+  // One row: Page Setup at the left, a settings button set apart by the
+  // stretch; the two ways of printing, Close and Help at the right --
+  // Help last, as Windows places it in a button box. The
   // panel takes its width from this row (sizeHint, below), so no label
   // is cut short.
   QHBoxLayout *buttons = new QHBoxLayout;
@@ -366,6 +372,16 @@ void SchPrintDlg::buildUi() {
   buttons->addWidget(pdfBtn);
   buttons->addWidget(printBtn);
   buttons->addWidget(closeBtn);
+  // Help: the dialog's own page (its help ID, above), if the program
+  // offers help (SchHelpRequest.h).
+  if (sch::core::helpAvailable()) {
+    QPushButton *helpBtn = new QPushButton(tr("Help"), this);
+    helpBtn->setAutoDefault(false);
+    connect(helpBtn, &QPushButton::clicked, this, [this]() {
+      sch::core::requestHelp(property("helpId").toString());
+    });
+    buttons->addWidget(helpBtn);
+  }
 
   QWidget     *side    = new QWidget(this);
   QVBoxLayout *sideLay = new QVBoxLayout(side);

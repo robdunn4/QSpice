@@ -31,6 +31,7 @@
 #include <SchItemBase.h>
 #include <SchStringDecode.h>
 
+#include "DlgHelp.h"
 #include "SetSymFieldCmd.h"
 #include "StdValueDlg.h"
 
@@ -239,6 +240,7 @@ void SelGuideDlg::buildUi() {
 
   QDialogButtonBox *box = new QDialogButtonBox(
       QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+  dlghelp::addHelp(this, box, QStringLiteral("selection.guide"));
   okBtn = box->button(QDialogButtonBox::Ok);
   buttons->addWidget(box);
   layout->addLayout(buttons);

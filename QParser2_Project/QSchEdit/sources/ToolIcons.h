@@ -43,15 +43,38 @@ QPixmap mirrorButton(int size, const QColor &color);
 // Font Size: a large and a small "A".
 QPixmap fontSizeButton(int size, const QColor &color, const QFont &font);
 
+// Invert OverBar: an "A" with a bar ABOVE it, as an inverted signal is
+// written (Robert, 2026-12-13).  The theme's Underline icon, used before,
+// drew the bar below.
+QPixmap overbarButton(int size, const QColor &color, const QFont &font);
+
+// Invert Case: "Aa".  Windows' icon theme has no such icon.
+QPixmap invertCaseButton(int size, const QColor &color, const QFont &font);
+
 // Text Color: an "A" over a colored bar.
 QPixmap textColorButton(int size, const QColor &color, const QFont &font,
                         bool dark);
 
-// Font Size and Text Color for the menus built outside MainWin -- the text
-// and pin menus -- so every menu shows the same pictures. Set by MainWin;
-// null until then.
+// File > New Schematic, New Symbol and New ASCII File, after QSpice's
+// own (Robert, 2026-12-05); the Start a New File dialog shows them too.
+// Schematic: three yellow boxes, outlined blue, joined by blue wires.
+QPixmap newSchematicButton(int size, bool dark);
+
+// Symbol: a blue AND gate's outline with two input pins and an output.
+QPixmap newSymbolButton(int size, bool dark);
+
+// ASCII File: a white page with a black border, a dog-ear, and three
+// dashed lines of text.
+QPixmap newAsciiButton(int size, bool dark);
+
+// Font Size, Text Color, Invert OverBar, and Invert Case for the menus
+// built outside MainWin -- the text and pin menus -- so every menu shows
+// the same pictures. Set by MainWin; null until then.
 const QIcon &fontSizeIcon();
 const QIcon &textColorIcon();
-void         setMenuIcons(const QIcon &fontSize, const QIcon &textColor);
+const QIcon &overbarIcon();
+const QIcon &invertCaseIcon();
+void         setMenuIcons(const QIcon &fontSize, const QIcon &textColor,
+                          const QIcon &overbar, const QIcon &invertCase);
 
 } // namespace toolicons

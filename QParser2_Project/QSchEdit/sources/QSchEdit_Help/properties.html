@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Component Properties - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Component Properties</h1>
+<p>A component&rsquo;s attributes are the texts it carries: Its reference designator (R1, Q3), its value, and any others its symbol defines. The <a href="symprops.html">Symbol Properties</a> pane shows them all for the component selected.</p>
+<h2>Editing the value</h2>
+<p>Double-click the value on the canvas to edit it in place. Press Enter to finish or Esc to cancel.</p>
+<p>For a resistor, capacitor, or inductor the right-click menu also offers a list of standard values: E96 (1%), E24 (5%), and E12 (10%) for resistors; E24 and E12 for capacitors and inductors. Pick one or type any value.</p>
+<h2>The right-click menu</h2>
+<p>Right-click a component for its menu. Which items appear depends on the component:</p>
+<p class="fig"><img src="images/ComponentMenu.png"><br><span class="cap">The right-click menu of a component.</span></p>
+<ul>
+<li><b>Add Attribute:</b> Adds an attribute to this component.</li>
+<li><b>Attribute Order:</b> The order the attributes are written in the netlist.</li>
+<li><b>Open Copy in Symbol Editor:</b> Opens a copy of the part&rsquo;s symbol in a new symbol window as this schematic holds it. Changes made to the copy are not saved to the symbol in the schematic. To use a changed symbol, save it as a .qsym file and place it from the <a href="browser.html">Symbol &amp; IP Browser</a>.</li>
+<li><b>Orientation:</b> Rotates or mirrors the component.</li>
+<li><b>Do Not Stuff:</b> Leaves the component out of the netlist so it is not simulated. It still appears in the <a href="bom.html">Interactive BOM</a>.</li>
+<li><b>Stuff with Jumper</b> (Ctrl+J): For a part with two pins: Replaces it with a short in the netlist.</li>
+<li><b>Buy Now:</b> Not implemented yet (see <a href="knownissues.html">Known Issues</a>).</li>
+<li><b>Selection Guide:</b> When it is offered, picks a part for the component from QSpice&rsquo;s catalogs (see below).</li>
+<li><b>Related QSpice Help:</b> Opens QSpice&rsquo;s help on this component. What it shows depends on the component:
+<ul>
+<li><b>A part:</b> The page for its device type, or QSpice&rsquo;s help contents if its type has no page of its own.</li>
+<li><b>A DLL block:</b> The page on DLL and Verilog blocks.</li>
+<li><b>A hierarchical block:</b> The page on hierarchical schematics.</li>
+</ul></li>
+</ul>
+<h2>Selection Guide</h2>
+<p>The Selection Guide lists the parts in the library the component uses: Diodes, transistors, MOSFETs, and so on. Each has its maker and main ratings in columns. Choose one to use that part.</p>
+<h2>Library file</h2>
+<p>A component may name a library file that holds its model or subcircuit or carry the subcircuit text itself. The Library File dialog edits either one (see <a href="libfiles.html">Library Files</a>).</p>
+</main>
+</body>
+</html>

@@ -149,6 +149,11 @@ public:
 
   bool hasSelectedText() const noexcept { return hasSel(); }
 
+  // The selected characters, without overbar markers; empty if none.
+  QString selectedText() const {
+    return hasSel() ? text_.mid(selStart(), selEnd() - selStart()) : QString();
+  }
+
   // Invert OverBar on the SELECTED characters: each one's bar toggled,
   // line breaks excepted. The selection stays on the same characters
   // afterwards, and the change is one step of this editor's own undo

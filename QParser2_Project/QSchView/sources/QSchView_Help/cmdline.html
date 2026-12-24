@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Command Line - QSchView Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Command Line</h1>
+<p>QSchView can print and export without a window for batch work. It handles one schematic per run, prints what it did, and returns a result code.</p>
+<p><b>QSchView.com and QSchView.exe.</b> QSchView is installed as two files side by side. QSchView.exe is the program. QSchView.com is a small console launcher: At a command prompt, typing QSchView runs it (Windows tries .com before .exe). It starts QSchView.exe, waits for it, shows its messages, and passes back its result code, so batch files and scripts work as expected. Without options, it simply opens the GUI window. To use QSchView from any folder, add the QSchView folder to the Windows PATH; otherwise give its full path.</p>
+<h2>Usage</h2>
+<pre>QSchView FILE.qsch [options]     print and/or export one schematic
+QSchView --list-printers         list the installed printers
+QSchView --help | --version</pre>
+<p>Output (at least one):</p>
+<table class="grid" border="1" cellspacing="0" cellpadding="4"><tr><th>Option</th><th>Does</th></tr><tr><td valign="top">--print</td><td valign="top">Prints on the saved printer or the Windows default.</td></tr><tr><td valign="top">--print=PRINTER</td><td valign="top">Prints on the named printer (see --list-printers).</td></tr><tr><td valign="top">--pdf=FILE</td><td valign="top">Writes a PDF; needs no printer.</td></tr><tr><td valign="top">--svg=FILE</td><td valign="top">Writes an SVG; no print settings apply (see <a href="svg.html">Exporting to SVG</a>).</td></tr></table>
+<p>Page (otherwise taken from the printing defaults):</p>
+<table class="grid" border="1" cellspacing="0" cellpadding="4"><tr><th>Option</th><th>Does</th></tr><tr><td valign="top">--fit</td><td valign="top">The whole schematic fitted to one page.</td></tr><tr><td valign="top">--scale=MM</td><td valign="top">At scale: MM on paper per 1000 units on as many pages as needed.</td></tr><tr><td valign="top">--orientation=O</td><td valign="top">portrait, landscape, or auto</td></tr><tr><td valign="top">--paper=P</td><td valign="top">A4, Letter, Legal, A3, Tabloid, &hellip;</td></tr><tr><td valign="top">--header, --no-header</td><td valign="top">Header on or off.</td></tr><tr><td valign="top">--footer, --no-footer</td><td valign="top">Footer on or off.</td></tr><tr><td valign="top">--background, --no-background</td><td valign="top">The canvas color behind the drawing on or off (print and PDF).</td></tr><tr><td valign="top">--copies=N</td><td valign="top">Printed copies.</td></tr></table>
+<p>A value may follow its option after = or as the next argument (--pdf out.pdf), except a printer name which needs =.</p>
+<p>There is no window, so &ldquo;visible area&rdquo; does not apply: The whole schematic is printed. Command-line choices are used for that run only; they never change the printing defaults.</p>
+<h2>Result codes</h2>
+<table class="grid" border="1" cellspacing="0" cellpadding="4"><tr><th>Code</th><th>Means</th></tr><tr><td valign="top">0</td><td valign="top">Done.</td></tr><tr><td valign="top">1</td><td valign="top">Bad arguments.</td></tr><tr><td valign="top">2</td><td valign="top">The file cannot be used: Not found, not a schematic, or a .qsym.</td></tr><tr><td valign="top">3</td><td valign="top">The printer is not installed or Windows could not open it.</td></tr><tr><td valign="top">4</td><td valign="top">Output failed or the job needs more pages than the page limit.</td></tr></table>
+<p>When several outputs are asked for, each is tried even if an earlier one fails; the result is the first failure.</p>
+<h2>Examples</h2>
+<pre>QSchView Amp.qsch --pdf=Amp.pdf
+QSchView Amp.qsch --print="HP LaserJet M404" --scale=10 --paper=A3
+QSchView Amp.qsch --svg=Amp.svg --pdf=Amp.pdf --no-header</pre>
+<p>A batch file that writes a PDF of every schematic in a folder:</p>
+<pre>@echo off
+for %%f in (*.qsch) do (
+  QSchView "%%f" --fit --pdf="%%~nf.pdf"
+  if errorlevel 1 echo Failed: %%f
+)</pre>
+</main>
+</body>
+</html>

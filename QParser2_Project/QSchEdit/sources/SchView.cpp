@@ -1,4 +1,5 @@
 #include <SchItemBase.h>
+#include <SchItemComp.h>
 #include <SchItemJunction.h>
 #include <SchItemText.h>
 #include <SchTreeBuilder.h>
@@ -30,6 +31,8 @@
 #include <QUndoStack>
 #include <QUrl>
 
+#include <ContextHelp.h>
+
 #include <QApplication>
 #include <QGuiApplication>
 #include <QScrollBar>
@@ -60,6 +63,12 @@ SchView::SchView(DocType docType, const Prefs *prefs, QWidget *parent)
       controller(this, interact) {
   interact.setController(&controller);
   interact.setSymbolDocument(docType == DocType::Sym);
+
+  // F1 on the canvas: Editing Schematics, or Editing Symbols (MainWin::
+  // helpPage()).
+  setProperty(sch::app::kHelpIdProperty,
+              docType == DocType::Sym ? QStringLiteral("symbol.canvas")
+                                      : QStringLiteral("schematic.canvas"));
 
   // A symbol's hidden parts are drawn, faded -- see SchScene.
   if (sch::render::SchScene *sc = schScene())
@@ -199,8 +208,9 @@ SchView::FileDrop SchView::classifyFileDrop(const QMimeData *mime,
   paths.clear();
   if (mime == nullptr || !mime->hasUrls()) return FileDrop::None;
 
-  int schCount = 0;
-  int symCount = 0;
+  int schCount   = 0;
+  int symCount   = 0;
+  int otherCount = 0;
 
   for (const QUrl &url : mime->urls()) {
     if (!url.isLocalFile()) return FileDrop::Refused;
@@ -215,12 +225,23 @@ SchView::FileDrop SchView::classifyFileDrop(const QMimeData *mime,
       ++schCount;
     else if (suffix.compare(QLatin1String("qsym"), Qt::CaseInsensitive) == 0)
       ++symCount;
-    else return FileDrop::Refused;
+    else ++otherCount;
 
     paths.append(path);
   }
 
   if (paths.isEmpty() || interact.isBusy()) return FileDrop::Refused;
+
+  // Other files: Pictures or model text, by their contents, read now so
+  // the cursor says at once whether the drop is taken
+  // (SchClpbrd::filesUse()).  Not mixed with documents, which are
+  // opened.
+  if (otherCount > 0) {
+    if (schCount + symCount > 0) return FileDrop::Refused;
+    return (SchClpbrd::filesUse(paths) == SchClpbrd::FilesUse::None)
+               ? FileDrop::Refused
+               : FileDrop::Content;
+  }
 
   // One symbol onto a schematic: placed. Anything else: opened.
   if (schCount == 0 && symCount == 1 && docType_ == DocType::Sch)
@@ -389,7 +410,7 @@ void SchView::dragEnterEvent(QDragEnterEvent *event) {
 void SchView::dragMoveEvent(QDragMoveEvent *event) {
   const NetModelTouch touch(this);
 
-  if (fileDrop_ == FileDrop::Open) {
+  if (fileDrop_ == FileDrop::Open || fileDrop_ == FileDrop::Content) {
     event->acceptProposedAction();
     return;
   }
@@ -434,6 +455,13 @@ void SchView::dropEvent(QDropEvent *event) {
   if (kind == FileDrop::Open) {
     event->acceptProposedAction();
     emit filesDropped(paths);
+    return;
+  }
+
+  if (kind == FileDrop::Content) {
+    event->acceptProposedAction();
+    setFocus();
+    emit contentDropped(paths);
     return;
   }
 
@@ -555,6 +583,7 @@ void SchView::mouseMoveEvent(QMouseEvent *event) {
   }
 
   emit cursorPosChanged(mapToScene(event->pos()));
+  updtHoverWarning(mapToScene(event->pos()), true);
 
   // Also during the drag: a long pan can reach the edge of the room
   // reserved at press time.
@@ -622,8 +651,32 @@ void SchView::mouseReleaseEvent(QMouseEvent *event) {
   QGraphicsView::mouseReleaseEvent(event);
 }
 
+void SchView::updtHoverWarning(const QPointF &scenePos, bool inside) {
+  QString warning;
+
+  // The bounding-rect query uses the scene's index, so this costs little
+  // per move. The first component found, its children counting as it.
+  if (inside && scene() != nullptr)
+    for (QGraphicsItem *item :
+         scene()->items(scenePos, Qt::IntersectsItemBoundingRect)) {
+      for (QGraphicsItem *up = item; up != nullptr; up = up->parentItem()) {
+        const sch::render::SchItemComp *comp =
+            dynamic_cast<const sch::render::SchItemComp *>(up);
+        if (comp == nullptr) continue;
+        warning = comp->lookupWarning();
+        break;
+      }
+      if (!warning.isEmpty()) break;
+    }
+
+  if (warning == hoverWarning) return;
+  hoverWarning = warning;
+  emit hoverWarningChanged(warning);
+}
+
 void SchView::leaveEvent(QEvent *event) {
   hideProbeTip();
+  updtHoverWarning(QPointF(), false);
 
   // Gone to a panel or the toolbar: what follows the pointer waits just
   // inside the edge, rather than wherever the last move left it.

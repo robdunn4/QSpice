@@ -62,7 +62,7 @@ signals:
   // component subtree to insert -- the receiver must CLONE it.
   void insertRequested(const NodePtr &component);
 
-  // "Open a Copy & Edit" (`asText` false) or "Open a Copy as ASCII text"
+  // "Open Copy & Edit" (`asText` false) or "Open Copy as Text"
   // (true) on a leaf: the component whose symbol to open, and the name of
   // the file it came from (no extension) -- empty for a built-in.
   void openCopyRequested(const NodePtr &component, const QString &fileName,

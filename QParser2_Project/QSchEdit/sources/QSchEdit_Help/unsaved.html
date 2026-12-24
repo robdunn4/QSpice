@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unsaved Changes and Hierarchy - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Unsaved Changes and Hierarchy</h1>
+<p>A netlist (and so a simulation) is made from a schematic and from every schematic its hierarchical blocks use down to the lowest level. This page explains which version of each schematic is used: The one on screen or the one on disk. Here, QSchEdit differs from QSpice.</p>
+<h2>How QSpice does it</h2>
+<ul>
+<li><b>The schematic you run:</b> Used as it is on screen, including changes not yet saved.</li>
+<li><b>The schematics its blocks use:</b> Always read from their files. Changes not yet saved in a child schematic open in another QSpice window are left out without a word.</li>
+</ul>
+<h2>How QSchEdit does it</h2>
+<p>As in QSpice, the schematic you run is used as it is on screen. The difference is in the schematics below it: QSchEdit notices which of them (at any depth) are open in other QSchEdit windows with changes not yet saved and lets you choose how to include those changes. The netlist then matches what is on screen in every window.</p>
+<p>From the schematic you run, QSchEdit follows every hierarchical block down:</p>
+<ul>
+<li><b>A schematic not open in any window:</b> Read from its file. Its blocks are followed from there.</li>
+<li><b>A schematic open in another window, unchanged:</b> Read from its file since the file is the same.</li>
+<li><b>A schematic open in another window with changes not yet saved:</b> Its content is taken from that window. Its blocks are followed as they are there so a block added but not yet saved is followed too.</li>
+</ul>
+<p class="fig"><img src="images/HierUnsaved.svg"><br><span class="cap">P uses C and C uses G. C is not open; G is open in another window and modified.</span></p>
+<p>In the example, P is the schematic you run. C is read from its file. G is open in another window with unsaved changes so its content comes from that window. That holds even though C (between them) is not open at all.</p>
+<h2>The question</h2>
+<p>When any schematic below the one you run has changes not yet saved, QSchEdit lists them and asks what to do before anything runs:</p>
+<ul>
+<li><b>Save Dependent Schematics First:</b> Each of those windows saves its schematic. The netlist is then made from the files.</li>
+<li><b>Proceed with Temporary Copies:</b> The changes are used without saving them (see below). The files are left as they are.</li>
+<li><b>Cancel:</b> Nothing runs.</li>
+</ul>
+<h2>Temporary copies</h2>
+<p>QSpice reads only files. To give it changes not yet saved, QSchEdit writes temporary copies:</p>
+<ul>
+<li><b>Which:</b> Each modified schematic below the one you run gets a copy. So does every schematic above it up to and including the one you run. Each copy points at the copy below it. The schematic you run also gets a copy whenever it has unsaved changes of its own. In the example, all three get copies.</li>
+<li><b>Where:</b> Beside each original so paths relative to the schematic (other schematics; symbols; and .include and .lib files) work as they would for the real file. A schematic never saved has no folder; its copy goes to Windows&rsquo; temporary folder.</li>
+<li><b>What they look like:</b> Hidden files named like ~QSchEdit_1234_1_Amp.qsch.</li>
+<li><b>When they go:</b> Deleted as soon as QSpice has made the netlist. Copies left behind by a crash are removed the next time a netlist is made in that folder.</li>
+</ul>
+<p>The netlist shows the real file names, not the temporary ones. Your files are not changed unless you choose to save.</p>
+<h2>Things to know</h2>
+<ul>
+<li><b>Only downward:</b> QSchEdit follows blocks down from the schematic you run, never up to the schematics that use it.</li>
+<li><b>Closed without saving:</b> A block added to a schematic whose window was then closed without saving is gone so it is not followed.</li>
+<li><b>The netlist window:</b> It shows the netlist as it was made. Refresh makes it again and running a simulation puts the netlist that was simulated into it (see <a href="netlist.html">Viewing the Netlist</a>).</li>
+</ul>
+</main>
+</body>
+</html>

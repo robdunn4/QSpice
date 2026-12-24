@@ -96,8 +96,12 @@ protected:
   // page 1 of 1 of the shown file, or of a made-up one.
   void onHeaderFooter();
 
-  // Help > QSchView Help: QSchView_Help.pdf, from ViewerPrefs::helpFilePath().
+  // Help > QSchView Help, and F1 anywhere (SchApp's F1Filter, which also
+  // takes it inside dialogs): the help page for `helpId` -- the context's
+  // (contextId()) -- in the web browser. Pages by help ID: helpPage().
   void onHelp();
+  void           showHelp(const QString &helpId);
+  static QString helpPage(const QString &helpId);
   void onPrint();
   void onExportSvg();
 

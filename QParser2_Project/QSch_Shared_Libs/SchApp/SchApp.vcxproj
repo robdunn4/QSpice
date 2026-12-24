@@ -19,6 +19,7 @@
     <ClInclude Include="AppIcon.h" />
     <ClInclude Include="AppLog.h" />
     <ClInclude Include="AppStyle.h" />
+    <ClInclude Include="ContextHelp.h" />
     <ClInclude Include="HierOpen.h" />
     <ClInclude Include="IniValues.h" />
     <ClInclude Include="QSpiceStyle.h" />
@@ -29,6 +30,7 @@
     <ClCompile Include="AppIcon.cpp" />
     <ClCompile Include="AppLog.cpp" />
     <ClCompile Include="AppStyle.cpp" />
+    <ClCompile Include="ContextHelp.cpp" />
     <ClCompile Include="HierOpen.cpp" />
     <ClCompile Include="IniValues.cpp" />
     <ClCompile Include="QSpiceStyle.cpp" />
@@ -102,19 +104,16 @@
     <Import Project="$(QtMsBuild)\Qt.props" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
+  <ImportGroup Label="SchLibs">
+    <Import Project="..\SchLibs.props" />
+  </ImportGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
-    <OutDir>$(ProjectDir)lib\$(Platform)\$(Configuration)\</OutDir>
-    <IntDir>$(ProjectDir)obj\$(Platform)\$(Configuration)\</IntDir>
     <TargetName>SchApp</TargetName>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug-ASan|x64'">
-    <OutDir>$(ProjectDir)lib\$(Platform)\$(Configuration)\</OutDir>
-    <IntDir>$(ProjectDir)obj\$(Platform)\$(Configuration)\</IntDir>
     <TargetName>SchApp</TargetName>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
-    <OutDir>$(ProjectDir)lib\$(Platform)\$(Configuration)\</OutDir>
-    <IntDir>$(ProjectDir)obj\$(Platform)\$(Configuration)\</IntDir>
     <TargetName>SchApp</TargetName>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">

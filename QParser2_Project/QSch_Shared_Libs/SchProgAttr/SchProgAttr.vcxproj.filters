@@ -17,12 +17,18 @@
     <ClInclude Include="SchProgAttrVersion.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="LookupMerge.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ProgAttr.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="SchProgAttrVersion.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="LookupMerge.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

@@ -2,16 +2,23 @@
 #include <ItemType.h>
 #include <SchStringDecode.h>
 
-#include "SchItemComp.h"
 #include "RenderStyle.h"
 #include "SchColorDecode.h"
+#include "SchItemComp.h"
 #include "SchItemPin.h"
 #include "SchItemWire.h"
 #include "SchPen.h"
+#include "SchTextLayout.h"
+#include "SelHiLiteItem.h"
 
+#include <QColor>
+#include <QFont>
+#include <QFontMetricsF>
 #include <QPainter>
+#include <QPen>
 #include <QTransform>
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -238,8 +245,50 @@ bool SchItemComp::firstTwoPins(Point &p0, Point &p1) const {
   return true;
 }
 
+void SchItemComp::setLookupWarning(const QString &warning) {
+  if (warning == lookupWarning_) return;
+
+  lookupWarning_ = warning;
+  update();
+}
+
+// QSpice's mark: a plain red "!" the size of text at font size 2, centered
+// on the symbol's origin (Robert, 2026-12-04: symbols are drawn about
+// their origin). It zooms with the drawing but stays upright however the
+// component is rotated or mirrored. Painted by the component itself, so
+// under the symbol's own graphics -- an outline does not hide it.
+//
+// Always shown on screen (QSpice shows it only under the pointer), never
+// printed or exported (Robert, 2026-12-04). The warning itself goes to
+// the status bar while the pointer is over the component (QSchEdit's
+// SchView); no tooltip, as in QSpice.
+void SchItemComp::paintLookupBadge(QPainter *painter) const {
+  if (lookupWarning_.isEmpty() || SelHiLiteStyle::suppressed) return;
+
+  const double scale = SchPen::painterScale(painter);
+  if (scale <= 0.0) return;
+
+  constexpr double kFontSize = 2.0;
+  const QString    mark      = QStringLiteral("!");
+  const QFont      font      = makeFont(kFontSize);
+  const QRectF     glyph     = QFontMetricsF(font).tightBoundingRect(mark);
+  const QPointF    origin    = painter->transform().map(QPointF(0.0, 0.0));
+
+  painter->save();
+  painter->resetTransform();
+  painter->translate(origin);
+  painter->scale(scale, scale);
+  painter->setRenderHint(QPainter::TextAntialiasing, true);
+  painter->setFont(font);
+  painter->setPen(QColor(255, 0, 0));
+  painter->drawText(-glyph.center(), mark);
+  painter->restore();
+}
+
 void SchItemComp::paint(QPainter *painter, const QStyleOptionGraphicsItem *,
                         QWidget *) {
+  paintLookupBadge(painter);
+
   // --- Stuffed with a JUMPER ---
   //
   // The part is not fitted; a link is soldered across instead. So the

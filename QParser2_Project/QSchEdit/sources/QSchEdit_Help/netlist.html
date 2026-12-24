@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Viewing the Netlist - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Viewing the Netlist</h1>
+<p>View &gt; Netlist shows the netlist for the schematic: The text QSpice simulates. QSchEdit does not make the netlist itself. QSpice (QUX.exe) generates it so the text is exactly what QSpice makes from the same schematic. If QUX.exe cannot be found, QSchEdit says so and shows nothing.</p>
+<p>The netlist is made from the schematic as it is on screen, including changes not yet saved. If a schematic used by one of its hierarchical blocks has unsaved changes in another window, QSchEdit asks whether to save it first or to use temporary copies. Unlike QSpice, it never silently uses an older file (see <a href="unsaved.html">Unsaved Changes and Hierarchy</a>).</p>
+<p>QSchEdit adds your symbol folders to the netlist as .libpath lines after its first line.</p>
+<h2>The netlist window</h2>
+<p>The netlist opens in a window of its own, one per QSchEdit window. It is an ordinary window: The schematic can come to the front over it and it closes with the schematic.</p>
+<ul>
+<li><b>Show Schematic:</b> Brings the schematic to the front.</li>
+<li><b>Refresh:</b> Makes the netlist again from the schematics as they are now keeping your place in the text.</li>
+<li><b>Running a simulation:</b> If the netlist window is open, it shows the netlist that was simulated.</li>
+<li><b>View &gt; Netlist again:</b> Refreshes the open window and brings it to the front.</li>
+<li><b>Save As:</b> Writes the netlist to a file.</li>
+<li><b>Close:</b> Closes the window.</li>
+</ul>
+</main>
+</body>
+</html>

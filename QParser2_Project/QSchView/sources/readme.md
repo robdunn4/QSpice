@@ -39,7 +39,7 @@ Windows 10 or later, 64-bit.
 
 QSchView does not modify the Windows Registry. To remove it, delete its folder.
 
-The help file, `QSchView_Help.pdf`, is included in the zip. In the program, open it with Help > QSchView Help (F1).
+The help, the `QSchView_Help` folder, is included in the zip and opens in your web browser. In the program, open it with Help > QSchView Help, or press F1 anywhere for the page about what you are doing. From Explorer, open `QSchView_Help.html`.
 
 ## Command line
 
@@ -53,7 +53,7 @@ QSchView --list-printers | --help | --version
 
 Example:  `QSchView Amp.qsch --pdf=Amp.pdf --fit --orientation=auto`
 
-Add the QSchView folder to the Windows PATH to run it from any folder. The help file lists every option and result code.
+Add the QSchView folder to the Windows PATH to run it from any folder. The help lists every option and result code.
 
 ## Building from source
 

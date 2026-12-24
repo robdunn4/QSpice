@@ -11,6 +11,7 @@
 #include <QClipboard>
 #include <QColor>
 #include <QCursor>
+#include <QDebug>
 #include <QFileInfo>
 #include <QGraphicsLineItem>
 #include <QGraphicsRectItem>
@@ -110,6 +111,7 @@
 #include "SchEditHandle.h"
 #include "SchEditText.h"
 #include "SchEditTextCtx.h"
+#include "SchHelp.h"
 #include "SchItemMove.h"
 #include "SchNetDescDlg.h"
 #include "SetCommentCmd.h"
@@ -146,6 +148,7 @@ using sch::render::SchItemTriangle;
 using sch::render::SchItemWire;
 using sch::render::SchItemZigzag;
 using sch::render::SchTextEditInfo;
+using sch::render::SelFlashTarget;
 using sch::render::SelHiLiteItem;
 using sch::render::SelHiLiteStyle;
 namespace SchTreeBuilder = sch::render::SchTreeBuilder;
@@ -1024,7 +1027,14 @@ void SchViewInteract::commandPushed(const QUndoCommand               *cmd,
   for (auto it = selNotes.begin(); it != selNotes.end();)
     if (live.contains(it.key())) ++it;
     else it = selNotes.erase(it);
+  for (auto it = pinMerges.begin(); it != pinMerges.end();)
+    if (live.contains(it.key())) ++it;
+    else it = pinMerges.erase(it);
   if (cmd == nullptr) return;
+
+  // Before the selection is noted, so the selection after it leaves out
+  // a pin the merge takes away.
+  mergeOverlapsAfter(cmd);
 
   const std::shared_ptr<SelNote> before =
       (idleSelection != nullptr) ? idleSelection : std::make_shared<SelNote>();
@@ -1036,6 +1046,7 @@ void SchViewInteract::commandPushed(const QUndoCommand               *cmd,
 }
 
 void SchViewInteract::commandMerged(const QUndoCommand *cmd) {
+  mergeOverlapsAfter(cmd);
   if (cmd == nullptr || !selNotes.contains(cmd)) return;
   afterOwed = cmd;
   selectionTouched();
@@ -1043,6 +1054,16 @@ void SchViewInteract::commandMerged(const QUndoCommand *cmd) {
 
 void SchViewInteract::undoStepped(const QUndoCommand *cmd, bool after) {
   afterOwed = nullptr;
+
+  // A redone command's pin merges follow it (undoStep() took them back
+  // before an undo).
+  if (after && cmd != nullptr) {
+    const auto merges = pinMerges.constFind(cmd);
+    if (merges != pinMerges.constEnd())
+      for (const std::shared_ptr<AddRemElemsCmd> &merge : merges.value())
+        merge->redo();
+  }
+  notePinPlaces();
 
   // Not while a text edit, placement or gesture owns the selection.
   if (isTextEditing() || isPlacing() || dragGesture != nullptr) {
@@ -1871,8 +1892,16 @@ bool SchViewInteract::placeComponent(const NodePtr &component) {
     root->addLast(copy);
   }
 
+  // A LOOKUP symbol arrives merged with its default selections, as QSpice
+  // places one (SchLookup.h). Its pin count is not reported: a symbol
+  // whose pins all come from its LOOKUP files gains them here by design.
+  const SchLookup::Report lookups = SchLookup::rebuildAll(tree.root());
+
   const QList<QGraphicsItem *> items = SchTreeBuilder::buildTopLevelItems(tree);
   if (items.isEmpty()) return false;
+
+  SchLookup::showWarnings(items, lookups);
+  reportLookups(lookups);
 
   // A snippet keeps its free designators; a symbol is renumbered. No
   // hotkey behind this one, so nothing to cycle: a second activation in
@@ -1881,8 +1910,18 @@ bool SchViewInteract::placeComponent(const NodePtr &component) {
   return true;
 }
 
-bool SchViewInteract::placeImage(const QImage &image, double unitsPerPixel) {
-  if (image.isNull() || view->scene() == nullptr) return false;
+void SchViewInteract::reportLookups(const SchLookup::Report &report) const {
+  for (const QString &line : report.problems) qWarning().noquote() << line;
+  if (!report.problems.isEmpty()) statusMsg(report.problems.constFirst());
+}
+
+bool SchViewInteract::placeImage(const QByteArray &fileBytes, QSize pixels) {
+  return placeImages({{fileBytes, pixels}});
+}
+
+bool SchViewInteract::placeImages(
+    const QList<QPair<QByteArray, QSize>> &pictures) {
+  if (pictures.isEmpty() || view->scene() == nullptr) return false;
 
   ItemTree tree;
   tree.setRoot(ItemBase::makeItem(QPI::SCH));
@@ -1890,8 +1929,25 @@ bool SchViewInteract::placeImage(const QImage &image, double unitsPerPixel) {
   const NodePtr root = tree.root();
   if (root == nullptr) return false;
 
-  root->addLast(
-      ItemBasePtr(SchItemRect::makeImageRecord(image, unitsPerPixel)));
+  // One grid square between pictures.
+  constexpr int kGap = 100;
+
+  int left = 0;
+  for (const QPair<QByteArray, QSize> &picture : pictures) {
+    if (picture.first.isEmpty()) continue;
+
+    ItemRectPtr rec =
+        SchItemRect::makeImageRecord(picture.first, picture.second);
+    const Point far = rec->pt2.getValue();
+    rec->pt1.setValue(Point(left, 0));
+    rec->pt2.setValue(Point(left + far.x, far.y));
+
+    // A PNG of QSchEdit's carrying an SVG, made before its PNG followed
+    // the picture's size: Redrawn for the size it is placed at.
+    SchItemRect::refreshSvgPng(*rec);
+    root->addLast(ItemBasePtr(rec));
+    left += far.x + kGap;
+  }
 
   const QList<QGraphicsItem *> items = SchTreeBuilder::buildTopLevelItems(tree);
   if (items.isEmpty()) return false;
@@ -1925,8 +1981,13 @@ bool SchViewInteract::placeBuiltIn(QChar key, int entryIndex) {
 
   root->addLast(copy);
 
+  const SchLookup::Report lookups = SchLookup::rebuildAll(tree.root());
+
   const QList<QGraphicsItem *> items = SchTreeBuilder::buildTopLevelItems(tree);
   if (items.isEmpty()) return false;
+
+  SchLookup::showWarnings(items, lookups);
+  reportLookups(lookups);
 
   // The library file's own anchor is wherever the symbol happened to
   // sit in that file, which is meaningless here -- the placement
@@ -2382,6 +2443,31 @@ bool SchViewInteract::isPartSelected(const SchItemBase *part) const {
   for (const SelPart &selected : parts->parts())
     if (selected.item == part) return true;
   return false;
+}
+
+void SchViewInteract::flashSelectedPart(const NodePtr &partNode) {
+  if (view->scene() != nullptr)
+    for (QGraphicsItem *item : view->scene()->items()) {
+      SelFlashTarget *target = dynamic_cast<SelFlashTarget *>(item);
+      if (target == nullptr) continue;
+
+      const SchItemBase *element = dynamic_cast<const SchItemBase *>(item);
+      target->setSelFlash(partNode != nullptr && element != nullptr &&
+                          element->node() == partNode && item->isSelected());
+    }
+
+  if (const std::shared_ptr<LabelFocus> label = labelFocus())
+    label->setFlash(partNode != nullptr && label->text() != nullptr &&
+                    label->text()->node() == partNode);
+
+  if (const std::shared_ptr<PartsFocus> parts = partsFocus()) {
+    const QGraphicsItem *flashed = nullptr;
+    for (const SelPart &part : parts->parts())
+      if (partNode != nullptr && part.item != nullptr &&
+          part.item->node() == partNode)
+        flashed = part.item;
+    parts->setFlash(flashed);
+  }
 }
 
 std::shared_ptr<PartsFocus> SchViewInteract::partsFocus() const {
@@ -2895,6 +2981,10 @@ bool SchViewInteract::textEditHasSel() const {
   return editor() != nullptr && editor()->hasSelectedText();
 }
 
+QString SchViewInteract::textEditSelText() const {
+  return (editor() != nullptr) ? editor()->selectedText() : QString();
+}
+
 bool SchViewInteract::textEditCut() {
   SchEditText *edit = editor();
   if (edit == nullptr) return false;
@@ -3246,12 +3336,12 @@ void SchViewInteract::updtAllWithSameName(SchItemNet *net) {
 
   // ONE undo step: this label's edit, as Enter commits it, then every
   // other label that had its old name -- ignoring case -- and the wires.
-  undoStack->beginMacro(QObject::tr("Update all with Same Name"));
+  undoStack->beginMacro(QObject::tr("Update All with Same Name"));
 
   edit->commit();
 
   QUndoCommand *gesture =
-      new QUndoCommand(QObject::tr("Update all with Same Name"));
+      new QUndoCommand(QObject::tr("Update All with Same Name"));
   renameNetLabels(oldName, newName, net, gesture);
 
   if (gesture->childCount() > 0) {
@@ -3695,14 +3785,16 @@ void SchViewInteract::showPinMenu(SchItemPin *pin, const QPoint &globalPos) {
     editAct = menu.addAction(QObject::tr("&Edit Pin Label"));
   }
 
-  overbarAct = menu.addAction(QObject::tr("Invert &OverBar"));
+  overbarAct =
+      menu.addAction(toolicons::overbarIcon(), QObject::tr("Invert &OverBar"));
 
   // While editing in Raw mode, shown but disabled -- see
   // showTextElementMenu().
   if (editing) overbarAct->setEnabled(edit->editsOverbars());
 
   // The selected characters while editing, else the whole label.
-  caseAct = menu.addAction(QObject::tr("Invert &Case"));
+  caseAct =
+      menu.addAction(toolicons::invertCaseIcon(), QObject::tr("Invert &Case"));
 
   // The label's Font Size (the label list, as for attributes and net
   // labels) and Text Color -- selected or while EDITING.
@@ -3742,8 +3834,8 @@ void SchViewInteract::showPinMenu(SchItemPin *pin, const QPoint &globalPos) {
 
   if (!editing) {
     menu.addSeparator();
-    deleteAct = menu.addAction(symPin ? QObject::tr("&Delete this Pin")
-                                      : QObject::tr("&Delete this Port"));
+    deleteAct = menu.addAction(symPin ? QObject::tr("&Delete Pin")
+                                      : QObject::tr("&Delete Port"));
   }
 
   // The editor's own clipboard and undo, as on any text being edited.
@@ -3859,7 +3951,7 @@ bool SchViewInteract::showTextElementMenu(const QPoint &globalPos) {
   //   ATTRIBUTE  a text element belonging to a symbol
   //   NET LABEL  a net name
   //
-  // The editing variants drop the "Edit this ..." entry -- you are
+  // The editing variants drop the "Edit ..." entry -- you are
   // already in it -- and gain the clipboard and undo block, because
   // while editing those act on the TEXT rather than on the schematic.
   SchEditText *edit    = editor();
@@ -3927,12 +4019,12 @@ bool SchViewInteract::showTextElementMenu(const QPoint &globalPos) {
                                QObject::tr("&Highlight Net"));
     hiliteAct->setCheckable(true);
     hiliteAct->setChecked(isNetHighlighted(net));
-    editAct   = menu.addAction(addIcon("edit-rename"),
-                               QObject::tr("&Edit this Net Name"));
+    editAct =
+        menu.addAction(addIcon("edit-rename"), QObject::tr("&Edit Net Name"));
   } else if (!editing) {
     editAct = menu.addAction(addIcon("edit-rename"),
-                             isAttribute ? QObject::tr("&Edit this Attribute")
-                                         : QObject::tr("&Edit this Text"));
+                             isAttribute ? QObject::tr("&Edit Attribute")
+                                         : QObject::tr("&Edit Text"));
   }
 
   // A GROUND: its name is never drawn -- the symbol is -- so neither
@@ -3947,8 +4039,8 @@ bool SchViewInteract::showTextElementMenu(const QPoint &globalPos) {
   // ATTRIBUTE only while editing, and gives NET LABELS no case entry at
   // all -- here a net label's case changes every label of that name.
   // See invertNetCase().
-  overbarAct = menu.addAction(addIcon("format-text-underline"),
-                              QObject::tr("Invert &OverBar"));
+  overbarAct =
+      menu.addAction(toolicons::overbarIcon(), QObject::tr("Invert &OverBar"));
 
   // While editing in Raw mode the markers are ordinary characters, typed
   // and deleted as such: the entry is shown but disabled, so it is plain
@@ -3957,7 +4049,7 @@ bool SchViewInteract::showTextElementMenu(const QPoint &globalPos) {
     overbarAct->setEnabled(edit != nullptr && edit->editsOverbars());
 
   if (!isGround)
-    caseAct = menu.addAction(addIcon("format-text-uppercase"),
+    caseAct = menu.addAction(toolicons::invertCaseIcon(),
                              QObject::tr("Invert &Case"));
 
   // A net label's port flag sits here, between the overbar and the font.
@@ -3970,7 +4062,7 @@ bool SchViewInteract::showTextElementMenu(const QPoint &globalPos) {
     const SchItemNet *net    = dynamic_cast<const SchItemNet *>(subject);
     const bool        ground = (net != nullptr) && net->isGroundSymbol();
 
-    portAct = menu.addAction(QObject::tr("This is a &Port"));
+    portAct = menu.addAction(QObject::tr("&Port"));
     portAct->setCheckable(true);
     portAct->setEnabled(!ground);
 
@@ -4057,10 +4149,9 @@ bool SchViewInteract::showTextElementMenu(const QPoint &globalPos) {
   // element's real state, and clicking it does exactly what ";" does.
   // Offered on an attribute without editing too.
   if (!isNet && text != nullptr) {
-    commentAct =
-        menu.addAction(addIcon("draw-donut"),
-                       isAttribute ? QObject::tr("This attribute is a co&mment")
-                                   : QObject::tr("This text is a co&mment"));
+    commentAct = menu.addAction(addIcon("draw-donut"),
+                                isAttribute ? QObject::tr("Co&mment")
+                                            : QObject::tr("Co&mment"));
     commentAct->setCheckable(true);
     commentAct->setChecked(text->isComment());
   }
@@ -4109,10 +4200,10 @@ bool SchViewInteract::showTextElementMenu(const QPoint &globalPos) {
   // Not on a GROUND: its description is never drawn, so offering to
   // type one would be offering to type into a void.
   if (isNet && !editing && !isGround)
-    descAct = menu.addAction(QObject::tr("Add/Edit &Description"));
+    descAct = menu.addAction(QObject::tr("Edit &Description..."));
 
   if (isNet && editing)
-    updtAllAct = menu.addAction(QObject::tr("&Update all with Same Name"));
+    updtAllAct = menu.addAction(QObject::tr("&Update All with Same Name"));
 
   // --- Clipboard and undo, while EDITING only ---------------------------
   //
@@ -4146,9 +4237,12 @@ bool SchViewInteract::showTextElementMenu(const QPoint &globalPos) {
     redoAct->setShortcut(QKeySequence::Redo);
     redoAct->setEnabled(textEditCanRedo());
 
+    // QSpice's help searched for the selection, as QSpice does: Only
+    // with something selected.
     menu.addSeparator();
-    helpAct =
-        menu.addAction(addIcon("help-contents"), QObject::tr("Search &Help"));
+    helpAct = menu.addAction(addIcon("help-contents"),
+                             QObject::tr("Search QSpice &Help"));
+    helpAct->setEnabled(hasSel);
   }
 
   // --- Dispatch ---------------------------------------------------------
@@ -4314,13 +4408,9 @@ bool SchViewInteract::showTextElementMenu(const QPoint &globalPos) {
   }
 
   if (chosen == helpAct) {
-    QString name = chosen->text();
-    name.remove(QLatin1Char('&'));
-    name.remove(QStringLiteral("..."));
-
-    QMessageBox::information(
-        view, QObject::tr("Not Implemented"),
-        QObject::tr("Operation not yet implemented (%1).").arg(name.trimmed()));
+    // A long selection is cut short: A search is for a word or two.
+    constexpr qsizetype kMaxQuery = 200;
+    SchHelp::search(view, textEditSelText().simplified().left(kMaxQuery));
   }
 
   return true;

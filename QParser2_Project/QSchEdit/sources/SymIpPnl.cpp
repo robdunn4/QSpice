@@ -390,17 +390,17 @@ void SymIpPnl::onContextMenu(const QPoint &pos) {
   QAction *actPlace = menu.addAction(tr("&Place on Schematic"));
   QAction *actCopy  = menu.addAction(tr("&Copy to Clipboard"));
   menu.addSeparator();
-  QAction *actOpenEdit  = menu.addAction(tr("&Open a Copy && Edit"));
-  QAction *actOpenAscii = menu.addAction(tr("Open a Copy as &ASCII text"));
+  QAction *actOpenEdit  = menu.addAction(tr("&Open Copy && Edit"));
+  QAction *actOpenAscii = menu.addAction(tr("Open Copy as &Text"));
   menu.addSeparator();
 
   // On the user's folders.
   QAction *actAddDir = menu.addAction(style()->standardIcon(QStyle::SP_DirIcon),
-                                      tr("A&dd a Symbol Directory"));
+                                      tr("A&dd Symbol Directory"));
   QAction *actRemoveDir =
       menu.addAction(style()->standardIcon(QStyle::SP_TrashIcon),
                      tr("&Remove Symbol Directory"));
-  QAction *actEditDirs = menu.addAction(tr("&Edit User-Supplied Directories"));
+  QAction *actEditDirs = menu.addAction(tr("&Edit User Directories"));
 
   const bool isSymbol = (node != nullptr);
   actPlace->setEnabled(isSymbol);
@@ -450,7 +450,7 @@ void SymIpPnl::copyToClpbrd(const NodePtr &component) {
 
 void SymIpPnl::addSymbolDir() {
   const QString dir = QFileDialog::getExistingDirectory(
-      this, tr("Add a Symbol Directory"), QString());
+      this, tr("Add Symbol Directory"), QString());
   if (dir.isEmpty()) return; // canceled
 
   QStringList dirs = sch::link::prefs::userSymbolDirectories();
@@ -459,7 +459,7 @@ void SymIpPnl::addSymbolDir() {
   for (const QString &existing : dirs) {
     if (!sch::link::prefs::sameDirectory(existing, dir)) continue;
 
-    QMessageBox::information(this, tr("Add a Symbol Directory"),
+    QMessageBox::information(this, tr("Add Symbol Directory"),
                              tr("That folder is already listed:\n%1")
                                  .arg(QDir::toNativeSeparators(dir)));
     return;

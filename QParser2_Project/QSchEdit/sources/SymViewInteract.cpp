@@ -29,6 +29,7 @@
 #include "PinCmds.h"
 #include "PinOrderDlg.h"
 #include "PortTypeMenu.h"
+#include "ViewNotice.h"
 
 // SchRender names used in this file.
 using sch::render::SchItemBase;
@@ -89,6 +90,64 @@ QRectF SchViewInteract::symbolBox() const {
   return best;
 }
 
+void SchViewInteract::setAllowOverlappingPins(bool on) {
+  allowOverlapPins = on;
+  notePinPlaces();
+}
+
+void SchViewInteract::changeAllowOverlappingPins(bool on) {
+  if (on == allowOverlapPins) return;
+  if (!symbolDoc || undoStack == nullptr || view->scene() == nullptr) {
+    setAllowOverlappingPins(on);
+    return;
+  }
+
+  undoStack->push(new SetPinOverlapCmd(
+      on, view->scene(), view->viewport(),
+      [this](bool allow) { allowOverlapPins = allow; },
+      [this](const QString &text) { statusMsg(text); }));
+}
+
+void SchViewInteract::undoStep() {
+  if (undoStack == nullptr || !undoStack->canUndo()) return;
+
+  const QUndoCommand *top   = undoStack->command(undoStack->index() - 1);
+  const auto          found = pinMerges.constFind(top);
+  if (found != pinMerges.constEnd()) {
+    const QList<std::shared_ptr<AddRemElemsCmd>> &merges = found.value();
+    for (auto it = merges.crbegin(); it != merges.crend(); ++it) (*it)->undo();
+  }
+
+  undoStack->undo();
+}
+
+void SchViewInteract::notePinPlaces() {
+  pinPlaces = symbolDoc ? SymPinOverlap::places(view->scene())
+                        : SymPinOverlap::Places();
+}
+
+void SchViewInteract::mergeOverlapsAfter(const QUndoCommand *cmd) {
+  if (cmd != nullptr && symbolDoc && !allowOverlapPins &&
+      view->scene() != nullptr) {
+    const SymPinOverlap::Merge merge =
+        SymPinOverlap::plan(view->scene(), pinPlaces);
+
+    if (!merge.removed.isEmpty()) {
+      std::shared_ptr<AddRemElemsCmd> remove = std::make_shared<AddRemElemsCmd>(
+          view->scene(), merge.removed, AddRemElemsCmd::Mode::Remove);
+      remove->redo();
+      pinMerges[cmd].append(remove);
+
+      showViewNotice(
+          view->viewport(),
+          SymPinOverlap::mergedNotice(static_cast<int>(merge.removed.size())));
+      statusMsg(merge.lines.join(QStringLiteral("; ")));
+    }
+  }
+
+  notePinPlaces();
+}
+
 bool SchViewInteract::addSymPinAt(const Point &at) {
   const NodePtr root = treeRootNode();
   if (root == nullptr || root->getEnumID() != QPI::SYM ||
@@ -105,7 +164,10 @@ bool SchViewInteract::addSymPinAt(const Point &at) {
         continue;
 
       const Point p = other->getPosition();
-      if (p.x == at.x && p.y == at.y) return false;
+      if (p.x != at.x || p.y != at.y) continue;
+
+      statusMsg(QObject::tr("Pin overlaps %1").arg(other->pinLabel()));
+      return false;
     }
 
   // Pin# -- the 0-based record number it gets: it goes last. A name

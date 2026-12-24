@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installing QSchView - QSchView Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Installing QSchView</h1>
+<p>The QSchView Project is a sub-project of The QParser2 Project in the repository at <a href="https://github.com/robdunn4/QSpice">https://github.com/robdunn4/QSpice</a>. Compiled ready-to-run files are in the project&rsquo;s binaries folder.</p>
+<p>To install:</p>
+<ol>
+<li>Make an empty folder for QSchView somewhere you can write to, such as C:\Tools\QSchView. Avoid C:\Program Files: QSchView keeps its settings, its help index, and (when enabled) its log beside the program (see <a href="settings.html">Settings and Log Files</a>) so the folder must be writable.</li>
+<li>Download the QSchView zip file from the repository project binaries folder into your folder. Extract the files keeping any sub-folders as they are. Besides QSchView.exe and QSchView.com there are this help (QSchView_Help.html and the QSchView_Help folder) and Qt libraries which QSchView needs; it will not start without them.</li>
+<li>Run QSchView.exe. Nothing else needs installing.</li>
+</ol>
+<p>Optional:</p>
+<ul>
+<li>Open schematics from Explorer: Right-click a .qsch file, choose Open with &gt; Choose another app, and pick QSchView.exe.</li>
+<li>Use the command line from any folder: Add the QSchView folder to the Windows PATH (see <a href="cmdline.html">Command Line</a>).</li>
+</ul>
+<p>To remove QSchView, simply delete the installation folder. QSchView does not modify the Windows Registry so there&rsquo;s nothing to uninstall.</p>
+<p><b>Building from source.</b> QSchView&rsquo;s sources are in the sources folder beside binaries, in the same repository. Building them needs Microsoft Visual Studio 2026 and Qt 6 (QSchView is built with Qt 6.11.2, MSVC, 64-bit).</p>
+</main>
+</body>
+</html>

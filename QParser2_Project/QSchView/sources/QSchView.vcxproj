@@ -39,6 +39,38 @@
     <Image Include="icons\Export_White.ico" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="QSchView_Help\cmdline.html" />
+    <None Include="QSchView_Help\colors.html" />
+    <None Include="QSchView_Help\headerfooter.html" />
+    <None Include="QSchView_Help\help.css" />
+    <None Include="QSchView_Help\index.html" />
+    <None Include="QSchView_Help\installing.html" />
+    <None Include="QSchView_Help\keywords.html" />
+    <None Include="QSchView_Help\mainwindow.html" />
+    <None Include="QSchView_Help\opening.html" />
+    <None Include="QSchView_Help\options.html" />
+    <None Include="QSchView_Help\printdefaults.html" />
+    <None Include="QSchView_Help\printing.html" />
+    <None Include="QSchView_Help\project.html" />
+    <None Include="QSchView_Help\search.html" />
+    <None Include="QSchView_Help\search.js" />
+    <None Include="QSchView_Help\settings.html" />
+    <None Include="QSchView_Help\svg.html" />
+    <None Include="QSchView_Help\toc.js" />
+    <None Include="QSchView_Help\troubleshooting.html" />
+    <Image Include="QSchView_Help\images\HeaderFooterDlg.png" />
+    <Image Include="QSchView_Help\images\InitialOpen.png" />
+    <Image Include="QSchView_Help\images\PrintAsOnePage.png" />
+    <Image Include="QSchView_Help\images\PrintDefaultsDlg.png" />
+    <Image Include="QSchView_Help\images\Print_Pages.png" />
+    <Image Include="QSchView_Help\images\QSchView_Icon_64.png" />
+    <Image Include="QSchView_Help\images\SVG_In_Inkscape.png" />
+    <Image Include="QSchView_Help\images\Schematic_Loaded.png" />
+    <None Include="QSchView_Help.html" />
+    <None Include="MakeHelpSearch.ps1" />
+    <None Include="Maintaining_Help.md" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\QParser2_Shared_Lib\QParser2_Shared_Lib.vcxproj">
       <Project>{0e4b880d-e33d-40d8-bb71-81889e1861d5}</Project>
     </ProjectReference>
@@ -157,6 +189,10 @@
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
     </Link>
+    <PostBuildEvent>
+      <Command>powershell -NoProfile -ExecutionPolicy Bypass -File "$(ProjectDir)MakeHelpSearch.ps1"</Command>
+      <Message>Help: search.js</Message>
+    </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug-ASan|x64'">
     <ClCompile>
@@ -176,6 +212,10 @@
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
     </Link>
+    <PostBuildEvent>
+      <Command>powershell -NoProfile -ExecutionPolicy Bypass -File "$(ProjectDir)MakeHelpSearch.ps1"</Command>
+      <Message>Help: search.js</Message>
+    </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <ClCompile>
@@ -197,6 +237,12 @@
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
     </Link>
+    <PostBuildEvent>
+      <Command>powershell -NoProfile -ExecutionPolicy Bypass -File "$(ProjectDir)MakeHelpSearch.ps1"
+xcopy "$(ProjectDir)QSchView_Help" "$(OutDir)QSchView_Help\" /E /I /Y /Q
+copy /Y "$(ProjectDir)QSchView_Help.html" "$(OutDir)"</Command>
+      <Message>Help: search.js, and the help copied beside the exe</Message>
+    </PostBuildEvent>
   </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Condition="Exists('$(QtMsBuild)\qt.targets')">

@@ -35,6 +35,9 @@
     <ClInclude Include="AppStyle.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="ContextHelp.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="AboutBox.cpp">
@@ -59,6 +62,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="AppStyle.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="ContextHelp.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

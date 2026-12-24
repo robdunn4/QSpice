@@ -24,9 +24,12 @@ public:
   // `fileTree` and `fileItems`: the file as read, and the top-level items
   // built from it (not yet in any scene). The document's current tree
   // and items are taken from `view` on the first redo().
+  //
+  // `text` is the undo text: "Revert" if empty.  Paste uses the same swap
+  // to fill a new, empty symbol with a whole pasted one ("Paste Symbol").
   RevertCmd(SchView *view, ItemTree fileTree,
             const QList<QGraphicsItem *> &fileItems,
-            QUndoCommand                 *parent = nullptr);
+            const QString &text = QString(), QUndoCommand *parent = nullptr);
   ~RevertCmd() override;
 
   void redo() override;

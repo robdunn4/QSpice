@@ -68,10 +68,10 @@ QString ViewerPrefs::iniFilePath() {
                 QStringLiteral(".ini"));
 }
 
-QString ViewerPrefs::helpFilePath() {
+QString ViewerPrefs::helpFolder() {
   return QDir(programFolder())
       .filePath(QString::fromLatin1(Version::kProgramName) +
-                QStringLiteral("_Help.pdf"));
+                QStringLiteral("_Help"));
 }
 
 void ViewerPrefs::load() {

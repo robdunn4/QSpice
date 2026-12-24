@@ -12,6 +12,9 @@
 #include <QPushButton>
 #include <QToolButton>
 #include <QVBoxLayout>
+#include <QVariant>
+
+#include <SchHelpRequest.h>
 
 // SchOutput names used in this file.
 namespace sch::output {
@@ -28,6 +31,9 @@ SchHeaderFooterDlg::SchHeaderFooterDlg(const SchPrintSettings &settings,
     const SchPrintContext &sample, QWidget *parent)
     : QDialog(parent), sampleCtx(sample) {
   setWindowTitle(tr("Header and Footer"));
+  // Its help ID, for F1 (SchApp's ContextHelp.h): generic, so each
+  // program's help says which of its pages it means.
+  setProperty("helpId", QStringLiteral("print.headerFooter"));
   buildUi();
 
   for (int col = 0; col < 3; ++col) {
@@ -135,6 +141,14 @@ void SchHeaderFooterDlg::buildUi() {
   connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
   connect(buttons->button(QDialogButtonBox::RestoreDefaults),
       &QPushButton::clicked, this, [this]() { restoreDefaults(); });
+  // Help: the dialog's own page (its help ID, above), if the program
+  // offers help (SchHelpRequest.h).
+  if (sch::core::helpAvailable()) {
+    buttons->addButton(QDialogButtonBox::Help);
+    connect(buttons, &QDialogButtonBox::helpRequested, this, [this]() {
+      sch::core::requestHelp(property("helpId").toString());
+    });
+  }
 
   QVBoxLayout *top = new QVBoxLayout(this);
   top->addLayout(grid);

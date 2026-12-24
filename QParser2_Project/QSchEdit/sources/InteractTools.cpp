@@ -493,7 +493,7 @@ bool WireToolActivity::backspace() {
   QUndoStack *undoStack = interact.undoStack;
   if (undoStack != nullptr && chainStartIndex >= 0 &&
       undoStack->index() > chainStartIndex && chainPoints.size() >= 2) {
-    undoStack->undo();
+    interact.undoStep();
 
     // The run resumes from the vertex the undone segment STARTED at, so
     // the live segment is drawn from there to the pointer and the next

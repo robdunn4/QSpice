@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Opening Schematics - QSchView Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Opening Schematics</h1>
+<p>There are several ways to open a schematic:</p>
+<ul>
+<li><b>File &gt; Open</b> (Ctrl+O). Several files can be selected at once.</li>
+<li><b>File &gt; Open Recent</b>, the most recent files: 20 by default, set by MaxRecentFiles in QSchView.ini (see <a href="settings.html">Settings and Log Files</a>). The list is shared by every QSchView window. A file that no longer exists can be removed from the list when you choose it.</li>
+<li>Drag and drop one or more .qsch files from Explorer onto the window.</li>
+<li>From Explorer, with Open with or a file association.</li>
+<li>From a command line: QSchView Amp.qsch.</li>
+</ul>
+<p><b>One schematic per window.</b> Each window shows one schematic for as long as it is open. If the window is still empty, it shows the first file opened; every other file opens in a window of its own. To compare two schematics, open both and arrange the windows side by side.</p>
+<p><b>Hierarchical blocks.</b> Double-click a hierarchical block to open the schematic it links to in a window of its own. If the schematic cannot be found, a message says why and names the missing file.</p>
+<p><b>Malformed schematic files.</b> A properly formed schematic is shown complete. A malformed one (damaged, or written by another program) can contain records that are not allowed where they are, for example a wire inside a symbol. QSchView leaves those records out and says so in the status bar. When logging is enabled, the log identifies them (see <a href="settings.html">Settings and Log Files</a>).</p>
+</main>
+</body>
+</html>

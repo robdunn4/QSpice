@@ -11,9 +11,11 @@
 
 #include <QSpicePrefs.h>
 
+#include "DlgHelp.h"
+
 UserSymDirsDlg::UserSymDirsDlg(const QStringList &dirs, QWidget *parent)
     : QDialog(parent) {
-  setWindowTitle(tr("User-Supplied Symbol Directories"));
+  setWindowTitle(tr("User Symbol Directories"));
   resize(560, 320);
 
   list = new QListWidget(this);
@@ -38,6 +40,7 @@ UserSymDirsDlg::UserSymDirsDlg(const QStringList &dirs, QWidget *parent)
 
   QDialogButtonBox *okCancel = new QDialogButtonBox(
       QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+  dlghelp::addHelp(this, okCancel, QStringLiteral("user.symdirs"));
 
   QVBoxLayout *layout = new QVBoxLayout(this);
   layout->addLayout(body);
@@ -64,7 +67,7 @@ QStringList UserSymDirsDlg::dirs() const {
 
 void UserSymDirsDlg::addDir() {
   const QString dir = QFileDialog::getExistingDirectory(
-      this, tr("Add a Symbol Directory"), QString());
+      this, tr("Add Symbol Directory"), QString());
   if (dir.isEmpty()) return; // canceled
 
   for (const QString &existing : dirs()) {

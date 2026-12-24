@@ -25,15 +25,24 @@
 
 #include <QApplication>
 #include <QClipboard>
+#include <QDebug>
+#include <QFile>
 #include <QFileInfo>
 #include <QGraphicsItem>
+#include <QImageReader>
 #include <QMimeData>
+#include <QObject>
 #include <QString>
+#include <QUrl>
 
+#include <algorithm>
 #include <string>
 
 #include <ItemTreeIO.h>
 #include <SchItemBase.h>
+
+#include "ModelText.h"
+#include "Version.h"
 
 // SchRender names used in this file.
 using sch::render::SchItemBase;
@@ -118,38 +127,105 @@ ItemTree treeFromPayload(const QByteArray &data) {
 
 namespace {
 
-// Whether some text looks like QSpice records.
+// The text after an optional file header and any leading blank lines:
+// Where the first record should start.  Index into `text`.
+//
+// The header is FILE_ID's four bytes, which Windows-1252 decodes to the
+// same four code points.
+qsizetype recordsStart(const QString &text) {
+  qsizetype at = 0;
+  if (text.size() >= 4) {
+    bool header = true;
+    for (int i = 0; i < 4; ++i) {
+      if (text.at(i).unicode() == ItemTreeIO::FILE_ID[i]) continue;
+      header = false;
+      break;
+    }
+    if (header) at = 4;
+  }
+
+  while (at < text.size() && text.at(at).isSpace()) ++at;
+  return at;
+}
+
+// The type of the first record in `text`, starting at `at`: QPI::UNKNOWN
+// if the text does not start with a record.
 //
 // Sniffed rather than parsed: canPaste() is called every time the edit
 // actions are re-enabled, which is often, and parsing a large clipboard
-// each time would be wasteful. Finding the opening guillemet and asking
-// ItemTypes whether a known keyword follows is enough to tell schematic
-// content from arbitrary text.
-bool looksLikeRecords(const QString &text) {
-  // qsizetype, narrowed deliberately: an index into clipboard text is
-  // never anywhere near 2^31.
-  const int at = static_cast<int>(text.indexOf(QChar(0x00AB))); // «
-  if (at < 0) return false;
+// each time would be wasteful.
+QPI firstRecordType(const QString &text, qsizetype at) {
+  if (at >= text.size() || text.at(at) != QChar(0x00AB)) // «
+    return QPI::UNKNOWN;
 
-  const std::string head = text.mid(at + 1, 64).toStdString();
-  return ItemTypes::splitTypeAndArgs(head).first != QPI::UNKNOWN;
+  // The first line only: a container's opener («schematic, «component
+  // ...) ends there, and its type must not run on into the next record.
+  QString         head = text.mid(at + 1, 64);
+  const qsizetype eol  = head.indexOf(QLatin1Char('\n'));
+  if (eol >= 0) head.truncate(eol);
+  if (head.endsWith(QLatin1Char('\r'))) head.chop(1);
+  return ItemTypes::splitTypeAndArgs(head.toStdString()).first;
+}
+
+// Whether a file is a picture, by its signature (QImageReader looks at
+// the bytes, not the name).  An SVG by its name too, as Insert Image
+// takes one.
+bool isPictureFile(const QString &path) {
+  if (path.endsWith(QStringLiteral(".svg"), Qt::CaseInsensitive)) return true;
+  return !QImageReader::imageFormat(path).isEmpty();
 }
 
 } // namespace
+
+FilesUse filesUse(const QStringList &paths) {
+  if (paths.isEmpty()) return FilesUse::None;
+
+  // Model text first: Its test is the stricter.  A loose picture format
+  // could take a text file for one of its own.
+  if (paths.size() == 1) {
+    const QString &path = paths.first();
+    if (ModelText::isModelFile(path)) return FilesUse::ModelText;
+    if (isPictureFile(path)) return FilesUse::Picture;
+    return FilesUse::None;
+  }
+
+  for (const QString &path : paths)
+    if (!ModelText::isModelFile(path)) return FilesUse::None;
+  return FilesUse::ModelTexts;
+}
 
 bool canPaste() {
   const QMimeData *mimeData = QApplication::clipboard()->mimeData();
   if (mimeData == nullptr) return false;
 
   if (mimeData->hasFormat(QString::fromLatin1(kMimeType))) return true;
+  if (mimeData->hasImage()) return true;
+  if (mimeData->hasFormat(QString::fromLatin1(kSvgMimeType))) return true;
 
-  // TEXT from another application -- QSpice itself, most usefully.
-  // clipboardTree() has always been able to parse it; this used to
-  // refuse before it got the chance, so copying in QSpice and pasting
-  // here did nothing at all.
-  // Note this accepts text with NO file header and no «schematic»
-  // wrapper: clipboardTree() supplies both before parsing.
-  return mimeData->hasText() && looksLikeRecords(mimeData->text());
+  // A Debug build offers Paste for any text and any file, so what cannot
+  // be pasted reaches the dialog that shows it and Inspect Clipboard.  A
+  // Release build offers it only for what can be pasted:  Records, a
+  // picture, or picture files (Robert, 2026-12-11); and SPICE model text
+  // or files of it (2026-12-12).  Files only as a drop takes them
+  // (filesUse(), 2026-12-13).
+  if (mimeData->hasUrls()) {
+    QStringList paths;
+    for (const QUrl &url : mimeData->urls())
+      if (url.isLocalFile()) paths.append(url.toLocalFile());
+    if (!paths.isEmpty() &&
+        (Version::kIsDebugBuild || filesUse(paths) != FilesUse::None))
+      return true;
+  }
+
+  if (!mimeData->hasText()) return false;
+  const QString text = mimeData->text();
+  if (Version::kIsDebugBuild) return !text.trimmed().isEmpty();
+
+  // Records, by their first one.  Records that then fail to parse still
+  // get the dialog saying why.  Or model text, which Paste offers to make
+  // a symbol from.
+  return firstRecordType(text, recordsStart(text)) != QPI::UNKNOWN ||
+         ModelText::isModelText(text);
 }
 
 void copyToClpbrd(const QList<QGraphicsItem *> &items) {
@@ -205,8 +281,6 @@ void copyToClpbrd(const QList<QGraphicsItem *> &items) {
 // clipboard manager that re-posts the data replaces the owner. Paste
 // therefore decides on CONTENT, and this only makes the log easier to
 // read when something goes wrong.
-namespace {
-
 QString clipboardOwnerName() {
 #ifdef Q_OS_WIN
   const HWND owner = GetClipboardOwner();
@@ -235,46 +309,197 @@ QString clipboardOwnerName() {
 #endif
 }
 
+namespace {
+
+// A failed read, logged with what may explain it, and made into
+// Unreadable content for Paste to show.
+ClipContent unreadable(const QMimeData *mimeData, const QString &text,
+                       const ItemTreeIO::ParseResult &result, int lineShift) {
+  ClipContent content;
+  content.kind = ClipContent::Kind::Unreadable;
+  content.text = text;
+
+  const QString error = QString::fromStdString(result.error);
+  const int     line  = (result.line > 0) ? result.line + lineShift : 0;
+  content.line        = std::max(line, 0);
+  content.problem =
+      (content.line > 0)
+          ? QObject::tr("Line %1: %2").arg(content.line).arg(error)
+          : error;
+
+  // The owner lookup costs three Win32 calls, so only on failure.
+  const QString owner = clipboardOwnerName();
+  qWarning().noquote()
+      << "Clipboard paste failed:" << content.problem
+      << "-- owner:" << (owner.isEmpty() ? QStringLiteral("(unknown)") : owner)
+      << "-- formats:" << mimeData->formats().join(QStringLiteral(", "))
+      << "-- first bytes:" << text.left(80);
+  return content;
+}
+
 } // namespace
 
-ItemTree clipboardTree() {
+void copySymbolToClpbrd(const NodePtr &symbol) {
+  if (symbol == nullptr) return;
+
+  // Cloned, as copyToClpbrd() clones: the clipboard must not share nodes
+  // with the document.
+  ItemTree wrapped;
+  wrapped.setRoot(ItemBase::makeItem(QPI::SCH));
+  if (wrapped.root() == nullptr) return;
+  wrapped.root()->addLast(cloneSubtree(symbol));
+
+  ItemTree alone;
+  alone.setRoot(cloneSubtree(symbol));
+  if (alone.empty()) return;
+
+  // The writer always starts with the file header; QSpice's text has
+  // none.
+  QByteArray       text = toBytes(ItemTreeIO::writeString(alone));
+  const QByteArray header(reinterpret_cast<const char *>(ItemTreeIO::FILE_ID),
+                          4);
+  if (text.startsWith(header)) text.remove(0, header.size());
+
+  QMimeData *mimeData = new QMimeData();
+  mimeData->setData(QString::fromLatin1(kMimeType),
+                    toBytes(ItemTreeIO::writeString(wrapped)));
+  mimeData->setText(sch::core::decodeCp1252(text));
+  QApplication::clipboard()->setMimeData(mimeData);
+}
+
+NodePtr wholeSymbol(const ItemTree &tree) {
+  if (tree.empty()) return nullptr;
+
+  const std::vector<NodePtr> &children = tree.root()->children();
+  if (children.size() != 1) return nullptr;
+
+  const NodePtr &only = children.front();
+  if (only == nullptr || only->item() == nullptr) return nullptr;
+  return (only->item()->getEnumID() == QPI::SYM) ? only : nullptr;
+}
+
+NodePtr componentSymbol(const ItemTree &tree) {
+  if (tree.empty()) return nullptr;
+
+  const std::vector<NodePtr> &children = tree.root()->children();
+  if (children.size() != 1) return nullptr;
+
+  const NodePtr &comp = children.front();
+  if (comp == nullptr || comp->item() == nullptr ||
+      comp->item()->getEnumID() != QPI::COMP)
+    return nullptr;
+
+  const std::vector<NodePtr> &inside = comp->children();
+  if (inside.size() != 1) return nullptr;
+
+  const NodePtr &only = inside.front();
+  if (only == nullptr || only->item() == nullptr) return nullptr;
+  return (only->item()->getEnumID() == QPI::SYM) ? only : nullptr;
+}
+
+ClipContent readClipboard() {
+  ClipContent      content;
   const QMimeData *mimeData = QApplication::clipboard()->mimeData();
-  if (mimeData == nullptr) return ItemTree();
+  if (mimeData == nullptr) return content;
 
-  QByteArray data;
-  if (mimeData->hasFormat(QString::fromLatin1(kMimeType)))
-    data = mimeData->data(QString::fromLatin1(kMimeType));
-  else if (mimeData->hasText())
-    // Windows-1252 too, so the bytes that arrive are the bytes QSpice
-    // wrote. All 256 round-trip through this pair.
-    data = sch::core::encodeCp1252(mimeData->text());
-  else return ItemTree();
+  // QSchEdit's own: A whole document, header and root included, so read
+  // strictly.
+  if (mimeData->hasFormat(QString::fromLatin1(kMimeType))) {
+    const QByteArray data = mimeData->data(QString::fromLatin1(kMimeType));
+    const ItemTreeIO::ParseResult result = ItemTreeIO::readString(
+        std::string_view(data.constData(), static_cast<size_t>(data.size())));
+    if (!result.ok)
+      return unreadable(mimeData, sch::core::decodeCp1252(data), result, 0);
 
-  // A plain, STRICT read -- no wrapping, no header fabrication.
-  //
-  // QSpice's clipboard is loose records with neither a file header nor a
-  // «schematic» root, so this FAILS for content copied from QSpice. That
-  // is deliberate for now: the clipboard format in both directions is
-  // still undecided, and the workarounds were hiding the question.
-  ItemTreeIO::ParseResult result = ItemTreeIO::readString(
-      std::string_view(data.constData(), static_cast<size_t>(data.size())));
-
-  const bool     parsed = result.ok;
-  const ItemTree tree   = parsed ? result.tree : ItemTree();
-
-  // Only on FAILURE: a successful paste needs no commentary, and the
-  // owner lookup costs three Win32 calls.
-  if (!parsed) {
-    const QString owner = clipboardOwnerName();
-
-    qWarning().noquote()
-        << "Clipboard paste failed. Owner:"
-        << (owner.isEmpty() ? QStringLiteral("(unknown)") : owner)
-        << "-- formats:" << mimeData->formats().join(QStringLiteral(", "))
-        << "-- first bytes:" << sch::core::decodeCp1252(data.left(80));
+    content.kind = ClipContent::Kind::Records;
+    content.tree = result.tree;
+    return content;
   }
 
-  return tree;
+  const QString   text  = mimeData->hasText() ? mimeData->text() : QString();
+  const qsizetype start = recordsStart(text);
+  const QPI       first = firstRecordType(text, start);
+
+  if (first != QPI::UNKNOWN) {
+    // Windows-1252, so the bytes are the bytes QSpice wrote.  All 256
+    // round-trip through decodeCp1252()/encodeCp1252().  From the first
+    // record on: The header, if any, is not needed and would be in the
+    // way of the wrapper.
+    QByteArray data = sch::core::encodeCp1252(text.mid(start));
+
+    // QSpice's loose records, wrapped in the «schematic» root they lack.
+    // The wrapper's line is taken off the line numbers in messages.
+    const bool wrapped = (first != QPI::SCH);
+    if (wrapped) {
+      const char open  = static_cast<char>(ItemTreeIO::BEGIN_NODE);
+      const char close = static_cast<char>(ItemTreeIO::END_NODE);
+      data = open + QByteArray("schematic\n") + data + '\n' + close + '\n';
+    }
+
+    const ItemTreeIO::ParseResult result = ItemTreeIO::readString(
+        std::string_view(data.constData(), static_cast<size_t>(data.size())),
+        false);
+    // Line numbers in the text as the user has it: less the wrapper's
+    // line, plus the blank lines skipped before the first record.
+    const int skipped =
+        static_cast<int>(text.left(start).count(QLatin1Char('\n')));
+    if (!result.ok)
+      return unreadable(mimeData, text, result, skipped - (wrapped ? 1 : 0));
+
+    content.kind = ClipContent::Kind::Records;
+    content.tree = result.tree;
+    return content;
+  }
+
+  // An image beats text that is not records: Office and browsers often
+  // put both.
+  // Files copied in File Explorer: pictures placed as Insert Image places
+  // them, their bytes as they are -- whichever of them are pictures is
+  // the caller's to find out (SchItemRect::loadImageFile()).
+  if (mimeData->hasUrls()) {
+    for (const QUrl &url : mimeData->urls())
+      if (url.isLocalFile()) content.files.append(url.toLocalFile());
+    if (!content.files.isEmpty()) {
+      content.kind = ClipContent::Kind::Image;
+      return content;
+    }
+  }
+
+  // An SVG -- drawing programs such as Inkscape copy one -- beats a
+  // bitmap, which such programs often offer beside it.
+  if (mimeData->hasFormat(QString::fromLatin1(kSvgMimeType))) {
+    content.svg = mimeData->data(QString::fromLatin1(kSvgMimeType));
+    if (mimeData->hasImage())
+      content.image = qvariant_cast<QImage>(mimeData->imageData());
+    content.kind = ClipContent::Kind::Image;
+    return content;
+  }
+
+  if (mimeData->hasImage()) {
+    content.image = qvariant_cast<QImage>(mimeData->imageData());
+    content.kind  = ClipContent::Kind::Image;
+
+    // The picture's own file bytes, where the program that copied it
+    // offers them beside the bitmap (browsers often do): kept as they
+    // are, as Insert Image keeps a file's -- a JPEG stays a JPEG.
+    for (const char *format : kEncodedImageFormats) {
+      const QString name = QString::fromLatin1(format);
+      if (!mimeData->hasFormat(name)) continue;
+
+      const QByteArray bytes = mimeData->data(name);
+      if (bytes.isEmpty() || QImage::fromData(bytes).isNull()) continue;
+      content.encoded = bytes;
+      break;
+    }
+    return content;
+  }
+
+  if (text.trimmed().isEmpty()) return content;
+
+  // Text, but not records: Paste shows it.
+  content.kind = ClipContent::Kind::Unreadable;
+  content.text = text;
+  return content;
 }
 
 } // namespace SchClpbrd

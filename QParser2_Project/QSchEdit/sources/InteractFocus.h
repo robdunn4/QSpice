@@ -94,6 +94,9 @@ public:
   // the focus.
   void hideDecor();
 
+  // The box drawn as a flash -- see SelFlashTarget.
+  void setFlash(bool on);
+
 protected:
   sch::render::SchItemText *label  = nullptr;
   QGraphicsItem            *box    = nullptr;
@@ -206,6 +209,23 @@ public:
   // -- and that geometry taken as the new starting point.
   void rebuild();
 
+  // A box (a rect, a picture, or an ellipse) whose frame is upright:
+  // Four handles, one on each corner (Robert, 2026-12-11), not two on the
+  // corners the record stores.  Handles 0 and 1 are those two, 2 and 3
+  // the other two:  (pt1.x, pt2.y) and (pt2.x, pt1.y).  A tilted box (an
+  // odd rotation code) keeps its two.  A hierarchical block's box has
+  // four as well, from BlockResizeGesture::handleCorners().
+  static bool         isBox(const sch::render::SchItemBase *item);
+  static QList<Point> boxCorners(const QList<Point> &stored);
+
+  // The handle opposite `index` on a box:  0 and 1, 2 and 3.
+  static int oppositeCorner(int index) { return index ^ 1; }
+
+  // A box's two stored points with corner `index` moved to `p` and the
+  // opposite corner left where it is.
+  static QList<Point> storedAfterCorner(const QList<Point> &stored, int index,
+                                        const Point &p);
+
   // For HandleGesture: how many, where each started, and moving one.
   int   count() const { return static_cast<int>(handles.size()); }
   Point origin(int index) const { return orig.value(index); }
@@ -283,9 +303,14 @@ public:
   // The boxes to where the parts now are.
   void updtDecor();
 
+  // The box of the part whose item is `item` drawn as a flash -- see
+  // SelFlashTarget; null for none.
+  void setFlash(const QGraphicsItem *item);
+
 protected:
   void clearDecor();
 
   QList<SelPart>         selected;
   QList<QGraphicsItem *> boxes;
+  const QGraphicsItem   *flashItem = nullptr;
 };

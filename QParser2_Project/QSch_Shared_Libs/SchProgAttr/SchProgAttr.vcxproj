@@ -15,10 +15,12 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="LookupMerge.h" />
     <ClInclude Include="ProgAttr.h" />
     <ClInclude Include="SchProgAttrVersion.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="LookupMerge.cpp" />
     <ClCompile Include="ProgAttr.cpp" />
     <ClCompile Include="SchProgAttrVersion.cpp" />
   </ItemGroup>
@@ -90,19 +92,16 @@
     <Import Project="$(QtMsBuild)\Qt.props" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
+  <ImportGroup Label="SchLibs">
+    <Import Project="..\SchLibs.props" />
+  </ImportGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
-    <OutDir>$(ProjectDir)lib\$(Platform)\$(Configuration)\</OutDir>
-    <IntDir>$(ProjectDir)obj\$(Platform)\$(Configuration)\</IntDir>
     <TargetName>SchProgAttr</TargetName>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug-ASan|x64'">
-    <OutDir>$(ProjectDir)lib\$(Platform)\$(Configuration)\</OutDir>
-    <IntDir>$(ProjectDir)obj\$(Platform)\$(Configuration)\</IntDir>
     <TargetName>SchProgAttr</TargetName>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
-    <OutDir>$(ProjectDir)lib\$(Platform)\$(Configuration)\</OutDir>
-    <IntDir>$(ProjectDir)obj\$(Platform)\$(Configuration)\</IntDir>
     <TargetName>SchProgAttr</TargetName>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
@@ -115,6 +114,7 @@
       <ConformanceMode>true</ConformanceMode>
       <TreatAngleIncludeAsExternal>true</TreatAngleIncludeAsExternal>
       <ExternalWarningLevel>TurnOffAllWarnings</ExternalWarningLevel>
+      <AdditionalIncludeDirectories>$(SolutionDir)QParser2_Shared_Lib</AdditionalIncludeDirectories>
     </ClCompile>
     <Lib>
       <LinkLibraryDependencies>false</LinkLibraryDependencies>
@@ -132,6 +132,7 @@
       <PreprocessorDefinitions>_DISABLE_STRING_ANNOTATION;_DISABLE_VECTOR_ANNOTATION;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <TreatAngleIncludeAsExternal>true</TreatAngleIncludeAsExternal>
       <ExternalWarningLevel>TurnOffAllWarnings</ExternalWarningLevel>
+      <AdditionalIncludeDirectories>$(SolutionDir)QParser2_Shared_Lib</AdditionalIncludeDirectories>
     </ClCompile>
     <Lib>
       <LinkLibraryDependencies>false</LinkLibraryDependencies>
@@ -149,6 +150,7 @@
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <TreatAngleIncludeAsExternal>true</TreatAngleIncludeAsExternal>
       <ExternalWarningLevel>TurnOffAllWarnings</ExternalWarningLevel>
+      <AdditionalIncludeDirectories>$(SolutionDir)QParser2_Shared_Lib</AdditionalIncludeDirectories>
     </ClCompile>
     <Lib>
       <LinkLibraryDependencies>false</LinkLibraryDependencies>

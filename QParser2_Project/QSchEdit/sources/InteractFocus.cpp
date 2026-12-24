@@ -18,9 +18,11 @@
 #include <RenderStyle.h>
 #include <SchItemBase.h>
 #include <SchItemComp.h>
+#include <SchItemEllipse.h>
 #include <SchItemLine.h>
 #include <SchItemNet.h>
 #include <SchItemPin.h>
+#include <SchItemRect.h>
 #include <SchItemTap.h>
 #include <SchItemText.h>
 #include <SchItemWire.h>
@@ -64,6 +66,19 @@ QList<QPointF> lineScenePoints(const SchItemBase *item) {
 
 } // namespace
 
+namespace {
+
+// The pen of a selected part's box: the selection outline's, or its
+// flash (SelHiLiteStyle).
+QPen selBoxPen(bool flash) {
+  QPen pen(flash ? SelHiLiteStyle::flashColor : SelHiLiteStyle::color);
+  pen.setCosmetic(true);
+  pen.setWidth(flash ? SelHiLiteStyle::flashWidth : SelHiLiteStyle::width);
+  return pen;
+}
+
+} // namespace
+
 void InteractFocus::discard(QGraphicsItem *&item) {
   if (item == nullptr) return;
   if (item->scene() != nullptr) item->scene()->removeItem(item);
@@ -85,10 +100,7 @@ LabelFocus::LabelFocus(SchViewInteract &owner, SchItemText *text)
   // outline. A box around its scene-space bounds says the same thing.
   QGraphicsRectItem *rect =
       new QGraphicsRectItem(label->mapRectToScene(label->elementRect()));
-  QPen pen(SelHiLiteStyle::color);
-  pen.setCosmetic(true);
-  pen.setWidth(2);
-  rect->setPen(pen);
+  rect->setPen(selBoxPen(false));
   rect->setBrush(Qt::NoBrush);
   rect->setZValue(SchItemBase::kZDecoration);
   scene->addItem(rect);
@@ -149,6 +161,11 @@ void LabelFocus::updtDecor() {
 void LabelFocus::hideDecor() {
   discard(tether);
   discard(box);
+}
+
+void LabelFocus::setFlash(bool on) {
+  if (box != nullptr)
+    static_cast<QGraphicsRectItem *>(box)->setPen(selBoxPen(on));
 }
 
 // ---------------------------------------------------------------------------
@@ -259,6 +276,12 @@ void PartsFocus::prune() {
   if (selected.size() != before) updtDecor();
 }
 
+void PartsFocus::setFlash(const QGraphicsItem *item) {
+  if (item == flashItem) return;
+  flashItem = item;
+  updtDecor();
+}
+
 void PartsFocus::clearDecor() {
   for (QGraphicsItem *&box : boxes) discard(box);
   boxes.clear();
@@ -274,10 +297,7 @@ void PartsFocus::updtDecor() {
   // same highlight an active attribute label gets.
   for (const SelPart &part : selected) {
     QGraphicsRectItem *rect = new QGraphicsRectItem(partShown(part));
-    QPen               pen(SelHiLiteStyle::color);
-    pen.setCosmetic(true);
-    pen.setWidth(2);
-    rect->setPen(pen);
+    rect->setPen(selBoxPen(part.item != nullptr && part.item == flashItem));
     rect->setBrush(Qt::NoBrush);
     rect->setZValue(SchItemBase::kZDecoration);
     scene->addItem(rect);
@@ -767,6 +787,51 @@ HandlesFocus::HandlesFocus(SchViewInteract &owner, SchItemBase *element,
   rebuild();
 }
 
+bool HandlesFocus::isBox(const SchItemBase *item) {
+  if (dynamic_cast<const sch::render::SchItemRect *>(item) == nullptr &&
+      dynamic_cast<const sch::render::SchItemEllipse *>(item) == nullptr)
+    return false;
+  if (item->orientCode() % 2 != 0) return false;
+  if (BlockResizeGesture::blockOfBox(item) != nullptr) return false;
+  return item->controlPoints().size() == 2;
+}
+
+QList<Point> HandlesFocus::boxCorners(const QList<Point> &stored) {
+  if (stored.size() < 2) return stored;
+  const Point p1 = stored.at(0);
+  const Point p2 = stored.at(1);
+  return {p1, p2, Point(p1.x, p2.y), Point(p2.x, p1.y)};
+}
+
+QList<Point> HandlesFocus::storedAfterCorner(const QList<Point> &stored,
+                                             int index, const Point &p) {
+  if (stored.size() < 2) return stored;
+  Point p1 = stored.at(0);
+  Point p2 = stored.at(1);
+
+  // Each corner is made of one stored point's x and one's y; those two
+  // follow the pointer.  The opposite corner is made of the other two.
+  switch (index) {
+  case 0:
+    p1 = p;
+    break;
+  case 1:
+    p2 = p;
+    break;
+  case 2:
+    p1.x = p.x;
+    p2.y = p.y;
+    break;
+  case 3:
+    p2.x = p.x;
+    p1.y = p.y;
+    break;
+  default:
+    break;
+  }
+  return {p1, p2};
+}
+
 void HandlesFocus::release() {
   for (SchEditHandle *handle : handles) delete handle;
   handles.clear();
@@ -794,6 +859,7 @@ void HandlesFocus::rebuild() {
   orig = item->controlPoints();
   if (BlockResizeGesture::blockOfBox(item) != nullptr)
     orig = BlockResizeGesture::handleCorners(item, interact.view);
+  else if (isBox(item)) orig = boxCorners(orig);
   for (const Point &p : orig) {
     SchEditHandle *handle = new SchEditHandle();
     handle->setPos(item->mapToScene(QPointF(p.x, p.y)));

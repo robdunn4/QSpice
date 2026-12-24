@@ -102,6 +102,9 @@ constexpr const char *kAnchorMarkFillKey      = "AnchorMarkFill";
 constexpr const char *kFilesGroup             = "Files";
 constexpr const char *kDropConfirmCountKey    = "DropConfirmCount";
 constexpr const char *kAutoDeleteRawFilesKey  = "AutoDeleteRawFiles";
+constexpr const char *kConvertToPngKey        = "ConvertToPng";
+constexpr const char *kBlendWithCanvasKey     = "BlendWithCanvas";
+constexpr const char *kExcludeModelCommentsKey = "ExcludeModelComments";
 constexpr const char *kReverseMouseWheelKey   = "ReverseMouseWheel";
 constexpr const char *kMaxRecentFilesKey      = "MaxRecentFiles";
 constexpr const char *kDefaultSaveDirKey      = "DefaultSaveDir";
@@ -113,6 +116,8 @@ constexpr const char *kGridMajorLinesKey      = "MajorLines";
 constexpr const char *kSelHiLiteColorKey      = "HighlightColor";
 constexpr const char *kPickRadiusKey          = "PickRadiusPixels";
 constexpr const char *kTetherColorKey         = "TetherColor";
+constexpr const char *kPartMarkColorKey       = "PartMarkColor";
+constexpr const char *kSelFlashColorKey       = "SelFlashColor";
 constexpr const char *kZoomGroup              = "Zoom";
 constexpr const char *kMinZoomScaleKey        = "MinScale";
 constexpr const char *kMaxZoomScaleKey        = "MaxScale";
@@ -142,6 +147,10 @@ void importQSpiceBool(QSettings &settings, const char *group, const char *key,
 // select" should never be mistaken for one another.
 const QColor Prefs::kDefaultSelHiLiteColor = QColor(0, 170, 0);
 
+// Red, as QSpice marks the pin of the current row.
+const QColor Prefs::kDefaultPartMarkColor = QColor(255, 0, 0);
+const QColor Prefs::kDefaultSelFlashColor = QColor(255, 0, 0);
+
 QString Prefs::programFolder() {
   // ==================================================================
   // TEMPORARY -- FOR THE AUTHOR'S DEVELOPMENT ENVIRONMENT ONLY.
@@ -161,6 +170,12 @@ QString Prefs::programFolder() {
 #else
   return QCoreApplication::applicationDirPath();
 #endif
+}
+
+QString Prefs::helpFolder() {
+  return QDir(programFolder())
+      .filePath(QString::fromLatin1(Version::kProgramName) +
+                QStringLiteral("_Help"));
 }
 
 QString Prefs::iniFilePath() {
@@ -560,6 +575,11 @@ void Prefs::load() {
       prefValue(settings, kDefaultSaveDirKey, stockSaveDir()));
   autoDeleteRawFiles_ =
       prefBool(settings, kAutoDeleteRawFilesKey, kDefaultAutoDeleteRawFiles);
+  convertToPng_ = prefBool(settings, kConvertToPngKey, kDefaultConvertToPng);
+  blendWithCanvas_ =
+      prefBool(settings, kBlendWithCanvasKey, kDefaultBlendWithCanvas);
+  excludeModelComments_ = prefBool(settings, kExcludeModelCommentsKey,
+                                   kDefaultExcludeModelComments);
   settings.endGroup();
 
   settings.beginGroup(kQSpiceGroup);
@@ -583,6 +603,10 @@ void Prefs::load() {
       prefDouble(settings, kPickRadiusKey, kDefaultPickRadiusPixels));
   setSelHiLiteColor(QColor(
       prefValue(settings, kSelHiLiteColorKey, kDefaultSelHiLiteColor.name())));
+  setPartMarkColor(QColor(
+      prefValue(settings, kPartMarkColorKey, kDefaultPartMarkColor.name())));
+  setSelFlashColor(QColor(
+      prefValue(settings, kSelFlashColorKey, kDefaultSelFlashColor.name())));
   settings.endGroup();
 
   settings.beginGroup(kZoomGroup);
@@ -604,6 +628,18 @@ void Prefs::storeGridVisible(bool visible) {
   QSettings settings(iniFilePath(), QSettings::IniFormat);
   settings.beginGroup(kGridGroup);
   setPrefBool(settings, kGridVisibleKey, gridVisible_, kDefaultGridVisible);
+  settings.endGroup();
+  settings.sync();
+}
+
+void Prefs::storeExcludeModelComments(bool exclude) {
+  excludeModelComments_ = exclude;
+
+  // Written now, this one key only, as storeGridVisible() writes.
+  QSettings settings(iniFilePath(), QSettings::IniFormat);
+  settings.beginGroup(kFilesGroup);
+  setPrefBool(settings, kExcludeModelCommentsKey, excludeModelComments_,
+              kDefaultExcludeModelComments);
   settings.endGroup();
   settings.sync();
 }
@@ -696,6 +732,11 @@ void Prefs::writeAll() const {
   setPrefValue(settings, kDefaultSaveDirKey, defaultSaveDir_, stockSaveDir());
   setPrefBool(settings, kAutoDeleteRawFilesKey, autoDeleteRawFiles_,
               kDefaultAutoDeleteRawFiles);
+  setPrefBool(settings, kConvertToPngKey, convertToPng_, kDefaultConvertToPng);
+  setPrefBool(settings, kBlendWithCanvasKey, blendWithCanvas_,
+              kDefaultBlendWithCanvas);
+  setPrefBool(settings, kExcludeModelCommentsKey, excludeModelComments_,
+              kDefaultExcludeModelComments);
   settings.endGroup();
 
   settings.beginGroup(kQSpiceGroup);
@@ -743,6 +784,10 @@ void Prefs::writeAll() const {
                kDefaultTetherColor.name());
   setPrefValue(settings, kSelHiLiteColorKey, selHiLiteColor_.name(),
                kDefaultSelHiLiteColor.name());
+  setPrefValue(settings, kPartMarkColorKey, partMarkColor_.name(),
+               kDefaultPartMarkColor.name());
+  setPrefValue(settings, kSelFlashColorKey, selFlashColor_.name(),
+               kDefaultSelFlashColor.name());
   settings.endGroup();
 
   settings.beginGroup(kZoomGroup);

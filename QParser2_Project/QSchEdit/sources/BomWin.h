@@ -267,8 +267,8 @@ protected:
   // --- Output ---
 
   void copyTable();
-  void exportCsv();
-  void saveText(bool askPath);
+  // Save As: text or CSV, by the type chosen in the file dialog.
+  void saveAs();
 
   // The columns written, in the header's order: the shown ones, or all.
   QList<int> outputCols(bool shownOnly) const;
@@ -277,7 +277,7 @@ protected:
   // line, without its parts.
   QList<int> outputRows() const;
 
-  // Save: the table as shown, aligned. Copy and CSV: every column.
+  // Text: the table as shown, aligned. Copy and CSV: every column.
   QString tableAsText() const;
   QString tableAsSeparated(QChar separator) const;
 
@@ -311,7 +311,8 @@ protected:
   QSet<int> hiddenCols; // hidden from the header's menu
 
   QString docName;
-  QString savePath; // where Save writes, once Save As has chosen
+  QString lastSavePath;       // Save As starts there next time
+  bool    savedAsCsv = false; // and with that type
 
   bool refreshQueued = false;
   bool filling       = false; // the model being filled

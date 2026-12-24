@@ -32,7 +32,15 @@ inline constexpr int kVersionMinor = 2;
 // 0.2.18: opens schematics with spaces in a symbol's name, as QSpice
 //         writes for a symbol it generated ("TL071 symbol") -- QParser2
 //         0.9.2.
-inline constexpr int kVersionPatch = 18;
+// 0.2.19: Qt Help (SchHelp): Help > QSchView Help and F1 open a help
+//         window at the page for the context; the PDF only without
+//         QSchView.qch.
+// 0.2.20: The help is HTML pages shown in the web browser (QSchView_Help);
+//         Qt Help (SchHelp) and the PDF are gone. F1 still opens the page
+//         for the context, inside dialogs too.
+// 0.2.21: The print dialogs have a Help button (SchOutput), through the
+//         help hook in SchCore (SchHelpRequest.h).
+inline constexpr int kVersionPatch = 21;
 
 // "0.1.0", or "0.1.0 (DEBUG)" in a Debug build: the window title, the
 // log and everything else that shows the program's version -- the build

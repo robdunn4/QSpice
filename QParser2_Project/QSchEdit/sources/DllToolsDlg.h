@@ -9,7 +9,8 @@ class QCheckBox;
 class QComboBox;
 class QSpinBox;
 
-// Preferences > C++ DLL Tools: which DllTools setups are used -- the editor for
+// Preferences > Compilers and Editors (C++ DLL Tools until 0.4.40): which
+// DllTools setups are used -- the editor for text files, the editor for
 // Digital Mars code, the editor for other code, and the compiler for
 // sources with no compiler mark -- the stale-DLL check before a run, and
 // the compile timeout. Shows what was found where (QUX.exe, Digital
@@ -44,12 +45,18 @@ protected:
   void fill(QComboBox *combo, const QList<DllTools::Setup> &setups,
             const QString &current, bool noQSpice);
 
+  // Fills `combo` with the text editor setups, selecting the one in use.
+  // One that cannot start an empty document is marked "(opens files
+  // only)".
+  void fillText(QComboBox *combo);
+
   DllTools::Settings settings;
   DllTools::Files    probe; // stands in for a source when testing a setup
   QString            projectDir;
 
   QComboBox *dmcEditorCombo    = nullptr;
   QComboBox *otherEditorCombo  = nullptr;
+  QComboBox *textEditorCombo   = nullptr;
   QComboBox *compilerCombo     = nullptr;
   QCheckBox *checkBeforeRunBox = nullptr;
   QSpinBox  *timeoutSpin       = nullptr;

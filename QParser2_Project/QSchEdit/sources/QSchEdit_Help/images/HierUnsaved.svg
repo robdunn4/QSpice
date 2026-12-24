@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 210" width="720" height="210" font-family="Segoe UI, Arial, sans-serif" font-size="14">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="720" height="210" fill="#ffffff"/>
+
+  <!-- P -->
+  <rect x="10" y="40" width="200" height="110" rx="8" fill="#e8f0fb" stroke="#3a6ea5" stroke-width="2"/>
+  <text x="110" y="70" text-anchor="middle" font-size="20" font-weight="bold" fill="#1d3f66">P</text>
+  <text x="110" y="96" text-anchor="middle" fill="#222">Open, being netlisted</text>
+  <text x="110" y="118" text-anchor="middle" fill="#222">Used as shown,</text>
+  <text x="110" y="138" text-anchor="middle" fill="#222">unsaved changes too</text>
+
+  <!-- C -->
+  <rect x="260" y="40" width="200" height="110" rx="8" fill="#f2f2f2" stroke="#777" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="360" y="70" text-anchor="middle" font-size="20" font-weight="bold" fill="#333">C</text>
+  <text x="360" y="96" text-anchor="middle" fill="#222">Not open</text>
+  <text x="360" y="118" text-anchor="middle" fill="#222">Read from its file;</text>
+  <text x="360" y="138" text-anchor="middle" fill="#222">its blocks followed</text>
+
+  <!-- G -->
+  <rect x="510" y="40" width="200" height="110" rx="8" fill="#fdf0e0" stroke="#c0762a" stroke-width="2"/>
+  <text x="610" y="70" text-anchor="middle" font-size="20" font-weight="bold" fill="#7a4410">G</text>
+  <text x="610" y="96" text-anchor="middle" fill="#222">Open elsewhere, modified</text>
+  <text x="610" y="118" text-anchor="middle" fill="#222">Saved first, or used</text>
+  <text x="610" y="138" text-anchor="middle" fill="#222">from a temporary copy</text>
+
+  <!-- block arrows -->
+  <line x1="212" y1="95" x2="256" y2="95" stroke="#444" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="462" y1="95" x2="506" y2="95" stroke="#444" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="234" y="86" text-anchor="middle" font-size="12" fill="#444">block</text>
+  <text x="484" y="86" text-anchor="middle" font-size="12" fill="#444">block</text>
+
+  <text x="360" y="22" text-anchor="middle" font-size="15" fill="#222">View &gt; Netlist or Run Simulation in P</text>
+  <text x="360" y="188" text-anchor="middle" font-size="13" fill="#444">QSpice alone would read C and G from their files, leaving G&#8217;s unsaved changes out.</text>
+</svg>

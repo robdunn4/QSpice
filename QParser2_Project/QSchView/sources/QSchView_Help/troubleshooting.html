@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troubleshooting - QSchView Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Troubleshooting</h1>
+<table class="grid" border="1" cellspacing="0" cellpadding="4"><tr><th>Problem</th><th>What to do</th></tr><tr><td valign="top">The Print dialog says Windows could not open the printer</td><td valign="top">The printer is off, asleep, or not connected. Wake it, then choose it again or reopen the dialog. Wait for Windows&rsquo; &ldquo;connecting to printer&rdquo; message rather than canceling it.</td></tr><tr><td valign="top">&ldquo;Nothing to print&rdquo;</td><td valign="top">The schematic, or the visible area, is empty. Choose Whole schematic, or zoom to fit first.</td></tr><tr><td valign="top">The Print dialog forgot my changes</td><td valign="top">It always opens with the printing defaults. Set them with Options &gt; Printing Defaults.</td></tr><tr><td valign="top">Double-clicking a block says the schematic was not found</td><td valign="top">The message names the file it looked for. Check the block&rsquo;s first attribute, and that the schematic is in the folder it names (or beside this schematic).</td></tr><tr><td valign="top">&ldquo;Reload it first?&rdquo; before every print</td><td valign="top">The file is being saved again by another program (QSchEdit, QSpice). Choose Yes to print the latest version.</td></tr><tr><td valign="top">A schematic will not open</td><td valign="top">The message gives the reason and the line. For the details, turn on the log (see <a href="settings.html">Settings and Log Files</a>) and open it again. .qsym files are not supported yet.</td></tr><tr><td valign="top">Something is missing from the drawing</td><td valign="top">If the file is malformed, the status bar says records were left out; with the log on, it lists them.</td></tr><tr><td valign="top">Colors differ from QSpice</td><td valign="top">Check [Colors] in QSchView.ini, and QInstallDirKey if QSpice is installed.</td></tr><tr><td valign="top">A batch run fails</td><td valign="top">Check the result code (see <a href="cmdline.html">Command Line</a>) and the message; run it by hand to see it.</td></tr><tr><td valign="top">Help says it was not found</td><td valign="top">The QSchView_Help folder must be beside QSchView.exe. Extract the zip file again, keeping its folders.</td></tr></table>
+</main>
+</body>
+</html>

@@ -21,7 +21,7 @@
 #include "SchPen.h"
 #include "SchScene.h"
 #include "SchTextLayout.h"
-#include "SelHiLiteItem.h" // SelHiLiteStyle::suppressed
+#include "SelHiLiteItem.h" // SelHiLiteStyle
 
 namespace sch::render {
 
@@ -485,7 +485,8 @@ void SchItemText::paint(QPainter *painter, const QStyleOptionGraphicsItem *,
 
   // Red while its Symbol Properties row is selected -- the same red a
   // highlighted pin's marker takes. Never in printed or exported output.
-  if (highlighted && !SelHiLiteStyle::suppressed) pen.setColor(Qt::red);
+  if (highlighted && !SelHiLiteStyle::suppressed)
+    pen.setColor(SelHiLiteStyle::markColor);
   painter->setPen(pen);
 
   const QFont font = makeFont(item_->fontSize.getValue());

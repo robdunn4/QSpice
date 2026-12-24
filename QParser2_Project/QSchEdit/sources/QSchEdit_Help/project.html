@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Project - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>The Project</h1>
+<p>QSchEdit is the schematic editor of The QParser2 Project. Full sources, documentation, and the ready-to-run files (in the binaries folder; see <a href="installing.html">Installing QSchEdit</a>) are at <a href="https://github.com/robdunn4/QSpice">https://github.com/robdunn4/QSpice</a>.</p>
+<p><b>Support:</b> Please address questions and problem reports to the author, @RDunn, on Qorvo&rsquo;s QSpice support forum: <a href="https://forum.qorvo.com/c/qspice/9">https://forum.qorvo.com/c/qspice/9</a>. See <a href="troubleshooting.html">Troubleshooting</a> for what to include.</p>
+<p><b>Related programs:</b> QSchView, the schematic viewer. Both are built on the same shared libraries, listed with their versions in Help &gt; About.</p>
+<p><b>License:</b> GNU General Public License version 3 (GPL-3.0).</p>
+<p><b>Qt:</b> QSchEdit uses the Qt framework, which has its own licenses. The Qt libraries supplied with QSchEdit are the unmodified open-source Qt 6.11.2 libraries, used under the GNU Lesser General Public License version 3 (LGPL-3.0). Qt sources and licensing details are available from The Qt Company.</p>
+<p>QSpice is a product of Qorvo, Inc. QSchEdit is an independent project. Qorvo neither made nor endorses it. Questions about it go to its author and not to Qorvo.</p>
+<h2>Version history</h2>
+<table class="grid" border="1" cellspacing="0" cellpadding="4">
+<tr><th>Version</th><th>Date</th><th>Changes</th></tr>
+<tr><td valign="top">0.5.48 to 0.5.50</td><td valign="top">2026.12.14</td><td valign="top">A DLL block port&rsquo;s arrow or ground mark is drawn clear of the pin&rsquo;s own mark. A port not set shows its red ! in the same place, and the pin&rsquo;s mark shows too. Symbol Properties says &ldquo;1 port not set&rdquo; or &ldquo;3 ports not set&rdquo; and shows each port&rsquo;s direction and data type, with ??? for each part not set.</td></tr>
+<tr><td valign="top">0.5.47</td><td valign="top">2026.12.13</td><td valign="top">Invert OverBar has an icon of its own, a letter with a bar above it, in place of the Underline icon. Invert Case has an icon too. Both show in every menu that has them.</td></tr>
+<tr><td valign="top">0.5.46</td><td valign="top">2026.12.13</td><td valign="top">Shorter right-click menu names: Edit Text, Edit Attribute, Edit Net Name, Comment, Port, Delete Pin, Delete Port, Edit Description, Add Attribute, Copy Port Definitions, Open Copy in Symbol Editor, Open Copy &amp; Edit, Open Copy as Text, Add Symbol Directory, and Edit User Directories.</td></tr>
+<tr><td valign="top">0.5.44 to 0.5.45</td><td valign="top">2026.12.13</td><td valign="top">Search QSpice Help, on the right-click menu of text being edited, searches QSpice&rsquo;s help for the selected text as QSpice does. Related QSpice Help moved to the bottom of a component&rsquo;s right-click menu.</td></tr>
+<tr><td valign="top">0.5.43</td><td valign="top">2026.12.13</td><td valign="top">A component&rsquo;s right-click menu has Related QSpice Help for every kind of component in place of QSpice&rsquo;s three labels. It is now available for a hierarchical block too.</td></tr>
+<tr><td valign="top">0.5.42</td><td valign="top">2026.12.13</td><td valign="top">Help search ignores word endings and little words, ranks pages by their index terms too, and lists the pages holding the most words when none holds them all. The Hierarchy page is now Hierarchical Blocks.</td></tr>
+<tr><td valign="top">0.5.38 to 0.5.41</td><td valign="top">2026.12.12</td><td valign="top">Pasting a .model or .subckt or dropping a file holding one offers to make a symbol for it as QSpice&rsquo;s Autogenerate Symbol does. Comments are kept unless Exclude Comments is checked. The Library File dialog has Remove Comments and stores backslashes as QSpice reads them. Symbols can be made in the symbol editor too. Several model files dropped together open in text windows. Pictures are dropped or pasted one at a time. New help pages: Copy, Paste, and Drop; Symbols from SPICE Models; and Library Files. Pictures can be dragged onto the canvas. Files copied in File Explorer and pasted are treated as dropped ones.</td></tr>
+<tr><td valign="top">0.5.34 to 0.5.35</td><td valign="top">2026.12.11</td><td valign="top">A DLL block port not yet set is marked with <img src="images/PortErrorMark.svg" alt="!" style="height:1.1em; vertical-align:-0.2em"> over everything else, here and in QSchView. The Symbol Properties pane shows <img src="images/PortErrorMark.svg" alt="!" style="height:1.1em; vertical-align:-0.2em"> and counts such ports. Ports left partly set in QSpice or with unknown values count as not set, and QSchEdit warns of them before a run, a compile, or port definitions.</td></tr>
+<tr><td valign="top">0.5.32 to 0.5.33</td><td valign="top">2026.12.11</td><td valign="top">Rectangles, ellipses, pictures, and hierarchical blocks have resize handles on all four corners. A resize stops short of making a shape flat or turning it over.</td></tr>
+<tr><td valign="top">0.5.31</td><td valign="top">2026.12.11</td><td valign="top">Pictures draw as in QSpice: Over boxes and ellipses and under everything else. A picture&rsquo;s raster op combines it with the canvas color, and print and export show it too. TIFF pictures are converted to PNG like BMPs. Pictures with clear areas are blended with the canvas color when inserted or pasted.</td></tr>
+<tr><td valign="top">0.5.30</td><td valign="top">2026.12.11</td><td valign="top">Pictures: Image Properties shows the format, bytes, and sizes, and has Convert to PNG and Blend with Canvas Color. An SVG picture&rsquo;s PNG for QSpice is drawn at the size shown and redrawn when it is resized. BMP pictures are converted to PNG when pasted or inserted. Tools &gt; Convert BMP Pictures to PNG converts those already there. Clear areas are blended with QSpice&rsquo;s canvas color since QSpice ignores transparency.</td></tr>
+<tr><td valign="top">0.5.27 to 0.5.29</td><td valign="top">2026.12.11</td><td valign="top">Paste is offered only when there is something to paste. --version and --help work too.</td></tr>
+<tr><td valign="top">0.5.26</td><td valign="top">2026.12.11</td><td valign="top">About QSchEdit shows QSpice&rsquo;s folder and the build time of each QSpice program.</td></tr>
+<tr><td valign="top">0.5.25</td><td valign="top">2026.12.11</td><td valign="top">Command line: -version and -help. Errors in the arguments are reported. Only schematics and symbols open from the command line. -new ascii is gone.</td></tr>
+<tr><td valign="top">0.5.20 to 0.5.24</td><td valign="top">2026.12.10</td><td valign="top">Pictures: Insert Image keeps the file as it is and places it at one unit per pixel as QSpice does. Pictures can be pasted in schematics and symbols keeping a picture&rsquo;s own file when the clipboard offers it; image files copied in File Explorer paste too. SVG pictures stay vector drawings. Dragging a corner keeps a picture&rsquo;s proportions. As in QSpice, a picture has no outline and its right-click menu has Image Properties.</td></tr>
+<tr><td valign="top">0.5.17 to 0.5.19</td><td valign="top">2026.12.09 to 2026.12.10</td><td valign="top">The netlist window: Refresh and Show Schematic. View &gt; Netlist reuses it and it shows the netlist a simulation runs. It and the other text windows no longer stay in front of the schematic.</td></tr>
+<tr><td valign="top">0.5.7 to 0.5.16</td><td valign="top">2026.12.08 to 2026.12.09</td><td valign="top">Copy and paste with QSpice. Items copied in QSpice paste into QSchEdit and designators are renumbered only when they clash. A whole symbol pastes into a schematic as a part or into a new, empty symbol, or opens as a new symbol. Copy Symbol to Clipboard works. Open a Copy in Symbol Editor is on a part&rsquo;s right-click menu. Debug builds have Inspect Clipboard.</td></tr>
+<tr><td valign="top">0.5.6</td><td valign="top">2026.12.08</td><td valign="top">About QSchEdit also shows the compiler, Qt, and Windows versions and where QSpice&rsquo;s QUX.exe is. It has Copy and Help buttons and can be resized.</td></tr>
+<tr><td valign="top">0.5.1 to 0.5.5</td><td valign="top">2026.12.06 to 2026.12.07</td><td valign="top">This help with Help buttons in the dialogs and F1. The grid is hidden by default. The Interactive BOM has one Save As for text or CSV. Small fixes.</td></tr>
+<tr><td valign="top">0.4.40 to 0.4.42</td><td valign="top">2026.12.05</td><td valign="top">A New button opening Start a New File. New ASCII File. Compilers and Editors chooses the editor for text files and File &gt; Open opens text files in it. The Components toolbar.</td></tr>
+</table>
+<p>Earlier versions were development versions and are not listed.</p>
+</main>
+</body>
+</html>

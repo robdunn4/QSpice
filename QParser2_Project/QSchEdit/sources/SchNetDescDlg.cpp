@@ -5,6 +5,8 @@
 #include <QLineEdit>
 #include <QVBoxLayout>
 
+#include "DlgHelp.h"
+
 SchNetDescDlg::SchNetDescDlg(const QString &text, QWidget *parent)
     : QDialog(parent) {
   setWindowTitle(tr("Port Description"));
@@ -26,6 +28,7 @@ SchNetDescDlg::SchNetDescDlg(const QString &text, QWidget *parent)
 
   QDialogButtonBox *buttons = new QDialogButtonBox(
       QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+  dlghelp::addHelp(this, buttons, QStringLiteral("port.description"));
   layout->addWidget(buttons);
 
   connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);

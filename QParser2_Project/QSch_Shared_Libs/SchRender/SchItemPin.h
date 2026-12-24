@@ -123,9 +123,23 @@ public:
   // direction and a data type.
   bool onDllBlock() const;
 
-  // A DLL block's port still lacking its direction, or -- other than a
-  // DLL's GND, which takes none -- its data type.
-  bool portTypeUnset() const;
+  // A DLL block's port that is not complete: Complete is Input or OutPut
+  // with a known data type, or DLL's GND (whose data type is ignored).
+  // QSpice lets a port be left partly set, and a file may hold values
+  // nobody knows (Robert, 2026-12-11).
+  bool portTypeUnset() const { return !portProblem().isEmpty(); }
+
+  // What is wrong with this port's type, or empty if it is complete or
+  // this is no DLL port: "Direction not set", "Data type not set",
+  // "Unknown direction value 7", "Unknown data type value 14".
+  QString        portProblem() const;
+  static QString portProblem(int pinInfo);
+
+  // The mark's look, for both the canvas and the Symbol Properties pane:
+  // A red ring filled with `fill` around a red `glyph`, centered on
+  // `center` with `radius`, in the painter's current (device) units.
+  static void paintMarkGlyph(QPainter *painter, const QPointF &center,
+                             double radius, QChar glyph, const QColor &fill);
 
   // QSpice's own menu wording: "Input", "OutPut", "DLL's GND"; "boolean"
   // .. "float(64 bit double)", "Bit Vector". Empty for 0 or unknown.
@@ -167,8 +181,9 @@ protected:
 
   // A DLL block's port, ON SCREEN only: an arrowhead on the lead just
   // outside the box -- pointing in for Input, out for OutPut -- a ground
-  // mark for DLL's GND, a red "!" while unset. Also keeps the tooltip
-  // current.
+  // mark for DLL's GND, an unset port's red "!" in a circle.  All past the
+  // pin's own mark, which stays (Robert, 2026-12-14).  Also keeps the
+  // tooltip current.
   void paintPortMark(QPainter *painter);
 
   void paint(QPainter *painter, const QStyleOptionGraphicsItem *option,

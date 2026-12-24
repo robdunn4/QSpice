@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Library Files - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Library Files</h1>
+<p>A component&rsquo;s symbol may hold a library file: The model or subcircuit QSpice uses for it. The field holds one of two things:</p>
+<ul>
+<li><b>A file name:</b> QSpice reads that file. It may be a name alone, a path from the schematic&rsquo;s folder, or a full path.</li>
+<li><b>Embedded text:</b> The model or subcircuit itself, stored in the symbol. A symbol made from SPICE model text carries its text this way (see <a href="spicemodels.html">Symbols from SPICE Models</a>).</li>
+</ul>
+<h2>The Library File dialog</h2>
+<p>The Library File dialog shows the field with embedded text as lines, ready to read and edit. Its status line says which kind the field holds.</p>
+<p class="fig"><img src="images/LibFileDlg.png"><br><span class="cap">The Library File dialog with an embedded subcircuit: Its comments say what each pin is.</span></p>
+<p>The buttons:</p>
+<ul>
+<li><b>Load from File:</b> Replaces the text with a file&rsquo;s contents, to embed.</li>
+<li><b>Link File:</b> Replaces the text with a file&rsquo;s name, its path from the schematic&rsquo;s folder, or its full path. The arrow beside it chooses which.</li>
+<li><b>Save As:</b> Writes the text to a file.</li>
+<li><b>Clear:</b> Empties the text.</li>
+<li><b>Remove Comments:</b> See below.</li>
+</ul>
+<p>Ctrl+Z in the text takes back any of these. OK stores the result. Cancel leaves the component as it was.</p>
+<h2>Comments and backslashes</h2>
+<p><b>Remove Comments.</b> For embedded text, Remove Comments takes out the comments and blank lines and joins continued lines: The text as QSpice&rsquo;s Autogenerate Symbol would have stored it. It is available only when there are comments. Ctrl+Z in the text brings them back.</p>
+<p><b>Backslashes.</b> In embedded text, QSpice reads every backslash followed by n as a line break, even in a path such as C:\new\parts.lib. There is no way to store one. OK therefore changes such a backslash to a forward slash (C:/new\parts.lib) and says so. QSpice and Windows both accept forward slashes in paths. Other backslashes are stored as they are.</p>
+<h2>QSpice&rsquo;s symbol libraries</h2>
+<p>When QSchEdit loads QSpice&rsquo;s symbol libraries, it leaves out any record a symbol may not hold and lists them in a message. The library files themselves are not changed.</p>
+</main>
+</body>
+</html>

@@ -55,6 +55,7 @@
 #include <SchMicro.h>
 #include <SchStringDecode.h>
 
+#include "DlgHelp.h"
 #include "DllBlock.h"
 #include "SchLibFileDlg.h"
 #include "SchView.h"
@@ -520,10 +521,11 @@ void BomWin::buildButtons(QHBoxLayout *row) {
 
   QPushButton *copyBtn = new QPushButton(tr("&Copy Table"), this);
   copyBtn->setToolTip(tr("Copy the whole table, tab-separated"));
-  QPushButton *csvBtn  = new QPushButton(tr("&Export CSV..."), this);
-  QPushButton *saveBtn = new QPushButton(tr("&Save"), this);
-  saveBtn->setToolTip(tr("Save the table as text"));
+  // One way to write a file (Robert, 2026-12-06): Save As, as text or
+  // CSV by the type chosen. No Save: each file is a snapshot of the
+  // table, never a document to write over unasked.
   QPushButton *saveAsBtn = new QPushButton(tr("Save &As..."), this);
+  saveAsBtn->setToolTip(tr("Save the table as text or CSV"));
   QPushButton *closeBtn  = new QPushButton(tr("Close"), this);
 
   // The schematic at the left; the edits, then the table's output and
@@ -534,10 +536,14 @@ void BomWin::buildButtons(QHBoxLayout *row) {
   row->addWidget(applyBtn);
   row->addWidget(discardBtn);
   row->addSpacing(16);
-  for (QPushButton *btn : {copyBtn, csvBtn, saveBtn, saveAsBtn, closeBtn})
-    row->addWidget(btn);
-  for (QPushButton *btn : {showBtn, applyBtn, discardBtn, copyBtn, csvBtn,
-                           saveBtn, saveAsBtn, closeBtn})
+  for (QPushButton *btn : {copyBtn, saveAsBtn, closeBtn}) row->addWidget(btn);
+
+  // Help, at the far right: the Interactive BOM page (MainWin::
+  // helpPage()); F1 in the window too.
+  dlghelp::setHelpId(this, QStringLiteral("bom"));
+  dlghelp::addHelpButton(this, row);
+  for (QPushButton *btn :
+       {showBtn, applyBtn, discardBtn, copyBtn, saveAsBtn, closeBtn})
     btn->setAutoDefault(false);
 
   connect(showBtn, &QPushButton::clicked, this, [this]() {
@@ -546,9 +552,7 @@ void BomWin::buildButtons(QHBoxLayout *row) {
   connect(applyBtn, &QPushButton::clicked, this, &BomWin::applyPending);
   connect(discardBtn, &QPushButton::clicked, this, &BomWin::discardPending);
   connect(copyBtn, &QPushButton::clicked, this, &BomWin::copyTable);
-  connect(csvBtn, &QPushButton::clicked, this, &BomWin::exportCsv);
-  connect(saveBtn, &QPushButton::clicked, this, [this]() { saveText(false); });
-  connect(saveAsBtn, &QPushButton::clicked, this, [this]() { saveText(true); });
+  connect(saveAsBtn, &QPushButton::clicked, this, &BomWin::saveAs);
   connect(closeBtn, &QPushButton::clicked, this, &QWidget::close);
 }
 
@@ -1658,48 +1662,44 @@ void BomWin::copyTable() {
   statusLbl->setText(tr("The table is on the clipboard."));
 }
 
-void BomWin::exportCsv() {
-  if (!confirmOutput(tr("Export CSV"))) return;
+void BomWin::saveAs() {
+  if (!confirmOutput(tr("Save BOM As"))) return;
 
-  const QString path = QFileDialog::getSaveFileName(
-      this, tr("Export CSV"), suggestedPath(QStringLiteral(".csv")),
-      tr("CSV Files (*.csv);;All Files (*)"));
+  const QString textType = tr("Text Files (*.txt)");
+  const QString csvType  = tr("CSV Files (*.csv)");
+
+  // The last file's folder, name and type; at first, beside the
+  // schematic as text.
+  QString chosenType = savedAsCsv ? csvType : textType;
+  QString path       = QFileDialog::getSaveFileName(
+      this, tr("Save BOM As"),
+      lastSavePath.isEmpty() ? suggestedPath(QStringLiteral(".txt"))
+                                   : lastSavePath,
+      textType + QStringLiteral(";;") + csvType, &chosenType);
   if (path.isEmpty()) return;
 
-  // UTF-8 with a byte-order mark, or Excel takes "µ" for two characters.
-  const QByteArray bytes =
-      QByteArray("\xEF\xBB\xBF") + tableAsSeparated(QLatin1Char(',')).toUtf8();
+  // The type chosen decides the format; a typed .csv or .txt wins.
+  bool csv = (chosenType == csvType);
+  if (path.endsWith(QStringLiteral(".csv"), Qt::CaseInsensitive)) csv = true;
+  if (path.endsWith(QStringLiteral(".txt"), Qt::CaseInsensitive)) csv = false;
+  if (QFileInfo(path).suffix().isEmpty())
+    path += csv ? QStringLiteral(".csv") : QStringLiteral(".txt");
+
+  // Text: the table as shown, aligned. CSV: every column, UTF-8 with a
+  // byte-order mark, or Excel takes "µ" for two characters.
+  const QByteArray bytes = csv ? QByteArray("\xEF\xBB\xBF") +
+                                     tableAsSeparated(QLatin1Char(',')).toUtf8()
+                               : tableAsText().toUtf8();
+
   QString error;
   if (!writeFile(path, bytes, error)) {
-    QMessageBox::warning(this, tr("Export CSV"),
+    QMessageBox::warning(this, tr("Save BOM As"),
                          tr("Could not write %1:\n%2")
                              .arg(QDir::toNativeSeparators(path), error));
     return;
   }
-  statusLbl->setText(tr("Exported to %1.").arg(QFileInfo(path).fileName()));
-}
-
-void BomWin::saveText(bool askPath) {
-  if (!confirmOutput(tr("Save BOM"))) return;
-
-  // Save before any Save As is a Save As.
-  QString path = savePath;
-  if (askPath || path.isEmpty()) {
-    path = QFileDialog::getSaveFileName(
-        this, tr("Save BOM As"),
-        savePath.isEmpty() ? suggestedPath(QStringLiteral(".txt")) : savePath,
-        tr("Text Files (*.txt);;All Files (*)"));
-    if (path.isEmpty()) return;
-  }
-
-  QString error;
-  if (!writeFile(path, tableAsText().toUtf8(), error)) {
-    QMessageBox::warning(this, tr("Save BOM"),
-                         tr("Could not write %1:\n%2")
-                             .arg(QDir::toNativeSeparators(path), error));
-    return;
-  }
-  savePath = path;
+  lastSavePath = path;
+  savedAsCsv   = csv;
   statusLbl->setText(tr("Saved to %1.").arg(QFileInfo(path).fileName()));
 }
 

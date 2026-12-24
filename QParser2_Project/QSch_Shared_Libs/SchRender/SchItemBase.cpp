@@ -29,16 +29,16 @@ using DrawKind = SchItemBase::DrawKind;
 
 // The drawing orders, bottom first -- see SchItemBase::DrawKind.
 constexpr DrawKind kSchematicOrder[] = {
-    DrawKind::Component,  DrawKind::ImageRect, DrawKind::Rect,
-    DrawKind::Ellipse,    DrawKind::Triangle,  DrawKind::Tap,
-    DrawKind::Line,       DrawKind::Arc,       DrawKind::Arc3P,
-    DrawKind::Coil,       DrawKind::Zigzag,    DrawKind::Pin,
-    DrawKind::Bus,        DrawKind::Wire,      DrawKind::Junction,
+    DrawKind::Rect,       DrawKind::Ellipse,  DrawKind::ImageRect,
+    DrawKind::Component,  DrawKind::Triangle, DrawKind::Tap,
+    DrawKind::Line,       DrawKind::Arc,      DrawKind::Arc3P,
+    DrawKind::Coil,       DrawKind::Zigzag,   DrawKind::Pin,
+    DrawKind::Bus,        DrawKind::Wire,     DrawKind::Junction,
     DrawKind::SymbolText, DrawKind::Net};
 
 // Component last: a symbol holds none, and a symbol document neither.
 constexpr DrawKind kSymbolOrder[] = {
-    DrawKind::ImageRect,     DrawKind::Rect,     DrawKind::Ellipse,
+    DrawKind::Rect,          DrawKind::Ellipse,  DrawKind::ImageRect,
     DrawKind::Line,          DrawKind::Tap,      DrawKind::Triangle,
     DrawKind::Arc3P,         DrawKind::Coil,     DrawKind::Zigzag,
     DrawKind::Arc,           DrawKind::Pin,      DrawKind::Bus,

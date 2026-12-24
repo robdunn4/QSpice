@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="Source Files">
@@ -16,6 +16,9 @@
     <Filter Include="Form Files">
       <UniqueIdentifier>{99349809-55BA-4b9d-BF79-8FDBB0286EB3}</UniqueIdentifier>
       <Extensions>ui</Extensions>
+    </Filter>
+    <Filter Include="Help Files">
+      <UniqueIdentifier>{BDA0BF31-D1A1-42BB-8165-7F8A343BD130}</UniqueIdentifier>
     </Filter>
     <Filter Include="Translation Files">
       <UniqueIdentifier>{639EADAA-A684-42e4-A9AD-28FC9BCB8F7C}</UniqueIdentifier>
@@ -147,6 +150,15 @@
     <ClInclude Include="AppInstances.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="AutoSymbol.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="AutoSymbolDlg.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="ModelText.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="SchOmittedDlg.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -271,6 +283,30 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="BomWin.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="ViewNotice.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="LookupMergeCmd.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="SchLookup.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="SymPinOverlap.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="NewFileDlg.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="ComponentBar.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="ClipInspectDlg.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="DlgHelp.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>
@@ -436,6 +472,15 @@
     <ClCompile Include="AppInstances.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="AutoSymbol.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="AutoSymbolDlg.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="ModelText.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="SchOmittedDlg.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -568,8 +613,38 @@
     <ClCompile Include="BomWin.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="ViewNotice.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="LookupMergeCmd.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SchLookup.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SymPinOverlap.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="NewFileDlg.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="ComponentBar.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="ClipInspectDlg.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <None Include="PrintHeaderFooterFields.md" />
+    <None Include="Maintaining_Help.md">
+      <Filter>Help Files</Filter>
+    </None>
+    <None Include="MakeHelpSearch.ps1">
+      <Filter>Help Files</Filter>
+    </None>
+    <None Include="QSchEdit_Help.html">
+      <Filter>Help Files</Filter>
+    </None>
   </ItemGroup>
 </Project>

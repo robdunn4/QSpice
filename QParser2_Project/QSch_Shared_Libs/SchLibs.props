@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SchLibs.props: Where every QSch_Shared_Libs library builds, imported by
+  each library's .vcxproj (after UserMacros).
+
+  Build\lib\<Platform>\<Configuration>\        the .lib files, all together
+  Build\obj\<Project>\<Platform>\<Configuration>\   each library's objects,
+                                                moc output and build logs
+
+  Paths come from this file's own folder, so they do not depend on which
+  solution builds the libraries. Each configuration has its own folders,
+  so switching configuration does not rebuild. Programs reference the
+  libraries as projects, so they find the .lib files without a path.
+-->
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <SchLibsBuildDir>$(MSBuildThisFileDirectory)Build\</SchLibsBuildDir>
+    <OutDir>$(SchLibsBuildDir)lib\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(SchLibsBuildDir)obj\$(ProjectName)\$(Platform)\$(Configuration)\</IntDir>
+  </PropertyGroup>
+</Project>

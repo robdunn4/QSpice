@@ -16,7 +16,7 @@ class SchItemPin;
 }
 
 // Removes one PIN from a placed component -- a hierarchical block's
-// port, from its pin menu's "Delete this port".
+// port, from its pin menu's "Delete Port".
 //
 // Not AddRemElemsCmd. That command handles top-level elements, and on
 // undo it reattaches a node with TreeNode::addLast(), which is harmless

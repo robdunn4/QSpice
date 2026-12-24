@@ -6,6 +6,7 @@
 class QPlainTextEdit;
 class QLabel;
 class QToolButton;
+class QPushButton;
 
 // Editing a symbol's LIBRARY FILE string in something better than a
 // one-line cell.
@@ -18,8 +19,14 @@ class QToolButton;
 //
 // The distinction is not cosmetic: a file name can contain a backslash
 // followed by n -- C:\new\test.lib -- so decoding unconditionally would
-// break the very paths this field usually holds. Decoding, and the
-// "\\" escape for a literal backslash, apply ONLY to bar-prefixed text.
+// break the very paths this field usually holds. Decoding applies ONLY
+// to bar-prefixed text.
+//
+// In embedded text, QSpice reads every "\n" as a line break and has no
+// escape for a backslash (EmbedTests, 2026-12-12).  A backslash before
+// 'n' therefore cannot be stored: OK changes it to '/' and says so.  An
+// earlier "\\" escape here was QSchEdit's own.  QSpice never undid
+// it.
 //
 // The bar is NOT shown (Robert, 2026-11-15): stored embedded text opens
 // without it, and OK adds it. Which of the two the text is follows from
@@ -46,11 +53,12 @@ public:
 
   // --- The encoding, shared with whoever else needs it ---
 
-  // Decodes a stored string for display: "\n" becomes a newline and
-  // "\\" a single backslash. Only meaningful for bar-prefixed text.
+  // Decodes a stored string for display: "\n" becomes a newline.  Only
+  // meaningful for bar-prefixed text.
   static QString decodeLines(const QString &stored);
 
-  // The reverse, for storing.
+  // The reverse, for storing.  A backslash before 'n' must be gone
+  // already (ModelText::fixLineBreakEscapes()).
   static QString encodeLines(const QString &text);
 
   // How Link to File writes the path it picks: the NAME alone, RELATIVE
@@ -81,6 +89,15 @@ protected:
   void onLinkFile(int kind);
   void onSaveAs();
   void onClear();
+
+  // Remove Comments: The text as QSpice would embed it (ModelText::
+  // logicalLines()), as one edit the editor's undo takes back.  Enabled
+  // while embedded text has comments.
+  void         onRemoveComments();
+  QPushButton *removeCommentsBtn = nullptr;
+
+  // OK: A backslash before 'n' changed to '/' first and the user told.
+  void accept() override;
 
   void updtStatus();
 

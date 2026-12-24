@@ -6,7 +6,7 @@
 class QListWidget;
 class QPushButton;
 
-// Symbol & IP browser > Edit User-Supplied Directories: the user's own
+// Symbol & IP browser > Edit User Directories: the user's own
 // symbol folders as a list to add to, remove from and reorder. The
 // order is the order the browser shows them in.
 //

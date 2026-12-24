@@ -354,10 +354,11 @@ public:
   // block's box -- its largest rectangle. Null for anything else.
   static QGraphicsItem *blockOfBox(const sch::render::SchItemBase *item);
 
-  // Where a block box's two handles go: the corners shown at the TOP-LEFT
-  // and BOTTOM-RIGHT on screen, whatever the block's rotation or mirror
-  // and whichever corners the record stores -- in the box's own
-  // coordinates, top-left first.
+  // Where a block box's four handles go: The corners shown at the
+  // TOP-LEFT and BOTTOM-RIGHT on screen first, whatever the block's
+  // rotation or mirror and whichever corners the record stores, then the
+  // other two -- in the box's own coordinates.  Any of them can be
+  // dragged: The two edges that meet there move.
   static QList<Point> handleCorners(const sch::render::SchItemBase *rect,
                                     const QGraphicsView            *view);
 

@@ -38,6 +38,8 @@ namespace {
 constexpr const char *kUseSection       = "use";
 constexpr const char *kCompilersSection = "compilers";
 constexpr const char *kEditorsSection   = "editors";
+constexpr const char *kTextEditorsSection = "texteditors";
+constexpr const char *kNewSuffix          = ".New"; // "Name.New = ..."
 
 constexpr const char *kDefaultCompiler = kDmcCompiler;
 
@@ -45,6 +47,7 @@ constexpr const char *kDefaultCompiler = kDmcCompiler;
 constexpr const char *kCompilerKey       = "Compiler";
 constexpr const char *kDmcEditorKey      = "DmcEditor";
 constexpr const char *kOtherEditorKey    = "OtherEditor";
+constexpr const char *kTextEditorKey     = "TextEditor";
 constexpr const char *kCheckBeforeRunKey = "CheckBeforeRun";
 constexpr const char *kTimeoutSecsKey    = "TimeoutSecs";
 constexpr const char *kUseClangFormatKey = "UseClangFormat";
@@ -165,21 +168,66 @@ const QList<Setup> &builtInEditors() {
   return setups;
 }
 
+// The built-in text editors. Notepad++ starts empty only with
+// -nosession -multiInst: without them it restores its last session.
+// Windows 11 Notepad restores its last session unless its own "When
+// Notepad starts" setting says otherwise; no switch overrides that.
+// Notepad is always there; QSpice's editor
+// cannot be started with an empty document from a command line, so it
+// is not one (Robert, 2026-12-05). "System" opens a file only.
+const QList<TextSetup> &builtInTextEditors() {
+  static const QList<TextSetup> setups = {
+      {QString::fromLatin1(kNotepadEditor),
+       QStringLiteral(R"(notepad.exe "{src}")"), QStringLiteral("notepad.exe")},
+      {QStringLiteral("NotepadPP"),
+       QStringLiteral(R"("%ProgramFiles%\Notepad++\notepad++.exe" "{src}")"),
+       QStringLiteral(
+           R"("%ProgramFiles%\Notepad++\notepad++.exe" -nosession -multiInst)")},
+      {QString::fromLatin1(kVsCodeEditor),
+       QStringLiteral(R"("{vscode}" "{src}")"),
+       QStringLiteral(R"("{vscode}" --new-window)")},
+      {QStringLiteral("System"), QStringLiteral(R"(start "" "{src}")"),
+       QString()},
+  };
+  return setups;
+}
+
+// Takes a [TextEditors] line, "Name = open" or "Name.New = new", into
+// `list`: the setup of that name (any case), added if there is none.
+void addTextLine(QList<TextSetup> &list, const QString &key,
+                 const QString &value) {
+  const bool isNew =
+      key.endsWith(QLatin1String(kNewSuffix), Qt::CaseInsensitive);
+  const QString name =
+      isNew ? key.left(key.size() - static_cast<qsizetype>(qstrlen(kNewSuffix)))
+                  .trimmed()
+            : key;
+
+  for (TextSetup &existing : list) {
+    if (existing.name.compare(name, Qt::CaseInsensitive) != 0) continue;
+    if (isNew) existing.blank = value;
+    else existing.open = value;
+    return;
+  }
+  list.append(isNew ? TextSetup{name, QString(), value}
+                    : TextSetup{name, value, QString()});
+}
+
 // The file written when there is none: every built-in setup, and how
 // to change them.
 QString defaultFileText() {
   QString text = QStringLiteral(
-      "; %1_DllTools.ini -- the compilers and editors for C++ DLL blocks\n"
+      "; %1_DllTools.ini -- the compilers and editors: for C++ DLL blocks,\n"
+      "; and the editor for text files (netlists, libraries)\n"
       ";\n"
       "; Read as written: quotes and backslashes mean what they say here,\n"
       "; unlike in %1.ini. Edits take effect at once; delete the file to\n"
-      "; get the defaults back. Preferences > C++ DLL Tools rewrites the "
-      "[Use]\n"
-      "; lines it sets, and nothing else: comments and setups stay as\n"
-      "; written.\n"
+      "; get the defaults back. Preferences > Compilers and Editors\n"
+      "; rewrites the [Use] lines it sets, and nothing else: comments and\n"
+      "; setups stay as written.\n"
       ";\n"
-      "; [Use] picks setups from [Compilers] and [Editors] by name. Add\n"
-      "; setups of your own under any new name.\n"
+      "; [Use] picks setups from [Compilers], [Editors] and [TextEditors]\n"
+      "; by name. Add setups of your own under any new name.\n"
       ";\n"
       "; A generated .cpp names the compiler its code is written for in its\n"
       "; header -- \"// QSchEdit-Compiler: MSVC\". It is compiled with that\n"
@@ -197,7 +245,8 @@ QString defaultFileText() {
       ";     {qux}       QUX.exe\n"
       ";     {dir}       the .cpp's folder\n"
       ";     {base}      the DLL's name, without extension\n"
-      ";     {src}       the .cpp, full path\n"
+      ";     {src}       the .cpp, full path (for a text editor, the\n"
+      ";                 text file)\n"
       ";     {dll}       the .dll, full path\n"
       ";     {vcvars32}  Visual Studio's vcvars32.bat (found with vswhere)\n"
       ";     {devenv}    Visual Studio's devenv.exe (found with vswhere)\n"
@@ -218,6 +267,11 @@ QString defaultFileText() {
       "; The editor for code written for any other compiler. Never QSpice:\n"
       "; its Compile always runs Digital Mars, which cannot build that code.\n"
       "OtherEditor = %4\n"
+      "\n"
+      "; The editor for text files -- File > Open of a .cir, .lib, .txt\n"
+      "; and the like -- and for New ASCII File, which starts it with an\n"
+      "; empty document.\n"
+      "TextEditor = Notepad\n"
       "\n"
       "; The compiler for files with no mark.\n"
       "Compiler = %2\n"
@@ -265,6 +319,24 @@ QString defaultFileText() {
   for (const Setup &setup : builtInEditors())
     text +=
         setup.name + QStringLiteral(" = ") + setup.command + QLatin1Char('\n');
+
+  text += QStringLiteral(
+      "\n"
+      "[TextEditors]\n"
+      "; For text files. Each has two lines: \"Name = \" opens a file\n"
+      "; ({src}); \"Name.New = \" starts it with a new, empty document (none:\n"
+      "; it cannot, so New ASCII File cannot use it).\n"
+      "; Notepad   -- Windows' Notepad\n"
+      "; NotepadPP -- Notepad++\n"
+      "; VSCode    -- Visual Studio Code, a new window for New\n"
+      "; System    -- whatever Windows opens the file with (open only)\n");
+
+  for (const TextSetup &setup : builtInTextEditors()) {
+    text += setup.name + QStringLiteral(" = ") + setup.open + QLatin1Char('\n');
+    if (!setup.blank.isEmpty())
+      text += setup.name + QString::fromLatin1(kNewSuffix) +
+              QStringLiteral(" = ") + setup.blank + QLatin1Char('\n');
+  }
 
   return text;
 }
@@ -638,6 +710,13 @@ const Setup *Settings::findEditor(const QString &name) const {
   return findIn(editors, name);
 }
 
+const TextSetup *Settings::findTextEditor(const QString &name) const {
+  for (const TextSetup &setup : textEditors)
+    if (setup.name.compare(name.trimmed(), Qt::CaseInsensitive) == 0)
+      return &setup;
+  return nullptr;
+}
+
 QString settingsPath() {
   const QFileInfo ini(Prefs::iniFilePath());
   return QDir(ini.absolutePath())
@@ -668,8 +747,10 @@ Settings load() {
   settings.compiler    = QString::fromLatin1(kDefaultCompiler);
   settings.dmcEditor   = QString::fromLatin1(kQSpiceEditor);
   settings.otherEditor = defaultOtherEditor();
+  settings.textEditor  = QString::fromLatin1(kNotepadEditor);
   settings.compilers   = builtInCompilers();
   settings.editors     = builtInEditors();
+  settings.textEditors = builtInTextEditors();
 
   const QString path = settingsPath();
   QFile         file(path);
@@ -720,10 +801,15 @@ Settings load() {
       continue;
     }
 
+    if (section == QLatin1String(kTextEditorsSection)) {
+      if (!value.isEmpty()) addTextLine(settings.textEditors, key, value);
+      continue;
+    }
+
     if (section != QLatin1String(kUseSection)) {
       settings.problems.append(
-          QStringLiteral("line %1: outside [Use], [Compilers] or "
-                         "[Editors]: %2")
+          QStringLiteral("line %1: outside [Use], [Compilers], [Editors] "
+                         "or [TextEditors]: %2")
               .arg(i + 1)
               .arg(line));
       continue;
@@ -743,6 +829,11 @@ Settings load() {
     if (isKey(key, kOtherEditorKey)) {
       sawOtherEditor = true;
       if (!value.isEmpty()) settings.otherEditor = value;
+      continue;
+    }
+
+    if (isKey(key, kTextEditorKey)) {
+      if (!value.isEmpty()) settings.textEditor = value;
       continue;
     }
 
@@ -867,6 +958,7 @@ bool saveUse(const Settings &settings, QString &error) {
   QList<Value> values = {
       {kDmcEditorKey, settings.dmcEditor},
       {kOtherEditorKey, settings.otherEditor},
+      {kTextEditorKey, settings.textEditor},
       {kCompilerKey, settings.compiler},
       {kCheckBeforeRunKey, settings.checkBeforeRun ? QStringLiteral("true")
                                                    : QStringLiteral("false")},
@@ -1104,6 +1196,7 @@ QString editorLabel(const QString &editor) {
       {QString::fromLatin1(kVsCodeEditor), QObject::tr("VS Code")},
       {QString::fromLatin1(kVisualStudioEditor), QObject::tr("Visual Studio")},
       {QStringLiteral("NotepadPP"), QObject::tr("Notepad++")},
+      {QString::fromLatin1(kNotepadEditor), QObject::tr("Notepad")},
       {QStringLiteral("System"), QObject::tr("Windows' Default Program")},
   };
   for (const QPair<QString, QString> &label : labels)
@@ -1140,6 +1233,83 @@ bool openSource(const Settings &settings, const Files &files,
   error = QObject::tr("Could not start the editor \"%1\":\n\n%2\n\n%3")
               .arg(setup->name, command, process.errorString());
   return false;
+}
+
+namespace {
+
+// Runs `command` -- a text editor setup's, tokens replaced -- detached in
+// `dir`. False, with the reason in `error`.
+bool startEditor(const QString &name, const QString &command,
+                 const QString &dir, QString &error) {
+  QProcess process;
+  prepare(process, command, dir);
+  if (process.startDetached()) return true;
+
+  error = QObject::tr("Could not start the editor \"%1\":\n\n%2\n\n%3")
+              .arg(name, command, process.errorString());
+  return false;
+}
+
+// The text editor setup `editor`; null, with the reason in `error`.
+const TextSetup *textSetup(const Settings &settings, const QString &editor,
+                           QString &error) {
+  const TextSetup *setup = settings.findTextEditor(editor);
+  if (setup != nullptr) return setup;
+
+  error = QObject::tr("The text editor \"%1\" has no setup under "
+                      "[TextEditors] in\n\n%2")
+              .arg(editor, native(settingsPath()));
+  return nullptr;
+}
+
+} // namespace
+
+bool openTextFile(const Settings &settings, const QString &path,
+                  const QString &editor, QString &error) {
+  const TextSetup *setup = textSetup(settings, editor, error);
+  if (setup == nullptr) return false;
+  if (setup->open.isEmpty()) {
+    error = QObject::tr("%1 has no command line that opens a file under "
+                        "[TextEditors] in\n\n%2")
+                .arg(editorLabel(setup->name), native(settingsPath()));
+    return false;
+  }
+
+  const QFileInfo info(path);
+  Files           files;
+  files.dir     = info.absolutePath();
+  files.base    = info.completeBaseName();
+  files.cppPath = info.absoluteFilePath();
+
+  QString command;
+  if (!expand(setup->open, files, command, error)) return false;
+
+  qInfo().noquote() << "Text editor: opening" << native(files.cppPath) << "with"
+                    << setup->name << "--" << command;
+  return startEditor(editorLabel(setup->name), command, files.dir, error);
+}
+
+bool newTextDocument(const Settings &settings, const QString &dir,
+                     const QString &editor, QString &error) {
+  const TextSetup *setup = textSetup(settings, editor, error);
+  if (setup == nullptr) return false;
+  if (setup->blank.isEmpty()) {
+    error = QObject::tr("%1 cannot be started with a new, empty document. "
+                        "Choose another editor for text files in "
+                        "Preferences > Compilers and Editors.")
+                .arg(editorLabel(setup->name));
+    return false;
+  }
+
+  Files files;
+  files.dir = dir;
+
+  QString command;
+  if (!expand(setup->blank, files, command, error)) return false;
+
+  qInfo().noquote() << "Text editor: new document with" << setup->name << "--"
+                    << command;
+  return startEditor(editorLabel(setup->name), command, dir, error);
 }
 
 Result compile(QWidget *parent, const Settings &settings, const Files &files,

@@ -1,0 +1,40 @@
+/* QSchEdit help: the layout made by toc.js -- a bar across the top, the
+   contents at the left, the topic beside them -- and the topics' look. */
+body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; font-size: 15px; line-height: 1.5; color: #1d1d1f; }
+#bar { position: fixed; top: 0; left: 0; right: 0; height: 48px; display: flex; align-items: center; gap: 20px;
+       padding: 0 16px; background: #1b3f7a; color: white; z-index: 2; }
+#bar a { color: white; text-decoration: none; }
+#bar .home { font-weight: 600; font-size: 17px; }
+#bar form { margin-left: auto; }
+#bar input { width: 240px; padding: 5px 8px; border: 0; border-radius: 4px; font: inherit; }
+#contents { position: fixed; top: 48px; bottom: 0; left: 0; width: 240px; overflow-y: auto; padding: 12px 0;
+            background: #f2f5fa; border-right: 1px solid #d5dbe5; font-size: 14px; }
+#contents ul { list-style: none; margin: 0; padding-left: 14px; }
+#contents li { margin: 2px 0; }
+#contents a { color: #1b3f7a; text-decoration: none; display: block; padding: 2px 6px; border-radius: 4px; }
+#contents a:hover { background: #e1e8f3; }
+#contents a.current { background: #1b3f7a; color: white; }
+#topic { margin: 48px 0 0 241px; padding: 16px 32px 48px; max-width: 900px; }
+h1 { font-size: 24px; color: #1b3f7a; margin: 8px 0 12px; }
+h1.title img { vertical-align: middle; margin-right: 12px; }
+h2 { font-size: 18px; color: #1b3f7a; margin: 24px 0 6px; }
+a { color: #1d5fb0; }
+img { max-width: 100%; height: auto; }
+p.fig { margin: 12px 0 16px; }
+.cap { font-size: 13px; color: #555; }
+table.grid { border-collapse: collapse; margin: 8px 0 14px; }
+table.grid th, table.grid td { border: 1px solid #c3cddb; padding: 4px 8px; vertical-align: top; text-align: left; }
+table.grid th { background: #dfe7f3; }
+pre { font-family: Consolas, monospace; font-size: 13px; background: #f2f4f7; padding: 8px 10px; border-radius: 4px; overflow-x: auto; }
+#keywords ul { columns: 2; list-style: none; padding: 0; }
+#keywords li { margin: 2px 0; }
+#results .hit { margin: 0 0 14px; }
+#results .hit a { font-size: 16px; font-weight: 600; }
+#results .snip { color: #444; font-size: 14px; }
+#results mark { background: #fff0a8; }
+@media print {
+  #bar, #contents { display: none; }
+  #topic { margin: 0; padding: 0; max-width: none; }
+  body { font-size: 11pt; }
+  a { color: inherit; text-decoration: none; }
+}

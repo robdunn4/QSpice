@@ -51,9 +51,9 @@ public:
 
   static QString iniFilePath();
 
-  // The help document, QSchView_Help.pdf, in programFolder(). In a release
-  // build it is copied there by hand (or by the deploy step).
-  static QString helpFilePath();
+  // The help: the QSchView_Help folder in programFolder(), HTML pages shown
+  // in the web browser (Maintaining_Help.md).
+  static QString helpFolder();
 
   // Reads everything from the file. Missing or "[]" values take their
   // defaults.

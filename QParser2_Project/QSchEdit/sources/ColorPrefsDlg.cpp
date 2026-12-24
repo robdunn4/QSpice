@@ -26,6 +26,7 @@
 #include <SchItemText.h>
 #include <SchItemWire.h>
 
+#include "DlgHelp.h"
 #include "QSpiceShadow.h"
 #include "SchView.h"
 
@@ -225,6 +226,7 @@ ColorPrefsDlg::ColorPrefsDlg(QWidget *parent) : QDialog(parent) {
 
   QDialogButtonBox *buttons = new QDialogButtonBox(
       QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+  dlghelp::addHelp(this, buttons, QStringLiteral("color.prefs"));
   layout->addWidget(buttons);
 
   connect(colorCombo, &QComboBox::currentIndexChanged, this,

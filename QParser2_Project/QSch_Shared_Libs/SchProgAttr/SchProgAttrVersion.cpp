@@ -2,6 +2,6 @@
 
 namespace sch::progattr {
 
-LibraryInfo libraryInfo() { return LibraryInfo{"SchProgAttr", "0.1.5"}; }
+LibraryInfo libraryInfo() { return LibraryInfo{"SchProgAttr", "0.1.7"}; }
 
 } // namespace sch::progattr

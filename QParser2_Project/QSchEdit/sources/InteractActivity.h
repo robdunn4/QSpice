@@ -199,7 +199,7 @@ protected:
   QList<QMetaObject::Connection> watches; // see confine()
 };
 
-// Add New Attribute, from a block's or component's menu: the pointer is
+// Add Attribute, from a block's or component's menu: the pointer is
 // the arrow with an "A" box, and a dashed TETHER runs from the symbol's
 // body to the snapped point under it, as when an attribute is dragged.
 // Each click adds an attribute there (Attr#, one undo step), snapped as

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text, Shapes, and Images - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Text, Shapes, and Images</h1>
+<h2>Text and SPICE directives</h2>
+<p>Press T or . (period) or choose Edit &gt; Add Text (SPICE Directive); click where the text goes and type. Press Enter to finish or Esc to cancel.</p>
+<ul>
+<li><b>SPICE directives:</b> Text that QSpice reads when it simulates, such as .tran 10m or .param x=15.</li>
+<li><b>Comments:</b> Any text you like. QSpice ignores comments when it simulates. Add one with Edit &gt; Add Graphical Annotation &gt; Comment.</li>
+</ul>
+<p>To switch a selected text between a directive and a comment, press ; (semicolon). Double-click any text to edit it in place.</p>
+<p><b>Search QSpice Help.</b> While you edit a text, a component&rsquo;s attribute, or a net name, its right-click menu has Cut, Copy, Paste, Undo, and Redo for the text and Search QSpice Help. Select a word such as .tran and choose Search QSpice Help: QSpice&rsquo;s help opens at its Search tab with the matching topics listed and the first one shown. It is available only when text is selected.</p>
+<p class="fig"><img src="images/TextEditMenu.png"><br><span class="cap">A directive being edited with .tran selected: Its right-click menu has the text commands, the clipboard, and Search QSpice Help at the bottom.</span></p>
+<p>The help window is Windows&rsquo; own, and its buttons are in Windows&rsquo; language. QSchEdit finds the Search tab&rsquo;s List Topics and Display buttons by their English names. On Windows in another language, the help opens at its Search tab with the box empty: Type or paste the words there (see <a href="knownissues.html">Known Issues</a>).</p>
+<h3>Anchor point</h3>
+<p>Every text is placed from one of nine points around it: A corner, the middle of a side, or the center. That point is its <b>anchor</b>. The anchor stays put when the text changes so the text grows away from it: Anchored at the left, a longer text grows to the right; anchored at the center, it grows both ways.</p>
+<p>While you edit a text, the nine points show as red dots. The circled dot is the current anchor. Click another dot to make it the anchor; the text itself does not move.</p>
+<p class="fig"><img src="images/TextAnchors.png"><br><span class="cap">A text being edited: The nine anchor points, with the current anchor (top left) circled.</span></p>
+<p>To see the anchors without editing, turn on View &gt; Mark Text Anchor Points (see <a href="viewing.html">Viewing and Zooming</a>).</p>
+<h2>Shapes</h2>
+<p>Edit &gt; Add Graphical Annotation draws shapes that are part of the drawing only; they do not affect the simulation. Click to place each point. The shape follows the pointer between clicks and is finished with the last click.</p>
+<table class="grid" border="1" cellspacing="0" cellpadding="4"><tr><th>Shape</th><th>Points</th></tr>
+<tr><td valign="top">Line (Ctrl+L), Box, Ellipse, Coil, ZigZag</td><td valign="top">Two: Opposite corners or the two ends.</td></tr>
+<tr><td valign="top">Arc (Ctrl+A), Triangle</td><td valign="top">Three.</td></tr>
+<tr><td valign="top">Arc (4-point) (Ctrl+Shift+A)</td><td valign="top">Four: Two corners of the box the arc&rsquo;s ellipse fits in; then the start and the end of the arc.</td></tr>
+</table>
+<p>A finished shape stays selected with its handles shown. Drag a handle to change the shape. A rectangle, an ellipse, or a picture has a handle on each of its four corners: Drag any corner and the opposite corner stays put. A shape tilted 45 degrees has handles on two corners only.</p>
+<p>A resize never makes a shape flat or turns it over: The corner stops one grid step short of the opposite corner however far you drag. In the same way, a line&rsquo;s end cannot be dropped on its other end. (A wire&rsquo;s can: That removes the wire, as in QSpice.)</p>
+<h2>Images</h2>
+<p>Edit &gt; Add Graphical Annotation &gt; Image places a picture from a file: PNG, BMP, JPEG, GIF, TIFF, ICO, or SVG. It follows the pointer until you click to place it. The symbol editor has it too on its right-click menu.</p>
+<p>As in QSpice, a picture is placed at one schematic unit per pixel whatever the zoom. The file is kept in the schematic as it is: A JPEG stays a JPEG. BMP and TIFF are the exceptions. They are converted to PNG (see <a href="#bmp">BMP and TIFF pictures</a> below).</p>
+<p><b>File size:</b> A picture is stored inside the schematic or symbol file as hexadecimal text, which takes twice the picture&rsquo;s own size. Inserting or pasting pictures can make a file much larger. A picture saved at about the size it is shown keeps it smaller. A photo is smallest as a JPEG. Image Properties shows how many bytes a picture takes.</p>
+<h3>Resizing pictures</h3>
+<p>A picture resizes differently from a box: It keeps its own proportions.</p>
+<ul>
+<li><b>Drag a corner:</b> The opposite corner stays put. The picture grows or shrinks as a whole keeping its proportions. The side you drag further along snaps to the fine grid. It stops at one fine-grid step and never turns over.</li>
+<li><b>Hold Shift while dragging:</b> The picture stretches freely so its width and height change independently.</li>
+<li><b>Back to its own size:</b> Image Properties &gt; Reset Size returns it to one schematic unit per pixel. That is the size a picture is placed at.</li>
+</ul>
+<p>A picture tilted 45 degrees resizes freely as a box does.</p>
+<h3>Pasting pictures</h3>
+<p>A picture copied in another program can be pasted into a schematic or a symbol. What is stored depends on what the program put on the clipboard:</p>
+<ul>
+<li><b>The picture&rsquo;s own file:</b> Some programs, browsers among them, offer the picture&rsquo;s file bytes beside the picture. QSchEdit keeps those as they are so a JPEG stays a JPEG as with Insert Image.</li>
+<li><b>Only the picture:</b> Most programs put just the picture on the clipboard without its file. QSchEdit stores it as PNG: Lossless and much smaller than the bitmap QSpice stores for a pasted picture. Clear areas are blended with QSpice&rsquo;s canvas color (see <a href="#clear">Transparency in QSpice</a> below).</li>
+<li><b>A file copied in File Explorer:</b> One picture is placed as Insert Image would place it, its file kept as it is. A picture file can also be dragged onto the canvas. Pictures are taken one at a time: Several, or a picture with other files, cannot be pasted or dropped (see <a href="clipboard.html">Copy, Paste, and Drop</a>).</li>
+</ul>
+<p>QSpice shows all of these as usual. Pictures among items copied in QSpice are often BMPs; QSchEdit converts them to PNG as it pastes them.</p>
+<h3 id="svg">SVG pictures</h3>
+<p>An SVG, from a file or copied from a drawing program, stays a vector drawing in QSchEdit: Sharp at any zoom, in print, and in SVG export. QSpice cannot draw SVG, so QSchEdit stores the picture as a PNG for QSpice with the SVG inside it:</p>
+<ul>
+<li><b>The PNG:</b> Drawn from the SVG at one pixel per schematic unit of the size the picture is shown at. It is only for QSpice. QSpice shows it as it shows any picture, so it looks soft when QSpice is zoomed in.</li>
+<li><b>The SVG:</b> Kept inside the PNG where QSpice ignores it. QSpice keeps it there through moves and resizes when it saves the file. QSchEdit draws from the SVG.</li>
+<li><b>Resizing:</b> The PNG follows the picture&rsquo;s size so resizing changes the file&rsquo;s size. QSchEdit redraws the PNG when you resize the picture (one undo step with the resize). It also redraws it when a file is opened if the picture was resized in QSpice, which stretches the old PNG. That redrawing does not count as a change: The file is updated the next time you save it.</li>
+</ul>
+<p>So an SVG picture works in QSpice but looks its best in QSchEdit.</p>
+<h3 id="clear">Transparency in QSpice</h3>
+<p>QSpice ignores transparency. It shows the color stored in each clear or partly clear pixel, often black. QSchEdit blends such pixels with QSpice&rsquo;s canvas color so QSpice shows the canvas there. The transparency is kept for QSchEdit and other programs. This is done when a picture is inserted or pasted and for SVG pictures. To keep inserted and pasted pictures as they are, set BlendWithCanvas=0 in the [Files] section of QSchEdit.ini. For a picture already in a file, use Image Properties &gt; Blend with Canvas Color. If QSpice&rsquo;s canvas color is changed later, QSpice shows the old color around a blended picture. SVG pictures are blended again with the new color when the file is next opened.</p>
+<h3 id="bmp">BMP and TIFF pictures</h3>
+<p>QSpice stores a picture pasted there as a 32-bit BMP, which is large. TIFF files are often as large. QSchEdit converts BMP and TIFF pictures to PNG with the same pixels in a fraction of the bytes. QSpice draws PNG as well.</p>
+<p>Pictures are converted in three ways:</p>
+<ul>
+<li><b>Pasting and inserting:</b> A BMP or TIFF is converted as it is placed. The status bar says how many bytes that saves. To keep them as they are, set ConvertToPng=0 in the [Files] section of QSchEdit.ini (see <a href="preferences.html">Preferences</a>).</li>
+<li><b>Tools &gt; Convert BMP and TIFF Pictures to PNG:</b> Converts every BMP and TIFF picture in the document, those in parts&rsquo; symbols included, as one undo step. Use it for files that already hold them.</li>
+<li><b>Image Properties &gt; Convert to PNG:</b> Converts one picture.</li>
+</ul>
+<p>JPEG, GIF, and ICO pictures are not converted. As PNG a JPEG would be larger. GIF and ICO are small already.</p>
+<h3 id="order">Raster ops and what draws over what</h3>
+<p>QSchEdit draws pictures as QSpice does:</p>
+<ul>
+<li><b>Drawing order:</b> Boxes and ellipses first, then pictures, then everything else: Lines, text, net labels, wires, and components. Pictures among themselves draw in the order they are in the file. Inside a symbol the order is the same.</li>
+<li><b>Raster OP:</b> A picture&rsquo;s raster op combines it with the canvas color only, not with what is drawn under it. The result covers what is under it. SRCAND makes a white background look clear on a light canvas; SRCPAINT does the same for a black one.</li>
+<li><b>Printing and export:</b> Show the same result as the screen. Printing without the background combines pictures with white paper instead of the canvas color.</li>
+</ul>
+<h3>Image Properties</h3>
+<p>As in QSpice, a picture has no outline: Only the picture is drawn. Right-click a picture by itself for Image Properties (QSpice&rsquo;s one entry for it).</p>
+<p class="fig"><img src="images/ImagePropsDlg.png"><br><span class="cap">Image Properties for a BMP picture: The lines at the bottom say how it is stored and how large it is. Convert to PNG would make it far smaller.</span></p>
+<p>The dialog&rsquo;s options and buttons:</p>
+<ul>
+<li><b>Picture:</b> Draws the picture. Its Raster OP list from QSpice says how it combines with the canvas color; SRCCOPY draws it as it is (see <a href="#order">Raster ops</a>).</li>
+<li><b>The color options:</b> Not Filled, Background Color, Foreground Color, Solid Fill Color, and Custom Color as in QSpice. One of them draws the box in that color instead of the picture. The picture is kept and choosing Picture again brings it back.</li>
+<li><b>Image:</b> Puts a picture from a file in this one&rsquo;s place. It keeps its position and width; its height follows the new picture&rsquo;s proportions.</li>
+<li><b>Reset Size:</b> Back to one unit per pixel, the size a picture is placed at. For an SVG picture, the SVG&rsquo;s own size.</li>
+<li><b>Convert to PNG:</b> For a BMP or TIFF picture (see <a href="#bmp">BMP and TIFF pictures</a>).</li>
+<li><b>Blend with Canvas Color:</b> For a picture with clear areas (see <a href="#clear">Transparency in QSpice</a>).</li>
+</ul>
+<p>Above the buttons the dialog shows:</p>
+<ul>
+<li><b>Stored as:</b> The picture&rsquo;s format, its size in pixels, its bits per pixel, and whether it has clear areas.</li>
+<li><b>Size:</b> Its bytes, and twice that in the file as hexadecimal text.</li>
+<li><b>SVG and PNG for QSpice:</b> For an SVG picture, the SVG&rsquo;s bytes (and compressed in the PNG), its own size, and the bytes of the PNG drawn for QSpice at the size placed.</li>
+<li><b>Placed at:</b> The size in schematic units and as a share of the picture&rsquo;s own size.</li>
+<li><b>Blended with:</b> The color clear areas were blended with, if any.</li>
+</ul>
+<p>The numbers follow the buttons as you use them. Undo takes back the dialog&rsquo;s changes as one step.</p>
+<h2>Line width, line style, color, and font size</h2>
+<p>Right-click a selected shape or text to change it:</p>
+<ul>
+<li><b>Line width and line style:</b> Each choice is shown as a sample line.</li>
+<li><b>Color:</b> The fill, line, and text colors, each from its own dialog (Fill Color, Line Color, and Text Color).</li>
+<li><b>Font size:</b> For text.</li>
+</ul>
+</main>
+</body>
+</html>

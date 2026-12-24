@@ -63,6 +63,18 @@ QWidget *SymPropsDelegate::createEditor(QWidget                    *parent,
 
     connect(combo, &QComboBox::currentIndexChanged, combo, markCurrent);
 
+    // A pick COMMITS at once, as the editor closing would: a choice
+    // attribute's LOOKUP merge, say, shows straight away instead of when
+    // the pointer next leaves the cell (Robert, 2026-12-03). The same
+    // pair Qt sends on focus-out. Escape picks nothing, so nothing
+    // changes; the value already there pushes nothing
+    // (SymPropsPnl::onValueEdited()).
+    SymPropsDelegate *self = const_cast<SymPropsDelegate *>(this);
+    connect(combo, &QComboBox::activated, self, [self, combo](int) {
+      emit self->commitData(combo);
+      emit self->closeEditor(combo, QAbstractItemDelegate::NoHint);
+    });
+
     // TIGHT rows in the popup. A list of 33 one- and two-character
     // values at the default item height is mostly empty space, and long
     // enough to need scrolling for no reason.

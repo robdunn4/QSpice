@@ -18,8 +18,11 @@
 
 #include "EditTextSessionCmd.h"
 #include "PropMenu.h"
+#include "SchLookup.h"
 #include "SchTool.h"
+#include "SymPinOverlap.h"
 
+class AddRemElemsCmd;
 class InteractController;
 class InteractFocus;
 class InteractGesture;
@@ -214,6 +217,7 @@ public:
   // row selected.
   NodePtr        activePartNode() const;
   bool           textEditHasSel() const;
+  QString        textEditSelText() const;
   bool           textEditCut();
   bool           textEditCopy();
   bool           textEditPaste();
@@ -265,9 +269,14 @@ public:
   // it together.
   bool placeComponent(const NodePtr &component);
 
-  // Places a picture: a new image rect holding `image`, sized at
-  // `unitsPerPixel` -- the same placement gesture as paste.
-  bool placeImage(const QImage &image, double unitsPerPixel);
+  // Starts placing a picture: an image file's bytes, sized one unit per
+  // pixel of `pixels` (SchItemRect::makeImageRecord()) -- the same
+  // placement gesture as paste.
+  bool placeImage(const QByteArray &fileBytes, QSize pixels);
+
+  // Several pictures placed together, left to right with a gap between
+  // them, their bottoms lined up -- files copied in File Explorer, pasted.
+  bool placeImages(const QList<QPair<QByteArray, QSize>> &pictures);
 
   // Content floating under the pointer -- InteractController's Placing
   // activity (PlacingActivity).
@@ -427,6 +436,12 @@ public:
   void commandMerged(const QUndoCommand *cmd);
   void undoStepped(const QUndoCommand *cmd, bool after);
 
+  // Overlapping pins merged after `cmd` was pushed or took in another
+  // (SymPinOverlap.h): each merge is redone after `cmd` and undone before
+  // it. Only while Allow Overlapping Pins is off, in a symbol.
+  void mergeOverlapsAfter(const QUndoCommand *cmd);
+  void notePinPlaces();
+
   // Driven by the scene's selectionChanged, and re-run after a move so
   // the handles follow the wire they belong to.
   void updtSelHandles();
@@ -537,6 +552,10 @@ public:
   // selected parts.
   bool isPartSelected(const sch::render::SchItemBase *part) const;
 
+  // The selection outline or box of the selected part `partNode` drawn as
+  // a flash (SelFlashTarget); every other one drawn as usual. Null: none.
+  void flashSelectedPart(const NodePtr &partNode);
+
   // --- Highlight Net ---
   //
   // One net or bus at a time, on this sheet, never saved: see
@@ -571,9 +590,20 @@ public:
   void setSymbolDocument(bool on) { symbolDoc = on; }
   bool isSymbolDocument() const { return symbolDoc; }
 
-  // Allow Overlapping Pins: off, a new pin is refused where the symbol
-  // already has one. (Dragging a pin onto another is not checked yet.)
-  void setAllowOverlappingPins(bool on) { allowOverlapPins = on; }
+  // Allow Overlapping Pins (SymPinOverlap.h). On for every symbol
+  // opened. setAllowOverlappingPins() sets it with no undo step, for a
+  // document just opened; changeAllowOverlappingPins() is the user's
+  // change, an undo step that merges overlapping pins when turned off.
+  // While it is off a new pin is refused where the symbol has one, and an
+  // edit that brings pins together merges them in its own undo step
+  // (commandPushed()).
+  void setAllowOverlappingPins(bool on);
+  void changeAllowOverlappingPins(bool on);
+  bool allowOverlappingPins() const { return allowOverlapPins; }
+
+  // Undo, as the window's Undo does it: a merge of overlapping pins that
+  // went with the command is taken back first, then the command.
+  void undoStep();
 
   // The Pin tool: a pin marker follows the pointer, snapped to the pin
   // grid, and each click adds a pin there -- Pin#, one undo step -- until
@@ -607,7 +637,7 @@ public:
   // dialog's note says, and which is the user's to weigh.
   void showTextOrder(const NodePtr &symNode, const NodePtr &current);
 
-  // Add New Attribute, for the block or component `comp`: a tether
+  // Add Attribute, for the block or component `comp`: a tether
   // follows the pointer, and each click adds an attribute there
   // (AttrPlaceActivity). False, doing nothing, for anything else.
   bool beginAddAttribute(sch::render::SchItemBase *comp);
@@ -982,7 +1012,7 @@ public:
   // takes its new spelling, and their wires follow -- one undo step.
   void invertNetCase(sch::render::SchItemNet *net);
 
-  // Update all with Same Name, from the editing menu: the open edit of
+  // Update All with Same Name, from the editing menu: the open edit of
   // `net` commits, and every other label that had its old name takes
   // its new one, wires following -- one undo step.
   void updtAllWithSameName(sch::render::SchItemNet *net);
@@ -1099,6 +1129,10 @@ protected:
   // "Component R1", "Wire", "Rectangle" -- for the pick list and the
   // status bar.
   static QString elementLabel(const QGraphicsItem *item);
+
+  // A placed symbol's LOOKUP problems: logged, the first one in the
+  // status bar.
+  void reportLookups(const SchLookup::Report &report) const;
 
   void statusMsg(const QString &text) const {
     if (statusMsgCb) statusMsgCb(text);
@@ -1260,7 +1294,13 @@ protected:
 
   // See setSymbolDocument() and setAllowOverlappingPins().
   bool symbolDoc        = false;
-  bool allowOverlapPins = false;
+  bool allowOverlapPins = true;
+
+  // Per command, the pin merges that went with it (mergeOverlapsAfter()),
+  // and where the pins were when the stack last changed -- to tell the
+  // pins an edit moved from those it did not.
+  QHash<const QUndoCommand *, QList<std::shared_ptr<AddRemElemsCmd>>> pinMerges;
+  SymPinOverlap::Places                                               pinPlaces;
 
   // A press on a part not selected -- a pin, a pin label, an attribute.
   // A drag from it is a band; only a CLICK selects it (or, with the

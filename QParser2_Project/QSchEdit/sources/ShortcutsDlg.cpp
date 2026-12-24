@@ -28,6 +28,7 @@
 #include <QVBoxLayout>
 
 // Inside the block too: it brings in Qt headers of its own.
+#include "DlgHelp.h"
 #include "SchBuiltIns.h"
 
 #include <functional>
@@ -221,6 +222,7 @@ ShortcutsDlg::ShortcutsDlg(const QList<Command> &commands,
       new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Apply |
                                QDialogButtonBox::Cancel,
                            this);
+  dlghelp::addHelp(this, buttons, QStringLiteral("shortcuts"));
   applyButton = buttons->button(QDialogButtonBox::Apply);
   applyButton->setToolTip(
       tr("Put the changes into effect, in every QSchEdit window, and keep "
@@ -682,6 +684,7 @@ void ShortcutsDlg::print() {
   QPrinter            printer(QPrinter::HighResolution);
   QPrintPreviewDialog preview(&printer, this);
   preview.setWindowTitle(tr("Print Keyboard Shortcuts"));
+  dlghelp::setHelpId(&preview, QStringLiteral("shortcuts")); // F1 only
 
   const QString html = listing(true);
   connect(&preview, &QPrintPreviewDialog::paintRequested, this,

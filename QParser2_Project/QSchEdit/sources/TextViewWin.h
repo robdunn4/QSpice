@@ -4,6 +4,8 @@
 #include <QString>
 #include <QStringList>
 
+#include <functional>
+
 class QAction;
 class QLabel;
 class QPlainTextEdit;
@@ -20,6 +22,9 @@ class QPushButton;
 // A separate top-level window, owned by the main window, deleted when
 // closed. Read-only for now. No menu: Save As... and Close at the bottom
 // right (Robert, 2026-11-16); Ctrl+S and Ctrl+Shift+S both Save As.
+// Refresh, left of them, only where the owner can make the text again
+// (setRefreshHandler()).  A button at the left -- Show Schematic for a
+// netlist -- only where the owner gives one (setShowSourceHandler()).
 //
 // Saved text uses Windows line endings, in the encoding the text
 // arrived in (see setText), so a saved netlist matches what QUX itself
@@ -57,6 +62,20 @@ public:
 
   bool saveAs();
 
+  // A Refresh button, left of Save As, that calls `handler` -- for text
+  // that can be made again (a netlist).  Without one, no button.
+  void setRefreshHandler(std::function<void()> handler);
+
+  // While new text is being made: Refresh disabled, so it cannot start
+  // a second run.
+  void setRefreshing(bool busy);
+
+  // A button at the left of the row, `label` on it, that calls `handler`
+  // -- to bring back the window the text came from: the netlist window's
+  // Show Schematic, as the BOM has.  Without one, no button.
+  void setShowSourceHandler(const QString        &label,
+                            std::function<void()> handler);
+
 protected:
   bool writeTo(const QString &path);
   void updtTitle();
@@ -68,6 +87,8 @@ protected:
   QPlainTextEdit *textEdit   = nullptr;
   QLabel         *messageLbl = nullptr;
   QPushButton    *saveAsBtn  = nullptr;
+  QPushButton    *refreshBtn = nullptr; // hidden without a handler
+  QPushButton    *showSrcBtn = nullptr; // hidden without a handler
   QAction        *saveAsAct  = nullptr; // Ctrl+S, Ctrl+Shift+S
 
   QString     docTitle;
@@ -77,4 +98,7 @@ protected:
   Encoding    encoding = Encoding::Utf8;
   QByteArray  rawBytes; // set by setRawText(): written verbatim
   bool        haveRaw = false;
+
+  std::function<void()> refreshHandler;
+  std::function<void()> showSrcHandler;
 };

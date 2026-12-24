@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Symbols from SPICE Models - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Symbols from SPICE Models</h1>
+<p>When you paste a .model or .subckt into a schematic or symbol or drop a file holding one onto it, QSchEdit offers to make a symbol for it as QSpice&rsquo;s Autogenerate Symbol does. Comment lines and blank lines may come first. The Autogenerate Symbol dialog shows the text. On a schematic, it asks:</p>
+<ul>
+<li><b>Yes:</b> A component with the model embedded in its symbol follows the pointer.</li>
+<li><b>No:</b> The text is placed as a comment as it is.</li>
+<li><b>Cancel:</b> Nothing is placed.</li>
+</ul>
+<p class="fig"><img src="images/AutoSymbolDlg.png"><br><span class="cap">Autogenerate Symbol for a library file dropped on a schematic: The vendor&rsquo;s comments come first and are kept unless Exclude Comments is checked.</span></p>
+<h2>In the symbol editor</h2>
+<p>Here the dialog has only Yes and No. No abandons it. Yes makes this symbol the new one:</p>
+<ul>
+<li><b>Nothing drawn yet:</b> The symbol is filled in where it is, with its type, description, library file, drawing, texts, and pins. A name the symbol already has is kept.</li>
+<li><b>Something drawn:</b> QSchEdit asks. New Symbol opens the new symbol in a window of its own, unsaved. Replace makes this symbol the new one, name and all. Save then writes it over this symbol&rsquo;s file.</li>
+</ul>
+<p>Either way, one Undo takes it back.</p>
+<h2>What QSchEdit makes</h2>
+<p>What QSchEdit makes depends on the text:</p>
+<ul>
+<li><b>A .model:</b> The component is the first built-in component of the model&rsquo;s type: A diode for D, an NPN transistor for NPN, and so on. Its value is the model&rsquo;s name. Only the first .model is used. QSchEdit makes components for the types QSpice does: D; NPN, PNP, and LPNP; NMOS, PMOS, and VDMOS; NJF and PJF; NMF; SW and CSW; R; and C. It refuses others as QSpice does.</li>
+<li><b>A .subckt:</b> The component is a red box with the subcircuit&rsquo;s pins and name. Up to four pins go on the top, bottom, and sides as QSpice places them. More go down the left and right sides. The subcircuit&rsquo;s parameters are not pins: They go on the component as its parameter text so each component can be given its own values. Only the first .subckt is used.</li>
+</ul>
+<p>The box&rsquo;s width follows its texts as in QSpice, but QSchEdit works it out its own way. A box may come out one grid step wider or narrower than QSpice would make it.</p>
+<h2>Comments</h2>
+<p><b>Exclude Comments.</b> QSpice leaves comments out of the symbol. QSchEdit keeps them unless Exclude Comments is checked. It keeps the comments before the .model or .subckt and those among its lines, or all of them with Include entire file. Continued lines stay as written. A subcircuit&rsquo;s comments often say what its pins do. They can be read in the component&rsquo;s library file (see <a href="libfiles.html">Library Files</a>). The choice is remembered. Checked, the text is stored as QSpice stores it: Comment lines and blank lines are left out; a ; or // comment is removed from its line; and lines continued with + are joined into one. A $ comment is kept as QSpice keeps it.</p>
+<p><b>Backslashes.</b> QSpice reads a backslash followed by n in the stored text as a line break, even in a path. QSchEdit changes such a backslash to a forward slash and the status bar says so (see <a href="libfiles.html">Library Files</a>).</p>
+<h2>Include entire file</h2>
+<p>For a dropped file holding a subcircuit, the dialog offers Include entire file. Checked, every line of the file goes into the symbol and not only the subcircuit&rsquo;s. Pasted text always goes in whole.</p>
+<h2>Dropping files</h2>
+<p>One file of model text dropped on the canvas, or copied in File Explorer and pasted, gets the dialog too. A file larger than 1 MB is read only if you agree. Several files of model text open in text windows instead, each to copy from as QSpice shows them. When you paste what you want, the dialog asks. For all the rules on dropping files, see <a href="clipboard.html">Copy, Paste, and Drop</a>.</p>
+</main>
+</body>
+</html>

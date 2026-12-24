@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Colors - QSchView Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Colors</h1>
+<p>Eventually, QSchView will support color themes (like the QColorPrefs project). For now, it takes colors from (in order):</p>
+<ol>
+<li>QSpice&rsquo;s own settings when QSpice is installed;</li>
+<li>The [Colors] section of QSchView.ini for anything QSpice does not supply. On a computer without QSpice, that is everything;</li>
+<li>The values of a standard QSpice installation.</li>
+</ol>
+<p>So on a computer with QSpice, the schematic looks as it does in QSpice. The [Colors] section matters only where QSpice is not installed, or does not have a setting.</p>
+<p>Colors in QSchView.ini are written as QSpice writes them: 0xBBGGRR, blue first. For example, CADwireColor=0x00A000 makes wires green.</p>
+</main>
+</body>
+</html>
