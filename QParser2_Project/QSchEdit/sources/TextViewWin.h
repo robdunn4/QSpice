@@ -1,0 +1,80 @@
+#pragma once
+
+#include <QMainWindow>
+#include <QString>
+#include <QStringList>
+
+class QAction;
+class QLabel;
+class QPlainTextEdit;
+class QPushButton;
+
+// A general-purpose text window: shows a block of text and saves it.
+//
+// Built for View > Netlist, but knows nothing about netlists -- the
+// caller supplies the title, the Save As file types and a suggested
+// file name, and fills the text in when it has it. That keeps it usable
+// for anything else that produces text (simulation logs, .op output)
+// and leaves room for the Open / New that QSpice's own viewer has.
+//
+// A separate top-level window, owned by the main window, deleted when
+// closed. Read-only for now. No menu: Save As... and Close at the bottom
+// right (Robert, 2026-11-16); Ctrl+S and Ctrl+Shift+S both Save As.
+//
+// Saved text uses Windows line endings, in the encoding the text
+// arrived in (see setText), so a saved netlist matches what QUX itself
+// would have written.
+class TextViewWin : public QMainWindow {
+  Q_OBJECT
+
+public:
+  enum class Encoding { Utf8, Ansi };
+
+  explicit TextViewWin(QWidget *parent = nullptr);
+
+  // The name shown in the title bar until the text is saved; after
+  // that, the file's name.
+  void setDocTitle(const QString &title);
+
+  // Save As file types, each in QFileDialog form, e.g.
+  // "Netlist Files (*.cir *.net *.sp)". The first is the default.
+  void setFileFilters(const QStringList &filters);
+
+  // Where Save As starts the first time: a folder plus file name.
+  void setSuggestedPath(const QString &path);
+
+  // The content. Enables saving.
+  void setText(const QString &text, Encoding enc = Encoding::Utf8);
+
+  // Content whose exact BYTES matter (a netlist): `shown` is displayed,
+  // and Save writes `raw` verbatim -- no re-encoding, no line-ending
+  // change. The window is read-only, so the two cannot drift apart.
+  void setRawText(const QByteArray &raw, const QString &shown);
+
+  // A note shown under the text -- progress, warnings, or an error in
+  // place of the text. Empty hides it.
+  void setMessage(const QString &message);
+
+  bool saveAs();
+
+protected:
+  bool writeTo(const QString &path);
+  void updtTitle();
+
+  // The first extension of a filter, e.g. ".cir" from
+  // "Netlist Files (*.cir *.net *.sp)"; empty for "*.*".
+  static QString defaultSuffix(const QString &fileFilter);
+
+  QPlainTextEdit *textEdit   = nullptr;
+  QLabel         *messageLbl = nullptr;
+  QPushButton    *saveAsBtn  = nullptr;
+  QAction        *saveAsAct  = nullptr; // Ctrl+S, Ctrl+Shift+S
+
+  QString     docTitle;
+  QString     filePath; // empty until saved
+  QString     suggestedPath;
+  QStringList fileFilters;
+  Encoding    encoding = Encoding::Utf8;
+  QByteArray  rawBytes; // set by setRawText(): written verbatim
+  bool        haveRaw = false;
+};
