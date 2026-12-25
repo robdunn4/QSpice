@@ -305,14 +305,8 @@ bool PlacingActivity::keyPress(QKeyEvent *event) {
     return true;
   }
 
-  // A built-in symbol hotkey: the next symbol of the same group, or
-  // another group -- either replaces this placement. Only with no
-  // modifier: Ctrl+R is rotate, not a resistor.
-  if (event->modifiers() == Qt::NoModifier && !event->text().isEmpty()) {
-    const QChar key = event->text().at(0).toUpper();
-    if (key.isLetter() && interact.beginBuiltInInsert(key)) return true;
-  }
-
+  // A built-in symbol hotkey -- the next symbol of the same group, or
+  // another group -- is a command of MainWin's, which never gets here.
   return false;
 }
 
@@ -320,8 +314,8 @@ void PlacingActivity::restoreCursor() {
   interact.view->viewport()->setCursor(SchViewInteract::placementCursor());
 }
 
-void PlacingActivity::setHotkey(QChar key, int entryIndex) {
-  hotkeyKey   = key;
+void PlacingActivity::setHotkey(const QString &groupName, int entryIndex) {
+  hotkeyName  = groupName;
   hotkeyEntry = entryIndex;
 }
 

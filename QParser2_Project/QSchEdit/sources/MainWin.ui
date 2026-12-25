@@ -534,6 +534,31 @@
     <string>Ctrl+M</string>
    </property>
   </action>
+  <action name="actDoNotStuff">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Do Not Stuff</string>
+   </property>
+   <property name="statusTip">
+    <string>Leave the selected component out of the netlist</string>
+   </property>
+  </action>
+  <action name="actStuffJumper">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Stuff with Jumper</string>
+   </property>
+   <property name="statusTip">
+    <string>Replace the selected two-pin component with a short</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+J</string>
+   </property>
+  </action>
   <action name="actAddWire">
    <property name="text">
     <string>Add &amp;Wire</string>

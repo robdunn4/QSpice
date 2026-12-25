@@ -19,11 +19,18 @@
 namespace SchBuiltIns {
 namespace {
 
-QMap<QChar, Group> groupsByKey;
+// Keyed by the upper-case name, so a name is found in any case: One-
+// letter names first (keyOf()), then the rest.
+QMap<QString, Group> groupsByName;
 
-// Files whose names are longer than one character: no hotkey, but still
-// offered in the browser. Keyed by name so the order stays stable.
-QMap<QString, Group> namedGroups;
+// "1R" for R.qsch, "2RESISTORS" for Resistors.qsch: The order groups()
+// gives.
+QString keyOf(const QString &name) {
+  return (name.size() == 1 ? QStringLiteral("1") : QStringLiteral("2")) +
+         name.toUpper();
+}
+
+QString loadedFolder;
 
 bool wasLoaded = false;
 
@@ -280,14 +287,15 @@ int bandFor(const QList<int> &bounds, int value, bool descending) {
   return band;
 }
 
-QStringList load(const QString     &folderPath,
-                 const QStringList &reservedHotkeys) {
+QString Group::fileName() const { return QFileInfo(path).fileName(); }
+
+QStringList load(const QString &folderPath) {
   QStringList warnings;
 
-  groupsByKey.clear();
-  namedGroups.clear();
+  groupsByName.clear();
   libraryTrees.clear();
-  wasLoaded = true;
+  wasLoaded    = true;
+  loadedFolder = folderPath;
 
   QDir dir(folderPath);
   if (!dir.exists()) {
@@ -546,59 +554,41 @@ QStringList load(const QString     &folderPath,
       continue;
     }
 
-    // ONE character means a hotkey; anything longer is browser-only.
-    // That is the rule for the extra folders too, so it is written once
-    // here rather than per folder.
-    if (base.size() != 1) {
-      namedGroups.insert(base, group);
+    // ONE character is the default key; a longer name has none.  Two
+    // files of the same name, differing in case only, can't both be
+    // kept: Windows wouldn't allow them.
+    if (base.size() == 1) group.defaultLetter = base.at(0).toUpper();
+
+    const QString key = keyOf(base);
+    if (groupsByName.contains(key)) {
+      warnings.append(QObject::tr("Two files are named %1; %2 is left out")
+                          .arg(base, fileName));
       continue;
     }
-
-    const QChar key = base.at(0).toUpper();
-
-    if (reservedHotkeys.contains(QString(key), Qt::CaseInsensitive)) {
-      // The editor's own command wins and the hotkey is simply not
-      // claimed. The symbols are still loaded and still insertable from
-      // the browser, so nothing is lost -- which is why this is not a
-      // warning: it is the expected outcome for a library file whose
-      // name collides, not a problem to be fixed.
-      namedGroups.insert(base, group);
-      continue;
-    }
-
-    if (groupsByKey.contains(key)) {
-      warnings.append(QObject::tr("Two files claim the hotkey \"%1\"; %2 is "
-                                  "browser-only")
-                          .arg(key, fileName));
-      namedGroups.insert(base, group);
-      continue;
-    }
-
-    group.hotkey = key;
-    groupsByKey.insert(key, group);
+    groupsByName.insert(key, group);
   }
 
   return warnings;
 }
 
-const Group *groupForHotkey(QChar key) {
-  const QMap<QChar, Group>::const_iterator it =
-      groupsByKey.constFind(key.toUpper());
+QString folder() { return loadedFolder; }
 
-  return (it == groupsByKey.constEnd()) ? nullptr : &it.value();
+const Group *groupNamed(const QString &name) {
+  const QMap<QString, Group>::const_iterator it =
+      groupsByName.constFind(keyOf(name));
+  return (it == groupsByName.constEnd()) ? nullptr : &it.value();
+}
+
+void setKeys(const QString &name, const QList<QKeySequence> &keys) {
+  const QMap<QString, Group>::iterator it = groupsByName.find(keyOf(name));
+  if (it != groupsByName.end()) it.value().keys = keys;
 }
 
 QList<const Group *> groups() {
   QList<const Group *> out;
-
-  for (QMap<QChar, Group>::const_iterator it = groupsByKey.constBegin();
-       it != groupsByKey.constEnd(); ++it)
+  for (QMap<QString, Group>::const_iterator it = groupsByName.constBegin();
+       it != groupsByName.constEnd(); ++it)
     out.append(&it.value());
-
-  for (QMap<QString, Group>::const_iterator it = namedGroups.constBegin();
-       it != namedGroups.constEnd(); ++it)
-    out.append(&it.value());
-
   return out;
 }
 

@@ -21,10 +21,10 @@ class QRadioButton;
 class QTableWidget;
 
 // Preferences > Keyboard Shortcuts: every menu command with its shortcuts
-// in schematics and in symbols side by side, each one changeable.  After
-// them, read-only, is what else the keyboard does: The component hotkeys
-// (one per file in the built-ins folder, the file name being the key) and
-// the keys the document view handles itself.
+// in schematics and in symbols side by side, each one changeable, then
+// the component hotkeys (one per file in the built-ins folder; MainWin).
+// After them, read-only, is what else the keyboard does: The keys the
+// document view handles itself and the text editor's.
 //
 // The two sets are kept apart because QSpice's symbol editor gives some
 // keys other meanings (E is Ellipse there).  A command that only one kind
@@ -54,8 +54,8 @@ class QTableWidget;
 //   - refused: keys the schematic view handles itself (Delete, Escape,
 //     Backspace, ";", Insert, Tab) and Windows' own (Alt+F4, Alt+Tab,
 //     Ctrl+Esc, F10, ...)
-//   - warned: a plain key (the built-in component hotkeys are plain
-//     letters), and Alt+<letter> that opens a menu
+//   - warned: a plain key, a key the text editor keeps for itself, and
+//     Alt+<letter> that opens a menu
 //   - taken: a shortcut another command has -- Set asks whether to take
 //     it from that command
 //
@@ -84,8 +84,9 @@ public:
 
   using KeySets = std::array<QList<QKeySequence>, SetCount>;
 
-  // A row.  With no action it is read-only: A component hotkey or a
-  // fixed key, `note` saying why it cannot be changed here.
+  // A row.  With no action it is read-only: A fixed key, `note` saying
+  // why it cannot be changed here.  The note is the command cell's
+  // tooltip.
   struct Command {
     QAction *action = nullptr;
     QString  note;
@@ -106,8 +107,8 @@ public:
   // caller to fill in.
   static QList<Command> collect(QMenuBar *bar);
 
-  // The read-only rows: The component hotkeys (SchBuiltIns), then the
-  // fixed keys.
+  // The read-only rows: The keys the document view handles itself,
+  // then the text editor's.
   static QList<Command> fixedCommands();
 
   // Help > Keyboard Cheatsheet (Robert, 2026-12-23): `commands` as one
@@ -129,9 +130,10 @@ public:
   // The commands as left -- keys changed or not.
   const QList<Command> &commands() const { return list; }
 
-  // Called by Apply and OK with every command, changed or not.
-  void
-  setApplyHandler(const std::function<void(const QList<Command> &)> &handler);
+  // Called by Apply and OK with every command, changed or not, and
+  // whether Reset All was used since the last Apply.
+  void setApplyHandler(const std::function<void(const QList<Command> &,
+                                                bool allReset)> &handler);
 
   // Cancel, Escape and the window's close button: asks first when there
   // are changes not yet applied.
@@ -188,7 +190,8 @@ protected:
   QList<int>    rowOrder;        // `list`'s index in each table row
   int           sortColumn = -1; // -1: Menu order
   Qt::SortOrder sortOrder  = Qt::AscendingOrder;
-  std::function<void(const QList<Command> &)> applyHandler;
+  std::function<void(const QList<Command> &, bool)> applyHandler;
+  bool allReset = false; // Reset All since the last Apply
   QPushButton                                *applyButton = nullptr;
   QString                                     mnemonics;
   int          current = -1;        // the selected command's index

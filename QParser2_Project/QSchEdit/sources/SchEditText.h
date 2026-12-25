@@ -128,6 +128,13 @@ public:
 
   KeyResult handleKeyPress(QKeyEvent *event);
 
+  // True for a key the editor takes for itself while it is open, ahead
+  // of any command's shortcut.  Every plain key (Shift too) is typing.
+  // Of the Ctrl keys: Ctrl+A, Ctrl+M, Ctrl+X, Ctrl+C, and Ctrl+V, and
+  // Ctrl with Left, Right, Home, or End, Shift or not.  Undo and Redo
+  // are not among them: Their commands reach the editor themselves.
+  static bool ownsKey(int key, Qt::KeyboardModifiers mods);
+
   // Click on one of the anchor decorations. Returns true if the click
   // landed on one (whether or not it changed anything), so the caller
   // knows not to treat it as a click outside the editor -- clicking a

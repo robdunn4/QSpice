@@ -54,6 +54,7 @@ constexpr const char *kRemoveModsKey        = "RemoveFromSelectionModifiers";
 constexpr const char *kShortcutsGroup        = "Shortcuts"; // before the split
 constexpr const char *kSchShortcutsGroup     = "SchematicShortcuts";
 constexpr const char *kSymShortcutsGroup     = "SymbolShortcuts";
+constexpr const char *kComponentHotkeysGroup = "ComponentHotkeys";
 constexpr const char *kGridGroup            = "Grid";
 constexpr const char *kDisplayGroup         = "Display";
 constexpr const char *kShowResistorOrientKey = "ShowResistorOrientation";
@@ -462,6 +463,22 @@ void Prefs::readShortcutOverrides(QSettings &settings) {
   schShortcutOverrides =
       readShortcutGroup(settings, split ? kSchShortcutsGroup : kShortcutsGroup);
   symShortcutOverrides = readShortcutGroup(settings, kSymShortcutsGroup);
+  componentHotkeys_    = readShortcutGroup(settings, kComponentHotkeysGroup);
+}
+
+void Prefs::saveComponentHotkeys(
+    const QMap<QString, QList<QKeySequence>> &hotkeys) {
+  componentHotkeys_ = hotkeys;
+
+  QSettings settings(filePath(SettingsFile::Input), QSettings::IniFormat);
+  settings.remove(kComponentHotkeysGroup);
+  settings.beginGroup(kComponentHotkeysGroup);
+  for (QMap<QString, QList<QKeySequence>>::const_iterator it =
+           hotkeys.constBegin();
+       it != hotkeys.constEnd(); ++it)
+    settings.setValue(it.key(), shortcutsText(it.value()));
+  settings.endGroup();
+  settings.sync();
 }
 
 void Prefs::reloadShortcutOverrides() {
@@ -1066,7 +1083,8 @@ void Prefs::writeAll() const {
   const QList<
       std::pair<const char *, const QMap<QString, QList<QKeySequence>> *>>
       shortcutGroups = {{kSchShortcutsGroup, &schShortcutOverrides},
-                        {kSymShortcutsGroup, &symShortcutOverrides}};
+                        {kSymShortcutsGroup, &symShortcutOverrides},
+                        {kComponentHotkeysGroup, &componentHotkeys_}};
   for (const std::pair<const char *, const QMap<QString, QList<QKeySequence>> *>
            &group : shortcutGroups) {
     input.beginGroup(group.first);

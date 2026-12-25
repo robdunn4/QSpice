@@ -811,6 +811,27 @@ void SchEditText::rebuildAnchors() {
 // Keyboard
 // ---------------------------------------------------------------------------
 
+bool SchEditText::ownsKey(int key, Qt::KeyboardModifiers mods) {
+  mods &= Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier |
+          Qt::ShiftModifier;
+
+  // Plain keys, with Shift or not: Typing, Enter, and moving the caret.
+  if (!(mods & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier)))
+    return true;
+
+  if (mods == Qt::ControlModifier &&
+      (key == Qt::Key_A || key == Qt::Key_M || key == Qt::Key_X ||
+       key == Qt::Key_C || key == Qt::Key_V))
+    return true;
+
+  // By word, or to the start or end of the text.  Shift selects.
+  if (mods != Qt::ControlModifier &&
+      mods != (Qt::ControlModifier | Qt::ShiftModifier))
+    return false;
+  return key == Qt::Key_Left || key == Qt::Key_Right || key == Qt::Key_Home ||
+         key == Qt::Key_End;
+}
+
 SchEditText::KeyResult SchEditText::handleKeyPress(QKeyEvent *event) {
   const int                   key   = event->key();
   const Qt::KeyboardModifiers mods  = event->modifiers();
@@ -831,8 +852,8 @@ SchEditText::KeyResult SchEditText::handleKeyPress(QKeyEvent *event) {
   }
 
   // Ctrl+M: a line break, as QSpice's own editor takes it -- the same
-  // rule as Shift+Enter. MainWin keeps Ctrl+M (Mirror) from firing as
-  // a shortcut while text is being edited.
+  // rule as Shift+Enter.  MainWin keeps the keys of ownsKey() from
+  // firing as shortcuts while text is being edited.
   if (ctrl && key == Qt::Key_M) {
     if (ctx != nullptr && ctx->allowsMultiLine())
       replaceSel(QStringLiteral("\n"), ChangeKind::Typing);
@@ -844,9 +865,9 @@ SchEditText::KeyResult SchEditText::handleKeyPress(QKeyEvent *event) {
     return KeyResult::Handled;
   }
 
-  // Normally unreachable -- MainWin's Edit actions own these shortcuts
-  // and route them here directly -- but kept so the editor is correct
-  // on its own terms if those actions are disabled or rebound.
+  // Ctrl+X, Ctrl+C, and Ctrl+V are the editor's own (ownsKey()), so
+  // they come here whatever keys the Edit menu's commands have.  Those
+  // commands, by their own keys, reach the editor too.
   if (ctrl && key == Qt::Key_X) {
     cutToClipboard();
     return KeyResult::Handled;

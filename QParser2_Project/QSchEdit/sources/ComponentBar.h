@@ -3,6 +3,7 @@
 #include <QChar>
 #include <QIcon>
 #include <QList>
+#include <QString>
 #include <QToolBar>
 
 #include <functional>
@@ -12,12 +13,12 @@ class QMenu;
 class QToolButton;
 
 // The Components toolbar (Robert, 2026-12-05): a button for each of the
-// built-in symbol hotkeys in kKeys -- G, R, D, C, L, J, M, Q and V -- in
-// a row of its own, hidden in the symbol editor (MainWin).
+// built-in files named in kKeys -- G, R, D, C, L, J, M, Q and V -- in a
+// row of its own, hidden in the symbol editor (MainWin).
 //
 // Each button shows its CURRENT symbol, as a picture drawn from the
 // built-ins file itself (SchBuiltIns), with the symbol's description as
-// its tooltip:
+// its tooltip, with the group's key if it has one:
 //
 //   Click            places the current symbol, as if its key had been
 //                    pressed and cycled to it: the same key then moves
@@ -32,14 +33,19 @@ class QToolButton;
 // No Q_OBJECT -- lambdas only -- so no moc.
 class ComponentBar : public QToolBar {
 public:
-  // The hotkeys with a button, in toolbar order. Edit to add or move
-  // one; a key whose built-ins file is missing or empty gets none.
+  // The built-in files with a button (G for G.qsch), in toolbar order.
+  // Edit to add or move one; a file missing or empty gets none.
   static constexpr const char *kKeys = "GRDCLJMQV";
 
   explicit ComponentBar(QWidget *parent = nullptr);
 
-  // What a click or a pick asks for: place `key`'s symbol `index`.
-  void setPlaceHandler(std::function<void(QChar key, int index)> handler);
+  // What a click or a pick asks for: Place symbol `index` of the group
+  // named `groupName`.
+  void setPlaceHandler(
+      std::function<void(const QString &groupName, int index)> handler);
+
+  // Shows each group's key as now in the tooltips.
+  void refreshTips();
 
   // Remakes the buttons from the built-ins as loaded now, each on its
   // first symbol.
@@ -72,6 +78,6 @@ protected:
   // menu.
   bool eventFilter(QObject *watched, QEvent *event) override;
 
-  QList<Button>                             buttons;
-  std::function<void(QChar key, int index)> place;
+  QList<Button>                                            buttons;
+  std::function<void(const QString &groupName, int index)> place;
 };

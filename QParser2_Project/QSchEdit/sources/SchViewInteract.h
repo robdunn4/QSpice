@@ -252,20 +252,19 @@ public:
 
   // --- Built-in symbol insertion ---
   //
-  // A hotkey starts a provisional placement of the first symbol in that
-  // key's group; pressing the SAME key again swaps in the next one,
-  // wrapping at the end. A DIFFERENT key abandons what is in flight and
-  // starts that key's group instead.
+  // A hotkey starts a provisional placement of the first symbol in the
+  // group named `groupName` (the file's base name); the SAME group again
+  // swaps in the next one, wrapping at the end. ANOTHER group abandons
+  // what is in flight and starts that group instead.
   //
-  // Returns false when the key belongs to no group, so it can mean
-  // whatever it otherwise would.
-  bool beginBuiltInInsert(QChar key);
+  // Returns false when there is no such group.
+  bool beginBuiltInInsert(const QString &groupName);
 
   // Builds the scene item for a library entry and hands it to the
   // ordinary placement gesture -- the same one paste uses, which is
   // where following the cursor, dropping on left-click, canceling on
   // Escape, and panning and zooming mid-placement all come from.
-  bool placeBuiltIn(QChar key, int entryIndex);
+  bool placeBuiltIn(const QString &groupName, int entryIndex);
 
   // Places any component subtree -- the browser's route in, where there
   // is no hotkey and no cycling, just the one symbol the user picked. A

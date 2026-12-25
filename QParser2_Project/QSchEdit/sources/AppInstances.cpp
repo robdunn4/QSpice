@@ -53,6 +53,9 @@ constexpr ULONG_PTR kQSpiceSettingsChanged = 0x51475153;
 // 'QGPF' the Preferences dialog saved settings. No payload.
 constexpr ULONG_PTR kPrefsChanged = 0x51475046;
 
+// 'QGBI' the built-ins folder was read again. No payload.
+constexpr ULONG_PTR kBuiltInsChanged = 0x51474249;
+
 // 'QGCD' is the Color Preferences dialog open here? No payload.
 constexpr ULONG_PTR kColorPrefsDlgOpen = 0x51474344;
 
@@ -237,6 +240,18 @@ void broadcastPrefsChanged(const QWidget *self) {
 #endif
 }
 
+void broadcastBuiltInsChanged(const QWidget *self) {
+#ifdef Q_OS_WIN
+  EachCtx ctx;
+  ctx.self =
+      (self != nullptr) ? reinterpret_cast<HWND>(self->winId()) : nullptr;
+  ctx.kind = kBuiltInsChanged;
+  EnumWindows(eachProc, reinterpret_cast<LPARAM>(&ctx));
+#else
+  Q_UNUSED(self);
+#endif
+}
+
 void broadcastRecentColorsChanged(const QWidget *self) {
 #ifdef Q_OS_WIN
   EachCtx ctx;
@@ -410,6 +425,9 @@ bool parseRequest(void *message, Request &request) {
     break;
   case kPrefsChanged:
     kind = RequestKind::PrefsChanged;
+    break;
+  case kBuiltInsChanged:
+    kind = RequestKind::BuiltInsChanged;
     break;
   case kColorPrefsDlgOpen:
     kind = RequestKind::ColorPrefsDlgOpen;

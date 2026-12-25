@@ -380,8 +380,7 @@ void SymIpPnl::addBuiltIns(QTreeWidgetItem *root) {
 
     QTreeWidgetItem *groupItem = new QTreeWidgetItem(builtIns);
 
-    // Just the name. A hotkey group's name IS its key -- R.qsch is
-    // what "R" inserts -- so showing the key as well printed it twice.
+    // Just the name: R for R.qsch, whatever its key.
     groupItem->setText(0, group->name);
 
     for (const SchBuiltIns::Entry &entry : group->entries) {
@@ -508,6 +507,10 @@ void SymIpPnl::onContextMenu(const QPoint &pos) {
       menu.addAction(style()->standardIcon(QStyle::SP_TrashIcon),
                      tr("&Remove Symbol Directory"));
   QAction *actEditDirs = menu.addAction(tr("&Edit User Directories"));
+  menu.addSeparator();
+
+  // After a file in the built-ins folder is added, changed, or removed.
+  QAction *actReloadBuiltIns = menu.addAction(tr("Reload &Built-ins"));
 
   const bool isSymbol = (node != nullptr);
   actPlace->setEnabled(isSymbol);
@@ -538,6 +541,8 @@ void SymIpPnl::onContextMenu(const QPoint &pos) {
           [this, dirPath]() { removeSymbolDir(dirPath); });
   connect(actEditDirs, &QAction::triggered, this,
           [this]() { editSymbolDirs(); });
+  connect(actReloadBuiltIns, &QAction::triggered, this,
+          [this]() { emit reloadBuiltInsRequested(); });
 
   menu.exec(tree_->viewport()->mapToGlobal(pos));
 }

@@ -45,8 +45,12 @@ class QKeyEvent;
 class QMenu;
 namespace sch::render {
 class SchItemBase;
-}
+class SchItemComp;
+} // namespace sch::render
 class ComponentBar;
+namespace SchBuiltIns {
+struct Group;
+}
 class QSplitter;
 class QStackedWidget;
 class QTimer;
@@ -376,12 +380,11 @@ protected slots:
   // The Run action as "ready" (green) or "click to abort" (red).
   void showRunState(bool running);
 
-  // Edit > Add Ground shows "G" as its key: the schematic's G hotkey,
-  // which inserts the same ground. A LABEL only -- the key stays with
-  // the schematic view, so a QAction shortcut never takes G away from
-  // text being typed. Shown only while the built-ins have a G, and only
-  // while the command has no shortcut of its own, which the menu then
-  // shows instead. Called wherever shortcuts change.
+  // Edit > Add Ground shows G.qsch's hotkey as its key, which inserts
+  // the same ground. A LABEL only: The key is the hotkey's command.
+  // Shown only while G.qsch has a key, and only while the command has
+  // no shortcut of its own, which the menu then shows instead. Called
+  // wherever shortcuts change.
   void updtGroundLabel();
 
   // Paints the two Run icons -- QSpice's green power button, and the
@@ -499,6 +502,15 @@ protected slots:
   void onRotateCcw();
   void onRotateCw();
   void onMirrorX();
+
+  // Do Not Stuff (Disable Block, for a block) and Stuff with Jumper, on
+  // the component's right-click menu and by their keys (Robert,
+  // 2026-12-25).  Each toggles, as one undo step, the ONE selected
+  // component's stuffing -- only when the right-click menu would offer
+  // it, so the key and the menu agree; otherwise a status-bar note says
+  // what to select.
+  void onDoNotStuff();
+  void onStuffWithJumper();
   void pollCapsLockState();
 
 protected:
@@ -808,6 +820,18 @@ protected:
   // opened in a new window.
   void createParentSch();
 
+  // The selected component when the selection is that one component --
+  // what the right-click menu is shown for -- or null.
+  sch::render::SchItemComp *singleSelectedComponent() const;
+
+  // A hierarchical or DLL block, which is disabled rather than not
+  // stuffed and is never stuffed with a jumper.
+  static bool isPortBlock(const sch::render::SchItemBase *comp);
+
+  // Whether `comp`'s menu offers Stuff with Jumper: Two pins, not a
+  // block, as QSpice offers it.
+  static bool canStuffWithJumper(const sch::render::SchItemComp *comp);
+
   void showSymbolMenu(const QPoint &globalPos, sch::render::SchItemBase *comp,
                       SchView *view);
 
@@ -894,7 +918,8 @@ protected:
 
   // Every command with its keys in both sets, as Keyboard Shortcuts and
   // the cheatsheet list them: The menus' commands, the right-click menus'
-  // own, then the component hotkeys and the view's own keys.
+  // own, then the component hotkeys, the view's own keys, and the text
+  // editor's.
   QList<ShortcutsDlg::Command> shortcutCommands() const;
 
   // Help > Keyboard Cheatsheet (Robert, 2026-12-23): The shortcuts in
@@ -912,11 +937,57 @@ protected:
   // Preferences > Open Preferences Folder: The folder the settings files
   // are kept in (SchApp's settings::folder()), in Explorer.
   void onOpenPrefsFolder();
-  void applyShortcutChanges(const QList<ShortcutsDlg::Command> &commands);
+  // `allReset`: Reset All was used, so the component hotkeys kept for
+  // files not loaded now go too.
+  void applyShortcutChanges(const QList<ShortcutsDlg::Command> &commands,
+                            bool                                allReset);
 
   // Every command's shortcuts again: its override, else its default --
   // after Prefs re-read them.
   void reapplyShortcuts();
+
+  // --- The component hotkeys (Robert, 2026-12-25) ---
+  //
+  // Each built-in file is a command of the window's, schematics only:
+  // Its key starts placing the file's first component, and again the
+  // next.  A one-letter file name gives the default key, unless a
+  // command has that letter by default (T.qsch and W.qsch: Add Text and
+  // Add Wire).  The user's keys are [ComponentHotkeys] (Prefs).
+
+  // Reads the built-ins folder (SchBuiltIns::load()), logging its
+  // warnings, and makes the commands with their keys.
+  void loadBuiltIns();
+
+  // loadBuiltIns() again, with the browser and the Components toolbar
+  // remade -- Reload Built-ins, or a new built-ins folder.  `announce`:
+  // Tell the other instances to do the same.
+  void reloadBuiltIns(bool announce);
+
+  // One command per group, in builtInActs: Without an objectName, so the
+  // menus' shortcut handling leaves them alone.
+  void makeBuiltInActs();
+
+  // The keys each group's command has: The user's, else its default.
+  // A default key another command or the user's own hotkey has by now
+  // is dropped, recorded as "none", and said in Messages -- once,
+  // because of the record.
+  void applyBuiltInKeys();
+
+  // `group`'s default: Its letter, unless a command has it by default.
+  QList<QKeySequence> builtInDefault(const SchBuiltIns::Group &group) const;
+
+  // The schematic commands' keys, each with its command: As set now, or
+  // `defaultsOnly`.
+  QHash<QKeySequence, QAction *> schematicCommandKeys(bool defaultsOnly) const;
+
+  // The group commands as Keyboard Shortcuts lists them, under
+  // Component Hotkeys.  Id: kBuiltInIdPrefix and the file name.
+  QList<ShortcutsDlg::Command> builtInCommands() const;
+
+  // A group's command: Placing from the group, or the next of it.
+  void onBuiltInHotkey(const QString &groupName);
+
+  QList<QAction *> builtInActs;
 
   // The shortcut set this window's document uses: a symbol's, or a
   // schematic's (also with no document).

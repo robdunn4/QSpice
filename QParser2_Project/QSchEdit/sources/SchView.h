@@ -226,13 +226,13 @@ public:
     interact.placeComponent(component);
   }
 
-  // Starts placing the built-in symbol `index` of hotkey `key`'s group,
-  // as pressing the key and cycling to it would: the same key then moves
-  // on from it. The Components toolbar's route in. False if there is no
-  // such symbol, or this is a symbol.
-  bool placeBuiltIn(QChar key, int index) {
+  // Starts placing the built-in symbol `index` of the group named
+  // `groupName`, as pressing its key and cycling to it would: the same
+  // key then moves on from it. The Components toolbar's route in. False
+  // if there is no such symbol, or this is a symbol.
+  bool placeBuiltIn(const QString &groupName, int index) {
     if (docType() == DocType::Sym) return false;
-    return interact.placeBuiltIn(key, index);
+    return interact.placeBuiltIn(groupName, index);
   }
 
   // Places a picture as an image rect: an image file's bytes, one unit
@@ -248,9 +248,12 @@ public:
     return placed;
   }
 
-  // Starts (or cycles) insertion from a built-in group by hotkey.
-  // Returns false when no such group is loaded.
-  bool insertBuiltIn(QChar key) { return interact.beginBuiltInInsert(key); }
+  // Starts (or cycles) insertion from the built-in group named
+  // `groupName` -- its hotkey.  Returns false when no such group is
+  // loaded.
+  bool insertBuiltIn(const QString &groupName) {
+    return interact.beginBuiltInInsert(groupName);
+  }
 
   // A pin or attribute selected from the properties pane -- see
   // SchViewInteract::choosePart().

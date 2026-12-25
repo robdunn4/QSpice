@@ -82,8 +82,19 @@ public:
   saveShortcutOverrides(ShortcutSet                               set,
                         const QMap<QString, QList<QKeySequence>> &overrides);
 
-  // Re-reads both sections -- after another instance changed them.
+  // Re-reads both sections, and the component hotkeys -- after another
+  // instance changed them.
   void reloadShortcutOverrides();
+
+  // [ComponentHotkeys]: A built-in file's keys where they are not its
+  // default, by file name ("R.qsch=Ctrl+R" or "T.qsch=none").  Kept for
+  // a file not loaded now, until Reset All (Robert, 2026-12-25).
+  const QMap<QString, QList<QKeySequence>> &componentHotkeys() const {
+    return componentHotkeys_;
+  }
+
+  // Replaces them all, here and in the .ini's section.
+  void saveComponentHotkeys(const QMap<QString, QList<QKeySequence>> &hotkeys);
 
   // A command's shortcuts as the .ini writes them, and back.
   static QString shortcutsText(const QList<QKeySequence> &shortcuts);
@@ -672,6 +683,7 @@ protected:
 
   QMap<QString, QList<QKeySequence>> schShortcutOverrides;
   QMap<QString, QList<QKeySequence>> symShortcutOverrides;
+  QMap<QString, QList<QKeySequence>> componentHotkeys_;
 
   const QMap<QString, QList<QKeySequence>> &overridesOf(ShortcutSet set) const {
     return (set == ShortcutSet::Symbol) ? symShortcutOverrides

@@ -7,7 +7,6 @@
 #include <QCoreApplication>
 #include <QDate>
 #include <QDialogButtonBox>
-#include <QFileInfo>
 #include <QFont>
 #include <QFormLayout>
 #include <QGroupBox>
@@ -34,7 +33,7 @@
 
 // Inside the block too: it brings in Qt headers of its own.
 #include "DlgHelp.h"
-#include "SchBuiltIns.h"
+#include "SchEditText.h"
 
 #include <algorithm>
 #include <functional>
@@ -457,6 +456,7 @@ ShortcutsDlg::ShortcutsDlg(const QList<Command> &commands,
   });
 
   connect(resetAll, &QPushButton::clicked, this, [this]() {
+    allReset = true; // the component hotkeys of missing files go too
     for (int i = 0; i < list.size(); ++i) {
       list[i].keys = list.at(i).defaultKeys;
       showRow(i);
@@ -499,41 +499,6 @@ ShortcutsDlg::ShortcutsDlg(const QList<Command> &commands,
 QList<ShortcutsDlg::Command> ShortcutsDlg::fixedCommands() {
   QList<Command> fixed;
 
-  // One row per built-in file with a hotkey: "G.qsch: GND, ...".
-  constexpr int kShownSymbols = 4;
-  for (const SchBuiltIns::Group *group : SchBuiltIns::groups()) {
-    if (group == nullptr || group->hotkey.isNull() || group->entries.isEmpty())
-      continue;
-
-    QStringList names;
-    for (const SchBuiltIns::Entry &entry : group->entries) {
-      if (names.size() == kShownSymbols) {
-        names << QStringLiteral("...");
-        break;
-      }
-      if (!entry.symbolName.isEmpty() && !names.contains(entry.symbolName))
-        names << entry.symbolName;
-    }
-
-    const QString file = QFileInfo(group->path).fileName();
-
-    Command command;
-    command.menu = tr("Component Hotkeys");
-    command.text = names.isEmpty() ? file
-                                   : file + QStringLiteral(": ") +
-                                         names.join(QStringLiteral(", "));
-    // A symbol holds no components.
-    command.available = {true, false};
-    command.keys[Schematic] =
-        command.defaultKeys[Schematic] = {QKeySequence(QString(group->hotkey))};
-    command.note = tr("Places the components in %1; pressed again, the next of "
-                      "them. Set by the "
-                      "file's name: rename the file in the built-ins folder to "
-                      "change the key.")
-                       .arg(file);
-    fixed.append(command);
-  }
-
   // The keys the document view handles itself.
   struct Fixed {
     const char *keys;
@@ -547,8 +512,6 @@ QList<ShortcutsDlg::Command> ShortcutsDlg::fixedCommands() {
       {";", tr("Make the selected text a comment, or a directive again")},
       {"Ins",
        tr("Switch between insert and overwrite (INS/OVR on the status bar)")},
-      {"Ctrl+J", tr("Stuff with Jumper, on a component's right-click menu"),
-       false},
   };
   for (const Fixed &key : keys) {
     Command command;
@@ -560,7 +523,41 @@ QList<ShortcutsDlg::Command> ShortcutsDlg::fixedCommands() {
       command.keys[set] = command.defaultKeys[set] = {
           QKeySequence(QString::fromLatin1(key.keys))};
     }
-    command.note = tr("Built into QSchEdit: not changeable.");
+    command.note = tr("Built into QSchEdit: Not changeable.");
+    fixed.append(command);
+  }
+
+  // The text editor's own keys (SchEditText::ownsKey()), in both kinds
+  // of document.  The plain moving keys are left out: They move as in
+  // any editor.
+  struct Editing {
+    QStringList keys;
+    QString     text;
+  };
+  const QList<Editing> editing = {
+      {{"Enter"}, tr("Finish editing")},
+      {{"Esc"}, tr("Cancel the edit")},
+      {{"Shift+Enter", "Ctrl+M"},
+       tr("New line (where the text can have more than one)")},
+      {{"Ctrl+A"}, tr("Select all of the text")},
+      {{"Ctrl+X"}, tr("Cut the selected text")},
+      {{"Ctrl+C"}, tr("Copy the selected text")},
+      {{"Ctrl+V"}, tr("Paste")},
+      {{"Ctrl+Left", "Ctrl+Right"}, tr("Move by word")},
+      {{"Ctrl+Home", "Ctrl+End"}, tr("Move to the start or end of the text")},
+  };
+  for (const Editing &entry : editing) {
+    Command command;
+    command.menu      = tr("Text Editing");
+    command.text      = entry.text;
+    command.available = {true, true};
+    QList<QKeySequence> keys;
+    for (const QString &one : entry.keys) keys << QKeySequence(one);
+    for (const Set set : {Schematic, Symbol})
+      command.keys[set] = command.defaultKeys[set] = keys;
+    command.note = tr("Built into the text editor: Not changeable. While a "
+                      "text is being edited, these keys go to it whatever "
+                      "command has them. Shift with a moving key selects.");
     fixed.append(command);
   }
 
@@ -651,6 +648,7 @@ void ShortcutsDlg::showRow(int index) {
 
   table->item(row, MenuCol)->setText(command.menu);
   table->item(row, CommandCol)->setText(command.text);
+  table->item(row, CommandCol)->setToolTip(command.note);
 
   const QBrush gray =
       table->palette().brush(QPalette::Disabled, QPalette::Text);
@@ -911,18 +909,14 @@ QString ShortcutsDlg::assess(const QKeySequence &keys, bool &refused) const {
   if (plain && key < Qt::Key_Escape) { // the printable keys
     QString note = tr("A plain key: It acts whenever the document has the "
                       "focus and no text is being edited.");
-    // As the view checks component hotkeys, which are a schematic's only.
-    if (isLetter && mods == Qt::NoModifier && editSet == Schematic) {
-      const SchBuiltIns::Group *group = SchBuiltIns::groupForHotkey(QChar(key));
-      if (group != nullptr)
-        note += QLatin1Char(' ') +
-                tr("%1 is also a built-in component hotkey (%2), which this "
-                   "command would "
-                   "take over.")
-                    .arg(QChar(key), QFileInfo(group->path).fileName());
-    }
     notes << note;
   }
+
+  // The plain keys have their own note above.
+  if (!plain && SchEditText::ownsKey(key, mods))
+    notes << tr("While a text is being edited, %1 is the text editor's own "
+                "key. The command won't act then.")
+                 .arg(name);
 
   if (mods == Qt::AltModifier && isLetter && mnemonics.contains(QChar(key)))
     notes << tr("%1 opens a menu now; that would stop working.").arg(name);
@@ -964,11 +958,12 @@ void ShortcutsDlg::setKeys(const QList<QKeySequence> &keys) {
 }
 
 void ShortcutsDlg::setApplyHandler(
-    const std::function<void(const QList<Command> &)> &handler) {
+    const std::function<void(const QList<Command> &, bool allReset)> &handler) {
   applyHandler = handler;
 }
 
 bool ShortcutsDlg::unapplied() const {
+  if (allReset) return true;
   for (int i = 0; i < list.size(); ++i)
     if (list.at(i).keys != appliedKeys.value(i)) return true;
   return false;
@@ -983,7 +978,8 @@ void ShortcutsDlg::updtUnapplied() {
 void ShortcutsDlg::apply() {
   if (!unapplied()) return;
 
-  if (applyHandler) applyHandler(list);
+  if (applyHandler) applyHandler(list, allReset);
+  allReset = false;
 
   appliedKeys.clear();
   for (const Command &command : list) appliedKeys.append(command.keys);

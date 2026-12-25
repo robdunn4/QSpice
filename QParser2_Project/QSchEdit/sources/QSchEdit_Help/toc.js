@@ -748,6 +748,10 @@ const HELP_INDEX = [
     "file": "selecting.html#arrange"
   },
   {
+    "term": "Component hotkeys",
+    "file": "placing.html"
+  },
+  {
     "term": "Distribute",
     "file": "selecting.html#arrange"
   },
@@ -766,6 +770,10 @@ const HELP_INDEX = [
   {
     "term": "Raw attributes",
     "file": "viewing.html"
+  },
+  {
+    "term": "Reload Built-ins",
+    "file": "browser.html"
   },
   {
     "term": "Revert",
@@ -826,6 +834,10 @@ const HELP_INDEX = [
   {
     "term": "Snapping to the grid",
     "file": "selecting.html"
+  },
+  {
+    "term": "Text editing keys",
+    "file": "annotations.html"
   },
   {
     "term": "Undo",

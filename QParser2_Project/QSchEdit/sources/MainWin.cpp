@@ -216,6 +216,18 @@ using sch::link::NetlistRun;
 
 namespace {
 
+// A component hotkey's id in Keyboard Shortcuts: This and the file name.
+constexpr const char *kBuiltInIdPrefix = "ComponentHotkey:";
+
+// A command's name for a message: "Add Text", without '&', "..." or
+// the key after a tab.
+QString commandName(const QAction *act) {
+  QString text = act->text().section(QLatin1Char('\t'), 0, 0);
+  text.remove(QLatin1Char('&'));
+  if (text.endsWith(QStringLiteral("..."))) text.chop(3);
+  return text.trimmed();
+}
+
 // NetlistRun's temporary copies are named after THIS program, so each
 // program sweeps up only its own leftovers.
 // For the diagnostic log: "| line 12: "<text>"" -- line `line` (from 1)
@@ -410,6 +422,9 @@ MainWin::MainWin(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWin) {
   // Align and Distribute move components, which a symbol has none of
   // (Robert, 2026-12-24): Their submenus and commands hidden with a
   // symbol, and the Arrange toolbar too (applyCompBar()).
+  // Stuffing: Components only (Robert, 2026-12-25).
+  schOnlyActs.append(ui->actDoNotStuff);
+  schOnlyActs.append(ui->actStuffJumper);
   schOnlyActs.append(ui->menuAlign->menuAction());
   schOnlyActs.append(ui->menuDistribute->menuAction());
   for (const QPair<QAction *, arrange::Op> &act : arrangeActs())
@@ -423,24 +438,11 @@ MainWin::MainWin(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWin) {
     if (QAction *act = findChild<QAction *>(QLatin1String(name)))
       schOnlyActs.append(act);
 
-  // The built-in symbol library. Loaded once, at startup, because every
-  // schematic tab draws on the same set.
-  //
-  // The editor's own single-key commands are reserved: a library file
-  // cannot take a key that already means something, and the loader says
-  // so rather than leaving a file that appears to be ignored.
+  // The built-in symbol library, with a command per file for its
+  // hotkey: After the commands' own shortcuts, which a default hotkey
+  // gives way to.  Read again by Reload Built-ins (reloadBuiltIns()).
   {
-    // The editor's own single-key commands. "G" is NOT among them any
-    // more: grounds come from G.qsch like every other stock symbol, so
-    // hard-coding a ground command would duplicate the library and then
-    // shadow it.
-    const QStringList reserved = {QStringLiteral("W"), QStringLiteral("N"),
-                                  QStringLiteral("T")};
-
-    const QStringList warnings = SchBuiltIns::load(
-        Prefs::expandBuiltInsPath(prefs.builtInsPath()), reserved);
-
-    for (const QString &warning : warnings) qWarning().noquote() << warning;
+    loadBuiltIns();
 
     // QSpice's installation folders -- [SymbolBrowser] in QSchEdit.ini
     // -- then the user's own. {QSpice} is the installation main() already
@@ -485,10 +487,10 @@ MainWin::MainWin(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWin) {
   compTbar->setIconSize(ui->editTbar->iconSize());
   addToolBarBreak(Qt::TopToolBarArea);
   addToolBar(Qt::TopToolBarArea, compTbar);
-  compTbar->setPlaceHandler([this](QChar key, int index) {
+  compTbar->setPlaceHandler([this](const QString &groupName, int index) {
     SchView *currView = activeView();
     if (currView == nullptr) return;
-    if (currView->placeBuiltIn(key, index)) currView->setFocus();
+    if (currView->placeBuiltIn(groupName, index)) currView->setFocus();
   });
   compTbar->rebuild();
 
@@ -693,6 +695,234 @@ void MainWin::applyShortcutSet() {
   }
 }
 
+void MainWin::loadBuiltIns() {
+  const QStringList warnings =
+      SchBuiltIns::load(Prefs::expandBuiltInsPath(prefs.builtInsPath()));
+  for (const QString &warning : warnings) qWarning().noquote() << warning;
+
+  makeBuiltInActs();
+  applyBuiltInKeys();
+}
+
+void MainWin::reloadBuiltIns(bool announce) {
+  loadBuiltIns();
+  if (symIpPnl != nullptr) symIpPnl->reload();
+  if (compTbar != nullptr) compTbar->rebuild();
+  updtGroundLabel();
+
+  const int count = static_cast<int>(builtInActs.size());
+  ui->statBar->showMessage(tr("Built-ins reloaded: %1 %2.")
+                               .arg(count)
+                               .arg(count == 1 ? tr("file") : tr("files")),
+                           5000);
+
+  if (announce) AppInstances::broadcastBuiltInsChanged(this);
+}
+
+void MainWin::makeBuiltInActs() {
+  for (QAction *act : builtInActs) {
+    schOnlyActs.removeAll(act);
+    delete act;
+  }
+  builtInActs.clear();
+
+  // Hidden in a symbol, as the other schematic-only commands are: Their
+  // keys then do nothing (updtActsForCurrTab()).
+  const bool isSym = shortcutSet() == Prefs::ShortcutSet::Symbol;
+  for (const SchBuiltIns::Group *group : SchBuiltIns::groups()) {
+    if (group == nullptr || group->entries.isEmpty()) continue;
+
+    QAction *act = new QAction(group->fileName(), this);
+    act->setData(group->name);
+    addAction(act);
+    act->setVisible(!isSym);
+    schOnlyActs.append(act);
+    builtInActs.append(act);
+
+    const QString name = group->name;
+    connect(act, &QAction::triggered, this,
+            [this, name]() { onBuiltInHotkey(name); });
+  }
+}
+
+QHash<QKeySequence, QAction *>
+MainWin::schematicCommandKeys(bool defaultsOnly) const {
+  QHash<QKeySequence, QAction *> held;
+  const QList<QAction *>         acts = findChildren<QAction *>();
+  for (QAction *act : acts) {
+    const QString id = act->objectName();
+    if (id.isEmpty() || !defaultShortcuts.contains(id)) continue;
+    if (symOnlyActs.contains(act)) continue;
+
+    const bool overridden =
+        !defaultsOnly &&
+        prefs.hasShortcutOverride(Prefs::ShortcutSet::Schematic, id);
+    const QList<QKeySequence> keys =
+        overridden ? prefs.shortcutOverride(Prefs::ShortcutSet::Schematic, id)
+                   : defaultShortcuts.value(id);
+    for (const QKeySequence &key : keys) held.insert(key, act);
+  }
+  return held;
+}
+
+QList<QKeySequence>
+MainWin::builtInDefault(const SchBuiltIns::Group &group) const {
+  if (group.defaultLetter.isNull()) return {};
+
+  const QKeySequence letter(QString(group.defaultLetter));
+  if (schematicCommandKeys(true).contains(letter)) return {};
+  return {letter};
+}
+
+void MainWin::applyBuiltInKeys() {
+  const QHash<QKeySequence, QAction *> commandKeys =
+      schematicCommandKeys(false);
+  const QHash<QKeySequence, QAction *> commandDefaults =
+      schematicCommandKeys(true);
+
+  // The user's own, found by file name in any case.
+  QMap<QString, QList<QKeySequence>> stored = prefs.componentHotkeys();
+  const auto storedFor = [&stored](const QString       &fileName,
+                                   QList<QKeySequence> &keys) {
+    for (QMap<QString, QList<QKeySequence>>::const_iterator it =
+             stored.constBegin();
+         it != stored.constEnd(); ++it) {
+      if (it.key().compare(fileName, Qt::CaseInsensitive) != 0) continue;
+      keys = it.value();
+      return true;
+    }
+    return false;
+  };
+
+  // The user's choices first, since they win; then the defaults, each
+  // giving way to any key taken by then.
+  QHash<QKeySequence, QString> groupKeys; // key -> the file holding it
+  QList<QAction *>             defaulted;
+  QStringList                  told;
+  bool                         record = false;
+  for (QAction *act : builtInActs) {
+    const SchBuiltIns::Group *group =
+        SchBuiltIns::groupNamed(act->data().toString());
+    if (group == nullptr) continue;
+
+    QList<QKeySequence> keys;
+    if (!storedFor(group->fileName(), keys)) {
+      defaulted.append(act);
+      continue;
+    }
+    for (const QKeySequence &key : keys)
+      groupKeys.insert(key, group->fileName());
+    act->setShortcuts(keys);
+    SchBuiltIns::setKeys(group->name, keys);
+  }
+
+  for (QAction *act : defaulted) {
+    const SchBuiltIns::Group *group =
+        SchBuiltIns::groupNamed(act->data().toString());
+    if (group == nullptr) continue;
+
+    // A letter a command has by default is never a default: No message.
+    QList<QKeySequence> keys;
+    if (!group->defaultLetter.isNull()) {
+      const QKeySequence letter(QString(group->defaultLetter));
+      if (!commandDefaults.contains(letter)) keys = {letter};
+    }
+
+    for (qsizetype i = keys.size() - 1; i >= 0; --i) {
+      const QKeySequence key   = keys.at(i);
+      const QString      shown = key.toString(QKeySequence::NativeText);
+      QString            holder;
+      if (commandKeys.contains(key))
+        holder = commandName(commandKeys.value(key));
+      else if (groupKeys.contains(key)) holder = groupKeys.value(key);
+      if (holder.isEmpty()) continue;
+
+      told << tr("%1 has no hotkey: %2 is %3's shortcut. Give it a key in "
+                 "Keyboard Shortcuts, under Component Hotkeys.")
+                  .arg(group->fileName(), shown, holder);
+      keys.removeAt(i);
+      stored.insert(group->fileName(), keys);
+      record = true;
+    }
+
+    for (const QKeySequence &key : keys)
+      groupKeys.insert(key, group->fileName());
+    act->setShortcuts(keys);
+    SchBuiltIns::setKeys(group->name, keys);
+  }
+
+  if (record) prefs.saveComponentHotkeys(stored);
+  if (compTbar != nullptr) compTbar->refreshTips();
+  updtGroundLabel();
+
+  // In the log, and on the Messages tab -- which, at startup, is made
+  // after this.
+  for (const QString &line : told) qWarning().noquote() << line;
+  if (told.isEmpty()) return;
+  QTimer::singleShot(0, this, [this, told]() {
+    if (outputPnl == nullptr) return;
+    for (const QString &line : told)
+      outputPnl->appendLine(OutputPnl::Console::Messages, line);
+    ui->actViewOutput->setChecked(true);
+    outputPnl->showConsole(OutputPnl::Console::Messages);
+    ui->statBar->showMessage(told.constFirst(), 6000);
+  });
+}
+
+QList<ShortcutsDlg::Command> MainWin::builtInCommands() const {
+  using Set = ShortcutsDlg::Set;
+
+  QList<ShortcutsDlg::Command> commands;
+  constexpr int                kShownSymbols = 4;
+  for (QAction *act : builtInActs) {
+    const SchBuiltIns::Group *group =
+        SchBuiltIns::groupNamed(act->data().toString());
+    if (group == nullptr) continue;
+
+    // "G.qsch: GND, ...".
+    QStringList names;
+    for (const SchBuiltIns::Entry &entry : group->entries) {
+      if (names.size() == kShownSymbols) {
+        names << QStringLiteral("...");
+        break;
+      }
+      if (!entry.symbolName.isEmpty() && !names.contains(entry.symbolName))
+        names << entry.symbolName;
+    }
+
+    const QString file = group->fileName();
+
+    ShortcutsDlg::Command command;
+    command.action = act;
+    command.id     = QLatin1String(kBuiltInIdPrefix) + file;
+    command.menu   = tr("Component Hotkeys");
+    command.text   = names.isEmpty() ? file
+                                     : file + QStringLiteral(": ") +
+                                         names.join(QStringLiteral(", "));
+    // A symbol holds no components.
+    command.available                   = {true, false};
+    command.keys[Set::Schematic]        = act->shortcuts();
+    command.defaultKeys[Set::Schematic] = builtInDefault(*group);
+    command.note = tr("Places the components in %1; pressed again, the next "
+                      "of them. Default key: The file's name when it is one "
+                      "letter, and no command has it.")
+                       .arg(file);
+    commands.append(command);
+  }
+  return commands;
+}
+
+void MainWin::onBuiltInHotkey(const QString &groupName) {
+  SchView *view = activeView();
+  if (view == nullptr || view->docType() == SchView::DocType::Sym) return;
+
+  // Mid-drag or while text is edited, nothing: As when the schematic
+  // took the keys itself.
+  if (view->gestureActive() || view->isTextEditing()) return;
+
+  view->insertBuiltIn(groupName);
+}
+
 void MainWin::connectSymbolActs() {
   // Pin: with the other placement commands on the Edit menu, after Text
   // (the .ui). Its icon is Add Port's -- see createToolIcons().
@@ -862,6 +1092,8 @@ void MainWin::connectSignals() {
             prefs.storeUserSymbolDirectoriesText(text);
             AppInstances::broadcastPrefsChanged(this);
           });
+  connect(symIpPnl, &SymIpPnl::reloadBuiltInsRequested, this,
+          [this]() { reloadBuiltIns(true); });
   connect(symIpPnl, &SymIpPnl::insertRequested, this,
           [this](const NodePtr &component) {
             SchView *currView = activeView();
@@ -973,14 +1205,14 @@ void MainWin::connectSignals() {
   });
   connect(ui->actDelete, &QAction::triggered, this, &MainWin::onDelete);
 
-  // Add Ground inserts from the library's "G" group, so the menu entry
-  // and the G hotkey are the same operation rather than two
-  // implementations of the same idea.
+  // Add Ground inserts from the library's G.qsch, so the menu entry and
+  // its hotkey are the same operation rather than two implementations
+  // of the same idea.
   connect(ui->actPlaceGnd, &QAction::triggered, this, [this]() {
     SchView *currView = activeView();
     if (currView == nullptr) return;
 
-    if (!currView->insertBuiltIn(QChar('G')))
+    if (!currView->insertBuiltIn(QStringLiteral("G")))
       QMessageBox::information(
           this, tr("No Ground Symbol"),
           tr("No ground symbols are available. Add a G.qsch file to the "
@@ -1077,6 +1309,9 @@ void MainWin::connectSignals() {
   connect(ui->actRotateCcw, &QAction::triggered, this, &MainWin::onRotateCcw);
   connect(ui->actRotateCw, &QAction::triggered, this, &MainWin::onRotateCw);
   connect(ui->actMirrorX, &QAction::triggered, this, &MainWin::onMirrorX);
+  connect(ui->actDoNotStuff, &QAction::triggered, this, &MainWin::onDoNotStuff);
+  connect(ui->actStuffJumper, &QAction::triggered, this,
+          &MainWin::onStuffWithJumper);
   connect(QApplication::clipboard(), &QClipboard::dataChanged, this,
           &MainWin::updtEditActs);
   connect(ui->actShowGrid, &QAction::toggled, this, &MainWin::onTglShowGrid);
@@ -3259,6 +3494,53 @@ void MainWin::onMirrorX() {
   if (SchView *v = activeView()) v->mirrorSel(false);
 }
 
+SchItemComp *MainWin::singleSelectedComponent() const {
+  SchView *view = activeView();
+  if (view == nullptr || view->scene() == nullptr ||
+      view->docType() != SchView::DocType::Sch)
+    return nullptr;
+
+  // As onElementContextMenu() decides to show the component's menu.
+  const QList<QGraphicsItem *> sel = view->scene()->selectedItems();
+  if (sel.size() != 1) return nullptr;
+  return dynamic_cast<SchItemComp *>(sel.first());
+}
+
+bool MainWin::isPortBlock(const SchItemBase *comp) {
+  return sch::core::hier::isBlock(comp->node()) ||
+         DllBlock::isDllBlock(comp->node());
+}
+
+bool MainWin::canStuffWithJumper(const SchItemComp *comp) {
+  return !isPortBlock(comp) && comp->pinCount() == 2;
+}
+
+void MainWin::onDoNotStuff() {
+  SchItemComp *comp = singleSelectedComponent();
+  if (comp == nullptr) {
+    ui->statBar->showMessage(tr("Do Not Stuff: Select one component."), 5000);
+    return;
+  }
+
+  // A toggle: Choosing the mode already set returns to normal.
+  const int stuff = comp->stuffCode();
+  activeView()->undoStack()->push(
+      new SetStuffCmd(comp, stuff, (stuff == 1) ? 0 : 1));
+}
+
+void MainWin::onStuffWithJumper() {
+  SchItemComp *comp = singleSelectedComponent();
+  if (comp == nullptr || !canStuffWithJumper(comp)) {
+    ui->statBar->showMessage(
+        tr("Stuff with Jumper: Select one two-pin component."), 5000);
+    return;
+  }
+
+  const int stuff = comp->stuffCode();
+  activeView()->undoStack()->push(
+      new SetStuffCmd(comp, stuff, (stuff == 2) ? 0 : 2));
+}
+
 // View > Netlist: QUX's own netlist of the current schematic, made in
 // the background -- see NetlistRun for how unsaved changes reach it.
 void MainWin::onViewNetlist() {
@@ -4491,6 +4773,8 @@ void MainWin::addOffMenuActs() {
   // fires while the action is on some visible widget.
   for (QAction *act : orientActs()) addAction(act);
   addAction(ui->actSymCopyToClipboard);
+  addAction(ui->actDoNotStuff);
+  addAction(ui->actStuffJumper);
 }
 
 QList<QAction *> MainWin::orientActs() const {
@@ -5559,23 +5843,24 @@ void MainWin::showSymbolMenu(const QPoint &globalPos, SchItemBase *comp,
   // --- Stuffing ---
   const int stuff = comp->stuffCode();
 
+  // The window's own commands, so the keys set for them in Keyboard
+  // Shortcuts show here and work without the menu (Robert, 2026-12-25).
+  // They act on the selected component, which this menu is for.
+  //
   // A block's stuff code 1 is QSpice's "Disable Block" -- the same flag
-  // under the name that fits a block. A block is never stuffed with a
-  // jumper, so that entry is left out for one.
-  QAction *noStuffAct =
-      menu.addAction(portBlock ? tr("Disable Block") : tr("Do Not Stuff"));
-  noStuffAct->setCheckable(true);
-  noStuffAct->setChecked(stuff == 1);
-
-  // TWO-PIN parts only, as QSpice offers it: a link across three pins
+  // under the name that fits a block, for as long as the menu is open.
+  // A block is never stuffed with a jumper, so that entry is left out for
+  // one, as it is for anything without two pins: A link across three pins
   // has no meaning.
-  const SchItemComp *asComp    = dynamic_cast<const SchItemComp *>(comp);
-  QAction           *jumperAct = nullptr;
-  if (!portBlock && asComp != nullptr && asComp->pinCount() == 2) {
-    jumperAct = menu.addAction(tr("Stuff with Jumper"));
-    jumperAct->setCheckable(true);
-    jumperAct->setChecked(stuff == 2);
-    jumperAct->setShortcut(QKeySequence(tr("Ctrl+J")));
+  ui->actDoNotStuff->setText(portBlock ? tr("Disable Block")
+                                       : tr("Do Not Stuff"));
+  ui->actDoNotStuff->setChecked(stuff == 1);
+  menu.addAction(ui->actDoNotStuff);
+
+  const SchItemComp *asComp = dynamic_cast<const SchItemComp *>(comp);
+  if (asComp != nullptr && canStuffWithJumper(asComp)) {
+    ui->actStuffJumper->setChecked(stuff == 2);
+    menu.addAction(ui->actStuffJumper);
   }
 
   // Buy Now, an ordinary part's: not implemented yet.
@@ -5611,18 +5896,6 @@ void MainWin::showSymbolMenu(const QPoint &globalPos, SchItemBase *comp,
   menu.addSeparator();
   QAction *helpAct = menu.addAction(tr("Related QSpice Help"));
 
-  // Toggles: choosing the mode already set returns to normal, which is
-  // what a checkable entry implies.
-  connect(noStuffAct, &QAction::triggered, this, [view, comp, stuff]() {
-    view->undoStack()->push(new SetStuffCmd(comp, stuff, (stuff == 1) ? 0 : 1));
-  });
-
-  if (jumperAct != nullptr)
-    connect(jumperAct, &QAction::triggered, this, [view, comp, stuff]() {
-      view->undoStack()->push(
-          new SetStuffCmd(comp, stuff, (stuff == 2) ? 0 : 2));
-    });
-
   // The symbol's OWN help page, chosen from its type.
   connect(helpAct, &QAction::triggered, this, [this, comp]() {
     const QString page = SchHelp::pageForSymbolType(symbolTypeOf(comp));
@@ -5654,6 +5927,10 @@ void MainWin::showSymbolMenu(const QPoint &globalPos, SchItemBase *comp,
   });
 
   menu.exec(globalPos);
+
+  // Its name as Keyboard Shortcuts lists it, whatever the block called
+  // it.
+  ui->actDoNotStuff->setText(tr("Do Not Stuff"));
 }
 
 // ---------------------------------------------------------------------------
@@ -6261,15 +6538,23 @@ QList<ShortcutsDlg::Command> MainWin::contextMenuCommands() const {
   // are listed so their shortcuts can still be seen and changed.
   QList<ShortcutsDlg::Command> commands;
 
-  const QList<QAction *> orient = orientActs();
-  for (QAction *act : orient + QList<QAction *>{ui->actSymOverlapPins,
-                                                ui->actSymCopyToClipboard}) {
+  const QList<QAction *> onCompMenu =
+      orientActs() + QList<QAction *>{ui->actDoNotStuff, ui->actStuffJumper};
+  for (QAction *act :
+       onCompMenu +
+           QList<QAction *>{ui->actSymOverlapPins, ui->actSymCopyToClipboard}) {
     ShortcutsDlg::Command command;
     command.action = act;
     command.id     = act->objectName();
-    command.menu   = orient.contains(act) ? tr("Right-Click Menu")
-                                          : tr("Symbol Right-Click Menu");
+    command.menu   = onCompMenu.contains(act) ? tr("Right-Click Menu")
+                                              : tr("Symbol Right-Click Menu");
     command.text   = act->text().remove(QLatin1Char('&'));
+    // One command under both of the menu's names: Disable Block is what a
+    // hierarchical or DLL block calls it (Robert, 2026-12-25).
+    if (act == ui->actDoNotStuff)
+      command.text = tr("Do Not Stuff/Disable Block");
+    if (act == ui->actStuffJumper)
+      command.note = tr("For one selected two-pin component.");
     commands.append(command);
   }
 
@@ -6309,8 +6594,9 @@ QList<ShortcutsDlg::Command> MainWin::shortcutCommands() const {
     if (!listed.contains(command.id)) commands.append(command);
   fillShortcutKeys(commands);
 
-  // Read-only after them, the component hotkeys and the view's own keys,
-  // so the list covers the whole keyboard.
+  // The component hotkeys, then, read-only, the view's own keys and the
+  // text editor's, so the list covers the whole keyboard.
+  commands += builtInCommands();
   commands += ShortcutsDlg::fixedCommands();
   return commands;
 }
@@ -6424,8 +6710,8 @@ void MainWin::openShortcutsDlg(QWidget *over) {
   shortcutsDlg = new ShortcutsDlg(commands, mnemonics, startSet,
                                   over != nullptr ? over : this);
   shortcutsDlg->setApplyHandler(
-      [this](const QList<ShortcutsDlg::Command> &changed) {
-        applyShortcutChanges(changed);
+      [this](const QList<ShortcutsDlg::Command> &changed, bool allReset) {
+        applyShortcutChanges(changed, allReset);
       });
   if (over != nullptr) {
     shortcutsDlg->exec();
@@ -6434,8 +6720,8 @@ void MainWin::openShortcutsDlg(QWidget *over) {
   shortcutsDlg->show();
 }
 
-void MainWin::applyShortcutChanges(
-    const QList<ShortcutsDlg::Command> &commands) {
+void MainWin::applyShortcutChanges(const QList<ShortcutsDlg::Command> &commands,
+                                   bool allReset) {
   // Each set is stored as overrides of its defaults (only what differs)
   // and put into effect here for the set this window's document uses.
   using Set = ShortcutsDlg::Set;
@@ -6443,6 +6729,7 @@ void MainWin::applyShortcutChanges(
     QMap<QString, QList<QKeySequence>> overrides;
     for (const ShortcutsDlg::Command &command : commands) {
       if (command.action == nullptr) continue; // read-only rows
+      if (command.id.startsWith(QLatin1String(kBuiltInIdPrefix))) continue;
       if (command.keys[set] != command.defaultKeys[set])
         overrides.insert(command.id, command.keys[set]);
     }
@@ -6451,7 +6738,31 @@ void MainWin::applyShortcutChanges(
                                     : Prefs::ShortcutSet::Schematic,
                                 overrides);
   }
+
+  // The component hotkeys that differ from their defaults, by file
+  // name.  Those of files not loaded now are kept, unless Reset All was
+  // used.
+  QMap<QString, QList<QKeySequence>> hotkeys;
+  if (!allReset) {
+    const QMap<QString, QList<QKeySequence>> &stored = prefs.componentHotkeys();
+    for (QMap<QString, QList<QKeySequence>>::const_iterator it =
+             stored.constBegin();
+         it != stored.constEnd(); ++it)
+      if (SchBuiltIns::groupNamed(QFileInfo(it.key()).completeBaseName()) ==
+          nullptr)
+        hotkeys.insert(it.key(), it.value());
+  }
+  const qsizetype prefixLen =
+      static_cast<qsizetype>(std::strlen(kBuiltInIdPrefix));
+  for (const ShortcutsDlg::Command &command : commands) {
+    if (!command.id.startsWith(QLatin1String(kBuiltInIdPrefix))) continue;
+    if (command.keys[Set::Schematic] != command.defaultKeys[Set::Schematic])
+      hotkeys.insert(command.id.mid(prefixLen), command.keys[Set::Schematic]);
+  }
+  prefs.saveComponentHotkeys(hotkeys);
+
   applyShortcutSet();
+  applyBuiltInKeys();
   showRunState(simRun != nullptr);
   updtGroundLabel();
 
@@ -6461,6 +6772,7 @@ void MainWin::applyShortcutChanges(
 
 void MainWin::reapplyShortcuts() {
   applyShortcutSet();
+  applyBuiltInKeys();
   showRunState(simRun != nullptr);
   updtGroundLabel();
 }
@@ -6469,17 +6781,22 @@ void MainWin::updtGroundLabel() {
   QAction *act = ui->actPlaceGnd;
 
   // The text after a tab is what a menu shows in the shortcut column.
-  const QString base  = act->text().section(QLatin1Char('\t'), 0, 0);
-  const bool    showG = act->shortcuts().isEmpty() &&
-                     SchBuiltIns::groupForHotkey(QChar('G')) != nullptr;
+  const QString             base = act->text().section(QLatin1Char('\t'), 0, 0);
+  const SchBuiltIns::Group *ground =
+      SchBuiltIns::groupNamed(QStringLiteral("G"));
+  const QString groundKey =
+      (ground == nullptr || ground->keys.isEmpty())
+          ? QString()
+          : ground->keys.first().toString(QKeySequence::NativeText);
+  const bool showKey = act->shortcuts().isEmpty() && !groundKey.isEmpty();
 
-  act->setText(showG ? base + QStringLiteral("\tG") : base);
+  act->setText(showKey ? base + QLatin1Char('\t') + groundKey : base);
 
   // A tooltip of its own: Qt's default is made from the text, tab and
   // all. The key is shown as the Run button's is.
   QString tip = base;
   tip.remove(QLatin1Char('&'));
-  if (showG) tip += QStringLiteral(" (G)");
+  if (showKey) tip += QStringLiteral(" (%1)").arg(groundKey);
   act->setToolTip(tip);
 }
 
@@ -7579,10 +7896,13 @@ bool MainWin::selKeyOutsideView(const QObject   *watched,
 
   // Undo and Redo stay window-wide: the panes' edits are on the same
   // stack. Tools and zoom are harmless anywhere.
-  const QList<const QAction *> selCmds = {
+  // The component hotkeys too, as when the schematic took the keys
+  // itself.
+  QList<const QAction *> selCmds = {
       ui->actCut,       ui->actCopy,     ui->actPaste,
       ui->actRotateCcw, ui->actRotateCw, ui->actMirrorX,
   };
+  for (const QAction *act : builtInActs) selCmds.append(act);
 
   const QKeySequence pressed(keyEvent->keyCombination());
   for (const QAction *act : selCmds)
@@ -7641,6 +7961,14 @@ bool MainWin::keepsLiveMode(const QAction *act) const {
   };
   if (viewActs.contains(act)) return true;
 
+  // A component hotkey during a placement: The same group again cycles
+  // it, so it must stay.  During a text edit: The edit stays and the
+  // hotkey does nothing (onBuiltInHotkey()), as when the schematic took
+  // the keys itself.
+  if (docView->isPlacing() || docView->isTextEditing())
+    for (const QAction *builtIn : builtInActs)
+      if (builtIn == act) return true;
+
   // Stopping a simulation run has nothing to do with the schematic.
   if (commandOf(act) == InteractController::Command::Abort) return true;
 
@@ -7691,8 +8019,8 @@ bool MainWin::eventFilter(QObject *watched, QEvent *event) {
           qPrintable(watched->objectName()), event->spontaneous() ? 1 : 0,
           isVisible() ? 1 : 0);
 
-  // While text is being EDITED, a plain keystroke is a character, not a
-  // command.
+  // While text is being EDITED, the editor's own keys go to it, not to
+  // commands.
   //
   // Single-letter shortcuts -- W, G, N, T -- are QAction shortcuts, and
   // those fire before any key handler in the view, so typing "t" into a
@@ -7700,26 +8028,16 @@ bool MainWin::eventFilter(QObject *watched, QEvent *event) {
   // Qt offers ShortcutOverride for exactly this: accepting it stops the
   // shortcut and lets the keystroke through as an ordinary key press.
   //
-  // Only plain keys are taken. Ctrl and Alt combinations stay live, so
-  // Ctrl+Z and friends still work while editing.
+  // The editor names its keys (SchEditText::ownsKey()): Every plain
+  // key, Ctrl+M for a line break rather than Mirror, Ctrl+A for Select
+  // All rather than Arc, and a few more.  The other Ctrl and Alt
+  // combinations stay live, so Ctrl+Z and friends still work.
   if (event->type() == QEvent::ShortcutOverride) {
     QKeyEvent *keyEvent = static_cast<QKeyEvent *>(event);
+    SchView   *currView = activeView();
 
-    const bool plainKey =
-        !(keyEvent->modifiers() &
-          (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier));
-
-    SchView *currView = activeView();
-
-    // Ctrl+M too: in the editor it is a line break, not Mirror.
-    const bool lineBreakKey =
-        keyEvent->key() == Qt::Key_M &&
-        (keyEvent->modifiers() & (Qt::ControlModifier | Qt::AltModifier |
-                                  Qt::MetaModifier | Qt::ShiftModifier)) ==
-            Qt::ControlModifier;
-
-    if ((plainKey || lineBreakKey) && currView != nullptr &&
-        currView->isTextEditing()) {
+    if (currView != nullptr && currView->isTextEditing() &&
+        SchEditText::ownsKey(keyEvent->key(), keyEvent->modifiers())) {
       event->accept();
       return true;
     }
@@ -8175,6 +8493,11 @@ void MainWin::applyPrefsChanged(bool announce) {
   applyPrefsToDrawing();
   applyUserSymbolDirs();
   rebuildRecentFilesMenu();
+
+  // A new built-ins folder: Read.  Each instance does so on its own
+  // PrefsChanged.
+  if (Prefs::expandBuiltInsPath(prefs.builtInsPath()) != SchBuiltIns::folder())
+    reloadBuiltIns(false);
   applyDragThreshold();
 
   // The panels new windows start with: Closing this window writes its
@@ -8330,6 +8653,12 @@ qintptr MainWin::answerInstanceRequest(const AppInstances::Request &request) {
       prefs.reloadShortcutOverrides();
       reapplyShortcuts();
     });
+    return 1;
+
+  case AppInstances::RequestKind::BuiltInsChanged:
+    // Reload Built-ins in another instance: The folder read again here
+    // too, after answering.
+    QTimer::singleShot(0, this, [this]() { reloadBuiltIns(false); });
     return 1;
 
   case AppInstances::RequestKind::QSpiceSettingsChanged:

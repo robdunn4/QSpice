@@ -115,7 +115,7 @@ ComponentBar::ComponentBar(QWidget *parent) : QToolBar(parent) {
 }
 
 void ComponentBar::setPlaceHandler(
-    std::function<void(QChar key, int index)> handler) {
+    std::function<void(const QString &groupName, int index)> handler) {
   place = std::move(handler);
 }
 
@@ -130,7 +130,7 @@ void ComponentBar::rebuild() {
   const qsizetype count = static_cast<qsizetype>(std::strlen(kKeys));
   for (qsizetype i = 0; i < count; ++i) {
     const QChar               key   = QLatin1Char(kKeys[i]);
-    const SchBuiltIns::Group *group = SchBuiltIns::groupForHotkey(key);
+    const SchBuiltIns::Group *group = SchBuiltIns::groupNamed(QString(key));
     if (group == nullptr || group->entries.isEmpty()) continue;
 
     Button entry;
@@ -146,7 +146,7 @@ void ComponentBar::rebuild() {
 
     connect(entry.button, &QToolButton::clicked, this, [this, key]() {
       const Button *clicked = find(key);
-      if (clicked != nullptr && place) place(key, clicked->current);
+      if (clicked != nullptr && place) place(QString(key), clicked->current);
     });
 
     buttons.append(entry);
@@ -159,7 +159,8 @@ void ComponentBar::refreshIcons() {
   const bool dark = palette().color(QPalette::Window).lightness() < 128;
 
   for (Button &entry : buttons) {
-    const SchBuiltIns::Group *group = SchBuiltIns::groupForHotkey(entry.key);
+    const SchBuiltIns::Group *group =
+        SchBuiltIns::groupNamed(QString(entry.key));
     entry.icons.clear();
     if (group == nullptr) continue;
 
@@ -178,19 +179,23 @@ void ComponentBar::refreshIcons() {
 }
 
 void ComponentBar::showCurrent(Button &entry) {
-  const SchBuiltIns::Group *group = SchBuiltIns::groupForHotkey(entry.key);
+  const SchBuiltIns::Group *group = SchBuiltIns::groupNamed(QString(entry.key));
   if (group == nullptr || entry.current >= group->entries.size()) return;
 
+  // With the group's key as Keyboard Shortcuts has it, if it has one.
   entry.button->setIcon(entry.icons.value(entry.current));
-  entry.button->setToolTip(tr("%1 (%2)")
-                               .arg(entryText(group->entries.at(entry.current)))
-                               .arg(entry.key));
+  const QString text = entryText(group->entries.at(entry.current));
+  entry.button->setToolTip(
+      group->keys.isEmpty()
+          ? text
+          : tr("%1 (%2)").arg(
+                text, group->keys.first().toString(QKeySequence::NativeText)));
 }
 
 void ComponentBar::fillMenu(Button &entry) {
   entry.menu->clear();
 
-  const SchBuiltIns::Group *group = SchBuiltIns::groupForHotkey(entry.key);
+  const SchBuiltIns::Group *group = SchBuiltIns::groupNamed(QString(entry.key));
   if (group == nullptr) return;
 
   const QChar key = entry.key;
@@ -202,9 +207,13 @@ void ComponentBar::fillMenu(Button &entry) {
       if (picked == nullptr) return;
       picked->current = index;
       showCurrent(*picked);
-      if (place) place(key, index);
+      if (place) place(QString(key), index);
     });
   }
+}
+
+void ComponentBar::refreshTips() {
+  for (Button &entry : buttons) showCurrent(entry);
 }
 
 ComponentBar::Button *ComponentBar::find(QChar key) {

@@ -10,7 +10,7 @@
 <body>
 <main id="topic">
 <h1>Keyboard Shortcuts</h1>
-<p>Preferences &gt; Keyboard Shortcuts&hellip; (or the Keyboard Shortcuts&hellip; button on the Mouse and Keyboard page of Preferences &gt; General Settings&hellip;) lists every menu command with its shortcuts in schematics and in symbols and lets you change them. After the menu commands, it lists what else the keyboard does: The component hotkeys and the keys the document handles itself. Those can be seen but not changed here. To change the component hotkeys, see <a href="placing.html">The built-in components</a>.</p>
+<p>Preferences &gt; Keyboard Shortcuts&hellip; (or the Keyboard Shortcuts&hellip; button on the Mouse and Keyboard page of Preferences &gt; General Settings&hellip;) lists every menu command with its shortcuts in schematics and in symbols and lets you change them. The commands of a component&rsquo;s right-click menu that have keys are listed too, under Right-Click Menu: Rotate, Rotate Clockwise, Mirror, Do Not Stuff/Disable Block, and Stuff with Jumper. Then come the Component Hotkeys, one for each file in the Built_Ins folder: R.qsch&rsquo;s key places a resistor (see <a href="placing.html">Placing Components</a>). After the commands, it lists what else the keyboard does: The keys the document handles itself and the text editor&rsquo;s keys (under Text Editing). Those can be seen but not changed here.</p>
 <p class="fig"><img src="images/KeyboardShortcutsDlg.png"><br><span class="cap">Keyboard Shortcuts with Alt+F set as File &gt; New Schematic&rsquo;s first schematic shortcut, not yet applied: The line under the keys warns that Alt+F opens a menu.</span></p>
 <h2>Schematic and symbol shortcuts</h2>
 <p>The schematic editor and the symbol editor keep separate sets of shortcuts because QSpice&rsquo;s symbol editor gives some keys other meanings. E is Ellipse in a symbol, for example. The dialog shows both sets side by side in the Schematic and Symbol columns.</p>
@@ -33,7 +33,8 @@
 <ul>
 <li><b>Free:</b> No other command uses it.</li>
 <li><b>Refused:</b> Keys the document handles itself (Delete, Escape, Backspace, semicolon, Insert, and Tab) and Windows&rsquo; own (Alt+F4, Alt+Tab, Ctrl+Esc, F10, and others).</li>
-<li><b>Warned, a plain key:</b> It acts whenever the document has the focus and no text is being edited. In a schematic, a letter that is a component hotkey would take that hotkey over.</li>
+<li><b>Warned, a plain key:</b> It acts whenever the document has the focus and no text is being edited.</li>
+<li><b>Warned, a text-editing key:</b> While a text is being edited, the editor keeps Ctrl+A, Ctrl+M, Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+Left, Ctrl+Right, Ctrl+Home, and Ctrl+End for itself (the last four with or without Shift). A command given one of them doesn&rsquo;t act then.</li>
 <li><b>Warned, Alt with a letter:</b> If the letter opens a menu now, the menu would stop opening with it.</li>
 <li><b>Taken:</b> Another command has it in the same column. Set asks whether to take it from that command. The same key can mean different commands in schematics and in symbols.</li>
 </ul>
@@ -51,11 +52,11 @@
 <li><b>Cancel</b> (or Escape, or closing the window): Closes the dialog. If there are changes not yet applied, it first asks whether to discard them.</li>
 <li><b>Reset All:</b> Gives every command its default shortcuts again in both columns.</li>
 </ul>
-<p>Shortcuts are kept in QSchEdit_Input.ini in [SchematicShortcuts] and [SymbolShortcuts].</p>
+<p>Shortcuts are kept in QSchEdit_Input.ini in [SchematicShortcuts] and [SymbolShortcuts]. The component hotkeys are in [ComponentHotkeys] by file name, such as R.qsch=Ctrl+R. A file&rsquo;s keys are kept while the file is missing from the Built_Ins folder and come back with it. Reset All clears them.</p>
 <h2>Printing and copying the list</h2>
 <p>Print&hellip; previews and prints the commands that have shortcuts grouped by menu with both columns. Copy puts the same list on the clipboard as text with tabs between the columns.</p>
 <h2 id="cheatsheet">Keyboard Cheatsheet</h2>
-<p>Help &gt; Keyboard Cheatsheet shows the shortcuts in effect as a page in your browser: A card for each menu, then the component hotkeys and the keys the document handles itself, with the Schematic and Symbol shortcuts side by side as key caps.</p>
+<p>Help &gt; Keyboard Cheatsheet shows the shortcuts in effect as a page in your browser: A card for each menu, then the component hotkeys, the keys the document handles itself, and the text editor&rsquo;s keys, with the Schematic and Symbol shortcuts side by side as key caps.</p>
 <ul>
 <li><b>A dot:</b> The shortcut has been changed from its default. Rest the pointer on the dot to see the default.</li>
 <li><b>A dash:</b> That kind of document doesn&rsquo;t have the command.</li>

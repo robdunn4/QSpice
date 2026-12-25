@@ -22,8 +22,8 @@
 <li><b>Attribute Order:</b> The order the attributes are written in the netlist.</li>
 <li><b>Open Copy in Symbol Editor:</b> Opens a copy of the part&rsquo;s symbol in a new symbol window as this schematic holds it. Changes made to the copy are not saved to the symbol in the schematic. To use a changed symbol, save it as a .qsym file and place it from the <a href="browser.html">Symbol &amp; IP Browser</a>.</li>
 <li><b>Orientation:</b> Rotates or mirrors the component.</li>
-<li><b>Do Not Stuff:</b> Leaves the component out of the netlist so it is not simulated. It still appears in the <a href="bom.html">Interactive BOM</a>.</li>
-<li><b>Stuff with Jumper</b> (Ctrl+J): For a part with two pins: Replaces it with a short in the netlist.</li>
+<li><b>Do Not Stuff:</b> Leaves the component out of the netlist so it is not simulated. It still appears in the <a href="bom.html">Interactive BOM</a>. A hierarchical or DLL block shows it as Disable Block.</li>
+<li><b>Stuff with Jumper:</b> For a part with two pins: Replaces it with a short in the netlist.</li>
 <li><b>Buy Now:</b> Not implemented yet (see <a href="knownissues.html">Known Issues</a>).</li>
 <li><b>Selection Guide:</b> When it is offered, picks a part for the component from QSpice&rsquo;s catalogs (see below).</li>
 <li><b>Related QSpice Help:</b> Opens QSpice&rsquo;s help on this component. What it shows depends on the component:
@@ -33,6 +33,7 @@
 <li><b>A hierarchical block:</b> The page on hierarchical schematics.</li>
 </ul></li>
 </ul>
+<p>Do Not Stuff and Stuff with Jumper have keys of their own: Ctrl+J for Stuff with Jumper and none for Do Not Stuff as shipped. They can be changed in <a href="shortcuts.html">Keyboard Shortcuts</a> under Right-Click Menu, and the menu shows whatever is set. A key acts on the one selected component and only when its right-click menu would offer the command. Otherwise the status bar says what to select.</p>
 <h2>Selection Guide</h2>
 <p>The Selection Guide lists the parts in the library the component uses: Diodes, transistors, MOSFETs, and so on. Each has its maker and main ratings in columns. Choose one to use that part.</p>
 <h2>Library file</h2>

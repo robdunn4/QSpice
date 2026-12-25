@@ -1,6 +1,5 @@
 #pragma once
 
-#include <QChar>
 #include <QList>
 #include <QPointF>
 #include <QString>
@@ -27,9 +26,9 @@
 //
 //   left click   drops it (finishes)
 //   right click  abandons it, as Escape does
-//   letter key   a built-in symbol hotkey: the same key again shows the
-//                next symbol of its group, wrapping; another key starts
-//                that group (both replace this placement)
+//   hotkey       a built-in group's (MainWin's command): the same group
+//                again shows its next symbol, wrapping; another group
+//                starts that one (both replace this placement)
 //   Ctrl+R/M     turns it (SchViewInteract::transformSel())
 //
 // Ended from outside -- another activity starting, or anything but the
@@ -76,12 +75,12 @@ public:
 
   // The built-in group and entry this placement came from (a hotkey), so
   // the same key again can show the next one. None for anything else.
-  void  setHotkey(QChar key, int entryIndex);
+  void setHotkey(const QString &groupName, int entryIndex);
 
   // The drop's undo step -- "Paste" unless set.
   void  setUndoText(const QString &text) { undoText = text; }
-  QChar hotkey() const { return hotkeyKey; }
-  int   hotkeyIndex() const { return hotkeyEntry; }
+  const QString &hotkeyGroup() const { return hotkeyName; }
+  int            hotkeyIndex() const { return hotkeyEntry; }
 
 protected:
   // The pointer is in the view: the content is named, put in the scene,
@@ -117,6 +116,6 @@ protected:
   Point pivotOrig2;
   bool  pivotValid = false;
 
-  QChar hotkeyKey;
-  int   hotkeyEntry = -1;
+  QString hotkeyName;
+  int     hotkeyEntry = -1;
 };

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QChar>
+#include <QKeySequence>
 #include <QList>
 #include <QMap>
 #include <QString>
@@ -15,13 +16,15 @@
 // instead -- ordinary .qsch schematics in a folder, each holding one or
 // more components -- so the set can be extended without touching code.
 //
-// The FILE NAME is the hotkey: R.qsch supplies the symbols that "R"
-// inserts, C.qsch those that "C" inserts. Pressing the key repeatedly
-// cycles through that file's components in file order.
+// Each FILE is a group with a hotkey: R.qsch supplies the symbols that
+// "R" inserts, C.qsch those that "C" inserts. Pressing the key
+// repeatedly cycles through that file's components in file order.
 //
-// Later folders will add symbols to the browser WITHOUT claiming
-// hotkeys; only single-character file names in the built-ins folder do
-// that.
+// A one-character file name is the group's DEFAULT key; any group can
+// be given keys in Keyboard Shortcuts (Robert, 2026-12-25).  MainWin
+// decides the keys in effect, with a command per group, and records
+// them here (setKeys()) for those that show them.  The symbol folders
+// (SymFolders) claim no keys.
 namespace SchBuiltIns {
 
 // One insertable ELEMENT from a library file.
@@ -63,27 +66,44 @@ struct Entry {
   QString displayName() const;
 };
 
-// All the entries a single hotkey offers, in file order.
+// All the entries one library file offers, in file order.
 struct Group {
-  QChar        hotkey; // uppercase; null for a group with no hotkey
-  QString      name;   // the file's base name
+  QString      name; // the file's base name: Its identity
   QString      path;
   QList<Entry> entries;
+
+  // The letter of a one-character name, upper case; null otherwise.
+  // What the key would be by default -- see MainWin for whether it is.
+  QChar defaultLetter;
+
+  // The keys in effect, as MainWin set them; empty for none.
+  QList<QKeySequence> keys;
+
+  // "R.qsch": The name the settings know the group by.
+  QString fileName() const;
 };
 
 // Reads every .qsch in the folder. Safe to call again; replaces
 // whatever was loaded before.
 //
 // Returns the warnings worth showing the user: files that parsed to
-// nothing, and hotkeys that collide with the editor's own single-key
-// commands. A silently ignored file is worse than a message, because
-// the key simply does nothing and there is no way to find out why.
-QStringList load(const QString &folderPath, const QStringList &reservedHotkeys);
+// nothing, and so on. A silently ignored file is worse than a message,
+// because the key simply does nothing and there is no way to find out
+// why.
+QStringList load(const QString &folderPath);
 
-// The group a key press should insert from, or nullptr.
-const Group *groupForHotkey(QChar key);
+// The folder load() read last, as given.
+QString folder();
 
-// Every group, ordered by hotkey, for the browser pane.
+// The group from the file named `name` (base name, any case), or
+// nullptr.
+const Group *groupNamed(const QString &name);
+
+// Records the keys in effect for the group named `name`.
+void setKeys(const QString &name, const QList<QKeySequence> &keys);
+
+// Every group: The one-letter names in letter order, then the rest by
+// name.
 QList<const Group *> groups();
 
 // True once load() has run, whether or not it found anything.

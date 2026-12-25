@@ -32,8 +32,8 @@ class SchItemBase;
 //                instead, the tool staying armed (WireToolActivity)
 //   Backspace    one click back; with nothing left to step back, Escape
 //                (a wire or line: see WireToolActivity)
-//   letter key   a built-in symbol hotkey, which starts a placement and
-//                so disarms the tool
+//   hotkey       a built-in group's (MainWin's command), which starts a
+//                placement and so disarms the tool
 //
 // Disarmed from outside -- another activity starting, Escape, a
 // right-click, any command but the view's own, a click outside the

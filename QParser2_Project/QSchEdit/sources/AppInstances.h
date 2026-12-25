@@ -127,6 +127,11 @@ quintptr findColorPrefsDlgOwner(const QWidget *self);
 // redraws. Same one-second limit.
 void broadcastQSpiceSettingsChanged(const QWidget *self);
 
+// Tells every other instance that the built-ins folder was read again
+// (Reload Built-ins), so each reads it again too.  Same one-second
+// limit.
+void broadcastBuiltInsChanged(const QWidget *self);
+
 // Tells every other instance that the Preferences dialog saved settings
 // (PrefsDlg), so each reads them again and uses them.  Same one-second
 // limit.
@@ -161,6 +166,7 @@ enum class RequestKind {
   RecentColorsChanged,   // re-read the color dialog's Recent; answer 1
   LibLinkKindChanged,    // `path` holds the Link kind, a number; answer 1
   PrefsChanged,          // re-read the preferences; answer 1
+  BuiltInsChanged,       // read the built-ins folder again; answer 1
 };
 
 struct Request {

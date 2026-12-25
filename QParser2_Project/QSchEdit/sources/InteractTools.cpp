@@ -233,13 +233,8 @@ bool ToolActivity::keyPress(QKeyEvent *event) {
   // through, it means Escape.
   if (event->key() == Qt::Key_Backspace) return backspace();
 
-  // A built-in symbol hotkey -- only with no modifier: Ctrl+R is rotate,
-  // not a resistor. It starts a placement, which disarms the tool.
-  if (event->modifiers() == Qt::NoModifier && !event->text().isEmpty()) {
-    const QChar key = event->text().at(0).toUpper();
-    if (key.isLetter() && interact.beginBuiltInInsert(key)) return true;
-  }
-
+  // A built-in symbol hotkey is a command of MainWin's: It starts a
+  // placement, which disarms the tool, and never gets here.
   return false;
 }
 

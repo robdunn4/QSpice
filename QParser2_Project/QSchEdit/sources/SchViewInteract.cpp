@@ -801,13 +801,8 @@ bool SchViewInteract::handleKeyPress(QKeyEvent *event) {
     return true;
   }
 
-  // A built-in symbol hotkey. Checked AFTER the editor guard above and
-  // before anything else claims plain letters, but only when no
-  // modifier is held -- Ctrl+R is rotate, not a resistor.
-  if (event->modifiers() == Qt::NoModifier && !event->text().isEmpty()) {
-    const QChar key = event->text().at(0).toUpper();
-    if (key.isLetter() && beginBuiltInInsert(key)) return true;
-  }
+  // The built-in component hotkeys are commands of MainWin's now
+  // (Robert, 2026-12-25): They never get here.
 
   // ";" toggles a selected text element between directive and comment.
   // Only outside the editor, where the key is an ordinary character.
@@ -1762,26 +1757,27 @@ QCursor SchViewInteract::placementCursor() {
   return cursor;
 }
 
-bool SchViewInteract::beginBuiltInInsert(QChar key) {
+bool SchViewInteract::beginBuiltInInsert(const QString &groupName) {
   // A symbol holds no components.
   if (symbolDoc) return false;
 
-  const SchBuiltIns::Group *group = SchBuiltIns::groupForHotkey(key);
+  const SchBuiltIns::Group *group = SchBuiltIns::groupNamed(groupName);
   if (group == nullptr || group->entries.isEmpty()) return false;
 
-  // Same key again while one is in flight: show the NEXT symbol in the
-  // group, wrapping. A different key starts that group from the top,
-  // discarding whatever was being placed.
-  const QChar                            upper = key.toUpper();
+  // Same group again while one is in flight: show the NEXT symbol in
+  // the group, wrapping. Another group starts from the top, discarding
+  // whatever was being placed.
   const std::shared_ptr<PlacingActivity> placing =
       (controller != nullptr) ? controller->placing() : nullptr;
-  const bool sameGroup = placing != nullptr && placing->hotkey() == upper;
+  const bool sameGroup =
+      placing != nullptr &&
+      placing->hotkeyGroup().compare(group->name, Qt::CaseInsensitive) == 0;
 
   const int nextIndex = sameGroup ? (placing->hotkeyIndex() + 1) %
                                         static_cast<int>(group->entries.size())
                                   : 0;
 
-  return placeBuiltIn(upper, nextIndex);
+  return placeBuiltIn(group->name, nextIndex);
 }
 
 bool SchViewInteract::beginNetLabelInsert() {
@@ -1959,8 +1955,8 @@ bool SchViewInteract::placeImages(
   return true;
 }
 
-bool SchViewInteract::placeBuiltIn(QChar key, int entryIndex) {
-  const SchBuiltIns::Group *group = SchBuiltIns::groupForHotkey(key);
+bool SchViewInteract::placeBuiltIn(const QString &groupName, int entryIndex) {
+  const SchBuiltIns::Group *group = SchBuiltIns::groupNamed(groupName);
   if (group == nullptr || entryIndex < 0 || entryIndex >= group->entries.size())
     return false;
 
@@ -2001,7 +1997,7 @@ bool SchViewInteract::placeBuiltIn(QChar key, int entryIndex) {
   // one before it -- and what it knew -- is gone by now.
   if (controller != nullptr)
     if (const std::shared_ptr<PlacingActivity> placing = controller->placing())
-      placing->setHotkey(key, entryIndex);
+      placing->setHotkey(group->name, entryIndex);
 
   return true;
 }

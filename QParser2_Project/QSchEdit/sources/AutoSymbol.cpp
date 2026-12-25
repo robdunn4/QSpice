@@ -40,8 +40,9 @@ std::string quotedBytes(const QString &text) {
 
 // --- Parts from models ---
 
-// Which built-in symbol a model type gets: The hotkey of its library
-// file, and the symbol type looked for there.  As QSpice maps them.
+// Which built-in symbol a model type gets: The name of its library
+// file (R for R.qsch), and the symbol type looked for there.  As QSpice maps
+// them.
 struct TypeMap {
   const char *model;
   char        key;
@@ -94,7 +95,7 @@ AutoSymbol::Result modelPart(const ModelText::Model &model) {
     symType = QStringLiteral("MP");
 
   const SchBuiltIns::Group *group =
-      SchBuiltIns::groupForHotkey(QChar::fromLatin1(map->key));
+      SchBuiltIns::groupNamed(QString(QChar::fromLatin1(map->key)));
   NodePtr builtIn;
   if (group != nullptr) {
     for (const SchBuiltIns::Entry &entry : group->entries) {

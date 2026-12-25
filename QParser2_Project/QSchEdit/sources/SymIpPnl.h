@@ -77,6 +77,10 @@ signals:
   void openCopyRequested(const NodePtr &component, const QString &fileName,
                          bool asText);
 
+  // Reload Built-ins: The window reads the built-ins folder again
+  // (MainWin::reloadBuiltIns()), which reloads this pane too.
+  void reloadBuiltInsRequested();
+
 private:
   // One branch per library source, under the root.
   void addBuiltIns(QTreeWidgetItem *root);
