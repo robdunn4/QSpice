@@ -20,10 +20,20 @@
     <ClInclude Include="AppLog.h" />
     <ClInclude Include="AppStyle.h" />
     <ClInclude Include="ContextHelp.h" />
+    <ClInclude Include="DiagReport.h" />
+    <ClInclude Include="DocRead.h" />
+    <ClInclude Include="ErrorDlg.h" />
     <ClInclude Include="HierOpen.h" />
     <ClInclude Include="IniValues.h" />
+    <ClInclude Include="LogDetail.h" />
+    <ClInclude Include="PathLabel.h" />
+    <ClInclude Include="WindowGeometry.h" />
     <ClInclude Include="QSpiceStyle.h" />
     <ClInclude Include="SchAppVersion.h" />
+    <ClInclude Include="NetlistHighlighter.h" />
+    <ClInclude Include="SettingsCatalog.h" />
+    <ClInclude Include="SettingsFiles.h" />
+    <ClInclude Include="Themes.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="AboutBox.cpp" />
@@ -31,10 +41,18 @@
     <ClCompile Include="AppLog.cpp" />
     <ClCompile Include="AppStyle.cpp" />
     <ClCompile Include="ContextHelp.cpp" />
+    <ClCompile Include="DiagReport.cpp" />
+    <ClCompile Include="DocRead.cpp" />
+    <ClCompile Include="ErrorDlg.cpp" />
     <ClCompile Include="HierOpen.cpp" />
     <ClCompile Include="IniValues.cpp" />
+    <ClCompile Include="LogDetail.cpp" />
     <ClCompile Include="QSpiceStyle.cpp" />
     <ClCompile Include="SchAppVersion.cpp" />
+    <ClCompile Include="NetlistHighlighter.cpp" />
+    <ClCompile Include="SettingsCatalog.cpp" />
+    <ClCompile Include="SettingsFiles.cpp" />
+    <ClCompile Include="Themes.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\README.md" />

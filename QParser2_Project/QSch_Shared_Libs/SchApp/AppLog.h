@@ -1,46 +1,92 @@
 #pragma once
 
+#include <QByteArray>
+#include <QList>
+#include <QPair>
 #include <QString>
+#include <QStringList>
 
-// The program's log, <programName>.log next to the executable: a Qt
-// message handler that writes every qDebug/qInfo/qWarning/qCritical/qFatal
-// message there IN ADDITION to its normal destination (the debugger's
-// Output window, or stderr off Windows; and for fatal messages the usual
-// abort()/debug-break). Q_ASSERT/Q_ASSERT_X failures route through
-// qFatal(), so they are captured too.
+// The program's diagnostic log (Robert, 2026-12-17): Always on, one file
+// per process in the user's temp folder, never left behind.
 //
-// OFF unless the program's .ini says otherwise: [Log] MaxSizeKB, where 0
-// means no log file. Each program gives its own default -- 0 in a release
-// build, so nothing accumulates beside an installed program, and a size in
-// a debug build. A user turns it on to report a problem.
+// The file is opened DELETE-ON-CLOSE: Windows deletes it however the
+// process ends -- normal exit, crash, or Task Manager -- so no log is
+// ever left on the user's machine.  Its only use is a diagnostic report
+// (DiagReport), which reads it through the same open handle.  A run
+// that crashes loses its log; that is accepted.
 //
-// One file shared by every instance, APPENDED, each line tagged with the
-// process id. When it passes MaxSizeKB it is renamed <programName>.log.old
-// (replacing any older one) and a fresh file is started, so the previous
-// history survives one rotation.
+// Each start also deletes leftover logs of this program that no running
+// instance holds open -- left by a power cut or a Windows crash, when
+// the delete-on-close never happened.
 //
-// Two steps, early in main(), after constructing QApplication (the log's
-// folder is QCoreApplication::applicationDirPath()):
+// Contents:
+//   - A HEADER, first: Everything Help > About shows (aboutText()), and
+//     whatever else the program passes to start().
+//   - Every qInfo/qWarning/qCritical/qFatal message, as before, each with
+//     its date, time, process id, severity, and source location.
+//   - The text of every warning and error box shown
+//     (watchMessageBoxes()).
 //
-//   install()    -- at once: messages from here on are HELD in memory;
-//   configure()  -- once the .ini is known: the held messages are written
-//                   (or, with logging off, dropped), and later ones follow.
+// Beside the log, copies of what could not be read (keepCopy()).
 //
-// Messages always reach the debugger output, whether or not there is a file.
+// What helps diagnose a problem is the detail where something failed:
+// What was attempted, its inputs, and the underlying reason -- see
+// LogDetail for the helpers that describe them.  A trail of the user's
+// commands and edits was tried and dropped (Robert, 2026-12-17): It
+// says what was done but not what went wrong.
+//
+// Past kMaxBytes the oldest lines are dropped, the header kept.  There is
+// no setting: The former [Log] MaxSizeKB is ignored.
+//
+// Messages always reach the debugger output too (OutputDebugString, or
+// stderr off Windows).  Debug and release builds behave the same.
+//
+// Two steps, early in main(), after constructing QApplication:
+//
+//   install()  -- At once: Messages from here on are HELD in memory;
+//   start()    -- The file is opened, the header and the held messages
+//                 written, and later ones follow.
 namespace sch::app::log {
 
-// The [Log] key, for the program's settings documentation.
-inline constexpr const char *kLogGroup     = "Log";
-inline constexpr const char *kMaxSizeKBKey = "MaxSizeKB";
-
-// The smallest size a nonzero MaxSizeKB is raised to.
-inline constexpr int kMinMaxSizeKB = 64;
+// Where the oldest lines start being dropped.
+inline constexpr qint64 kMaxBytes = 5 * 1024 * 1024;
 
 void install(const QString &programName);
 
-// Reads [Log] MaxSizeKB from `iniPath` ("[]" or missing: `defaultMaxKB`),
-// writes the key if the file does not have it, and starts -- or turns off
-// -- the file log accordingly. Call once.
+// Opens the log, writes `header` -- normally aboutText() -- then the
+// messages held since install().  Call once.
+void start(const QString &header);
+
+// For a program not yet moved to start() (QSchView): Starts the log with
+// a short header.  `iniPath` and `defaultMaxKB` are no longer used.
 void configure(const QString &iniPath, int defaultMaxKB);
 
-}   // namespace sch::app::log
+// The whole log so far, header first, as UTF-8 text.
+QByteArray contents();
+
+// The log's file name, for a report: "<programName>.log".
+QString reportFileName();
+
+// A copy of what failed to be read -- a file that would not parse, the
+// clipboard of a paste that failed -- kept for a report as `name`
+// ("Problem_Files/Amp.qsch") (Robert, 2026-12-17).  Kept at once, so the
+// report has it as it was, in a temporary file handled like the log:
+// Deleted however the process ends, swept at the next start otherwise.
+void keepCopy(const QString &name, const QByteArray &bytes);
+
+// The copies kept so far, as (name, bytes), oldest first.
+QList<QPair<QString, QByteArray>> copies();
+
+// Their names only, for the report dialog.
+QStringList copyNames();
+
+// The text of every warning and error box shown, as a WARNING line.
+// Call once, after start().
+void watchMessageBoxes();
+
+// The line watchMessageBoxes() writes, for a box of the program's own
+// that is not a QMessageBox: `level` "Error" or "Warning", the box's
+// title, and its text.
+void boxShown(const QString &level, const QString &title, const QString &text);
+
+} // namespace sch::app::log

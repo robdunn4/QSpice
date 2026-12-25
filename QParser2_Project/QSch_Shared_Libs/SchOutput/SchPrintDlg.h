@@ -54,6 +54,10 @@ public:
   SchPrintDlg(SchPrint *schPrint, const sch::render::SchRenderSource *schView,
               const QString &docTitle, QWidget *parent = nullptr);
 
+  // Where Print to PDF starts for a document never saved (it has no
+  // folder of its own).  Empty, the default: The home folder.
+  void setUntitledFolder(const QString &folder) { untitledFolder = folder; }
+
 protected:
   void buildUi();
   void loadControls();
@@ -122,6 +126,7 @@ protected:
   SchPrint                           *print = nullptr;
   const sch::render::SchRenderSource *view  = nullptr;
   QString                             title;
+  QString                             untitledFolder;
   SchPrintLayout                      pageLayout;
   QSet<int> excluded; // tile indices the user switched off
   int       gridRows = 0;

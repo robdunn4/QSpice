@@ -4,6 +4,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCoreApplication>
+#include <QDebug>
 #include <QDir>
 #include <QDoubleSpinBox>
 #include <QFile>
@@ -376,7 +377,6 @@ void SchPrintDlg::buildUi() {
   // offers help (SchHelpRequest.h).
   if (sch::core::helpAvailable()) {
     QPushButton *helpBtn = new QPushButton(tr("Help"), this);
-    helpBtn->setAutoDefault(false);
     connect(helpBtn, &QPushButton::clicked, this, [this]() {
       sch::core::requestHelp(property("helpId").toString());
     });
@@ -979,15 +979,16 @@ std::function<bool(int, int)> SchPrintDlg::progressFn(QProgressDialog &progress,
 
 void SchPrintDlg::onPrintPdf() {
   // Beside the schematic, under its own name; an untitled one in the
-  // home folder.
+  // folder the program gave (setUntitledFolder()), else the home folder.
   const QString schPath = view->sourcePath();
   const QString suggested =
-      schPath.isEmpty() ? QDir(QDir::homePath())
-                              .filePath(QFileInfo(title).completeBaseName() +
-                                        QStringLiteral(".pdf"))
-                        : QDir(QFileInfo(schPath).absolutePath())
-                              .filePath(QFileInfo(schPath).completeBaseName() +
-                                        QStringLiteral(".pdf"));
+      schPath.isEmpty()
+          ? QDir(untitledFolder.isEmpty() ? QDir::homePath() : untitledFolder)
+                .filePath(QFileInfo(title).completeBaseName() +
+                          QStringLiteral(".pdf"))
+          : QDir(QFileInfo(schPath).absolutePath())
+                .filePath(QFileInfo(schPath).completeBaseName() +
+                          QStringLiteral(".pdf"));
 
   QString path = QFileDialog::getSaveFileName(
       this, tr("Print to PDF"), suggested, tr("PDF Files (*.pdf)"));
@@ -1021,10 +1022,18 @@ void SchPrintDlg::onPrintPdf() {
     return;
   }
 
-  if (!QFileInfo::exists(path))
-    QMessageBox::warning(this, tr("Print to PDF"),
-                         tr("The PDF could not be written:\n\n%1")
-                             .arg(QDir::toNativeSeparators(path)));
+  if (QFileInfo::exists(path)) return;
+
+  const QFileInfo folder(QFileInfo(path).absolutePath());
+  qWarning().noquote() << "Print to PDF: not written:"
+                       << QDir::toNativeSeparators(path) << "| folder"
+                       << (folder.isDir()
+                               ? (folder.isWritable() ? "exists, writable"
+                                                      : "exists, NOT writable")
+                               : "does not exist");
+  QMessageBox::critical(this, tr("Print to PDF"),
+                        tr("The PDF could not be written:\n\n%1")
+                            .arg(QDir::toNativeSeparators(path)));
 }
 
 bool SchPrintDlg::included(const SchPrintTile &tile) const {

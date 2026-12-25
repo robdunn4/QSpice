@@ -40,6 +40,7 @@
 #include <SchRenderVersion.h>
 
 #include "SchAppVersion.h"
+#include "SettingsFiles.h"
 
 #ifdef Q_OS_WIN
 // Before windows.h, always: It defines min and max as macros otherwise.
@@ -217,8 +218,19 @@ QList<Row> qspiceRows() {
   return rows;
 }
 
+// Where the program keeps its files -- only once it uses a Preferences
+// folder (SettingsFiles.h).
+QList<Row> fileRows() {
+  QString preferences = QDir::toNativeSeparators(settings::folder());
+  if (!settings::folderProblem().isEmpty())
+    preferences += QObject::tr(" (cannot be written)");
+  return {{QObject::tr("Program"),
+           QDir::toNativeSeparators(settings::programFolder())},
+          {QObject::tr("Preferences"), preferences}};
+}
+
 QList<Section> sections() {
-  return {
+  QList<Section> list = {
       {QObject::tr("Shared libraries:"), libraryRows()},
       {QObject::tr("Built with:"),
        {{QObject::tr("Compiler"), compilerText()},
@@ -226,6 +238,8 @@ QList<Section> sections() {
       {QObject::tr("System:"), {{kSystemName, systemText()}}},
       {QObject::tr("QSpice:"), qspiceRows()},
   };
+  if (settings::isSetUp()) list.append({QObject::tr("Files:"), fileRows()});
+  return list;
 }
 
 // The sections as rich text: a heading and a two-column table each.  The

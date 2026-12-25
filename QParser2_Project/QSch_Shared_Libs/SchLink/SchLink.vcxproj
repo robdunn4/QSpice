@@ -25,6 +25,7 @@
     <ClInclude Include="QSpicePrefsWriter.h" />
     <ClInclude Include="QSpiceTools.h" />
     <ClInclude Include="SchLinkVersion.h" />
+    <ClInclude Include="SpiceDirectives.h" />
     <QtMoc Include="NetlistRun.h" />
   </ItemGroup>
   <ItemGroup>
@@ -39,6 +40,7 @@
     <ClCompile Include="QSpicePrefsWriter.cpp" />
     <ClCompile Include="QSpiceTools.cpp" />
     <ClCompile Include="SchLinkVersion.cpp" />
+    <ClCompile Include="SpiceDirectives.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\README.md" />

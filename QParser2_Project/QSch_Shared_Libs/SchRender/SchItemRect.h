@@ -142,7 +142,9 @@ public:
   static QByteArray pngFromSvg(const QByteArray &svg, QSize drawn,
                                const QColor &matte);
 
-  // An SVG's own size: Its width and height, else its view box's.
+  // An SVG's own size: Its width and height, else its view box's.  Empty
+  // for an SVG whose width or height is 0, which SVG draws as nothing
+  // (Robert, 2026-12-18) -- Qt would size it to its contents.
   static QSize svgSize(const QByteArray &svg);
 
   // The size a picture's file is placed at: An SVG picture's SVG's own
@@ -191,6 +193,20 @@ public:
   // empty if it is neither or cannot be read.
   static QByteArray toPng(const QByteArray &bytes);
 
+  // `image` as a PNG as small as Qt can make it: Every PNG QSchEdit
+  // writes is (Robert, 2026-12-15).  False if it could not be written.
+  static bool writePng(const QImage &image, QByteArray &png);
+
+  // A PNG written again as small as Qt can make it (writePng()), with the
+  // SVG and matte it records kept; empty if it is not a PNG, cannot be
+  // read, or comes out no smaller.
+  static QByteArray recompressedPng(const QByteArray &png);
+
+  // A PNG without the SVG it hides (svgInPng()): QSpice shows the same,
+  // but QSchEdit can no longer redraw the picture sharply at a new size.
+  // Empty if it hides none.
+  static QByteArray withoutSvg(const QByteArray &png);
+
   // For a record before it is drawn (a file just opened, records just
   // pasted): An SVG picture's PNG redrawn if it no longer matches the
   // size the picture is shown at or matteColor().  QSpice keeps the SVG
@@ -206,11 +222,14 @@ public:
     int       svgRedrawn   = 0;
     int       converted    = 0; // BMP or TIFF to PNG
     qsizetype bytesSaved   = 0;
+    int       unreadable   = 0; // picture data or its SVG unusable
   };
 
   // Every picture under `root`, embedded symbols included: SVG pictures'
   // PNGs refreshed (refreshSvgPng()), and with `convert` BMP and TIFF
-  // pictures converted (convertToPng()).
+  // pictures converted (convertToPng()).  A picture whose data cannot be
+  // decoded, or whose SVG cannot be used, is logged with its position and
+  // counted (Robert, 2026-12-19): The document still opens.
   static PictureFixes fixPictures(const NodePtr &root, bool convert);
 
   // An SVG picture's file with its PNG drawn for a picture shown at
@@ -239,6 +258,9 @@ public:
 
   // The SVG hidden in a PNG by pngFromSvg(), or empty.
   static QByteArray svgInPng(const QByteArray &png);
+
+  // Whether a PNG carries pngFromSvg()'s SVG chunk, readable or not.
+  static bool hasSvgChunk(const QByteArray &png);
 
   // Whether `bytes` look like SVG (XML naming an <svg element).
   static bool looksLikeSvg(const QByteArray &bytes);

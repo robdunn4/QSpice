@@ -40,27 +40,78 @@ const QPageSize::PageSizeId kPapers[] = {
     QPageSize::B4,
 };
 
+// Whether the two hold the same stored settings: Everything the .ini
+// keeps.  The scale is compared closer than its smallest step.
+bool sameSettings(const SchPrintSettings &a, const SchPrintSettings &b) {
+  for (int slot = 0; slot < 3; ++slot)
+    if (a.headerText[slot] != b.headerText[slot] ||
+        a.footerText[slot] != b.footerText[slot])
+      return false;
+  return a.mode == b.mode && qAbs(a.savedMmPer1000 - b.savedMmPer1000) < 1e-6 &&
+         a.inchUnits == b.inchUnits && a.autoOrient == b.autoOrient &&
+         a.overlapOn == b.overlapOn && qAbs(a.overlapMm - b.overlapMm) < 1e-6 &&
+         a.cropMarks == b.cropMarks && a.printBackground == b.printBackground &&
+         qAbs(a.minLineMm - b.minLineMm) < 1e-6 && a.maxPages == b.maxPages &&
+         a.headerOn == b.headerOn && a.footerOn == b.footerOn;
+}
+
+bool sameChoice(const SchPrinterChoice &a, const SchPrinterChoice &b) {
+  return a.printer == b.printer && a.paperId == b.paperId &&
+         qAbs(a.paperWidthMm - b.paperWidthMm) < 1e-6 &&
+         qAbs(a.paperHeightMm - b.paperHeightMm) < 1e-6 &&
+         a.landscape == b.landscape;
+}
+
 }   // namespace
 
 SchPrintDefaultsDlg::SchPrintDefaultsDlg(const SchPrint *print,
                                          const QString  &shownPath,
                                          QWidget        *parent)
-    : QDialog(parent), docPath(shownPath), programDefaults(print->defaults()),
-      iniPath(print->settingsFile()) {
+    : QDialog(parent) {
   setWindowTitle(tr("Printing Defaults"));
   // Its help ID, for F1 (SchApp's ContextHelp.h): generic, so each
   // program's help says which of its pages it means.
   setProperty("helpId", QStringLiteral("print.defaults"));
 
+  QVBoxLayout *outer = new QVBoxLayout(this);
+  panel              = new SchPrintDefaultsPanel(print, shownPath, this);
+  outer->addWidget(panel);
+
+  QDialogButtonBox *buttons =
+      new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel |
+                               QDialogButtonBox::RestoreDefaults,
+                           this);
+  connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
+  connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+  connect(buttons->button(QDialogButtonBox::RestoreDefaults),
+          &QPushButton::clicked, this, [this]() { panel->restoreDefaults(); });
+  // Help: the dialog's own page (its help ID, above), if the program
+  // offers help (SchHelpRequest.h).
+  if (sch::core::helpAvailable()) {
+    buttons->addButton(QDialogButtonBox::Help);
+    connect(buttons, &QDialogButtonBox::helpRequested, this, [this]() {
+      sch::core::requestHelp(property("helpId").toString());
+    });
+  }
+  outer->addWidget(buttons);
+}
+
+SchPrintDefaultsPanel::SchPrintDefaultsPanel(const SchPrint *print,
+                                             const QString  &shownPath,
+                                             QWidget        *parent)
+    : QWidget(parent), docPath(shownPath), programDefaults(print->defaults()),
+      iniPath(print->settingsFile()) {
   settingsCopy = print->storedSettings();
   choiceCopy   = SchPrinterChoice::load(iniPath);
 
   buildUi();
   showValues();
+  markSaved();
 }
 
-void SchPrintDefaultsDlg::buildUi() {
+void SchPrintDefaultsPanel::buildUi() {
   QVBoxLayout *outer = new QVBoxLayout(this);
+  outer->setContentsMargins(0, 0, 0, 0);
 
   // --- What is printed, and how big ---
   QGroupBox   *layoutBox  = new QGroupBox(tr("Layout"), this);
@@ -154,30 +205,9 @@ void SchPrintDefaultsDlg::buildUi() {
   orientCombo->addItems({tr("Portrait"), tr("Landscape")});
   printerForm->addRow(tr("Orientation:"), orientCombo);
   outer->addWidget(printerBox);
-
-  // --- Buttons ---
-  QDialogButtonBox *buttons = new QDialogButtonBox(QDialogButtonBox::Ok |
-          QDialogButtonBox::Cancel | QDialogButtonBox::RestoreDefaults,
-      this);
-  connect(buttons, &QDialogButtonBox::accepted, this, [this]() {
-    readValues();
-    accept();
-  });
-  connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-  connect(buttons->button(QDialogButtonBox::RestoreDefaults),
-      &QPushButton::clicked, this, [this]() { restoreDefaults(); });
-  // Help: the dialog's own page (its help ID, above), if the program
-  // offers help (SchHelpRequest.h).
-  if (sch::core::helpAvailable()) {
-    buttons->addButton(QDialogButtonBox::Help);
-    connect(buttons, &QDialogButtonBox::helpRequested, this, [this]() {
-      sch::core::requestHelp(property("helpId").toString());
-    });
-  }
-  outer->addWidget(buttons);
 }
 
-void SchPrintDefaultsDlg::showValues() {
+void SchPrintDefaultsPanel::showValues() {
   loading = true;
 
   modeCombo->setCurrentIndex(static_cast<int>(settingsCopy.mode));
@@ -226,7 +256,7 @@ void SchPrintDefaultsDlg::showValues() {
   loading = false;
 }
 
-void SchPrintDefaultsDlg::showScale() {
+void SchPrintDefaultsPanel::showScale() {
   const bool inch       = settingsCopy.inchUnits;
   const bool wasLoading = loading;
   loading               = true;
@@ -248,7 +278,7 @@ void SchPrintDefaultsDlg::showScale() {
   loading = wasLoading;
 }
 
-void SchPrintDefaultsDlg::onUnitChanged() {
+void SchPrintDefaultsPanel::onUnitChanged() {
   if (loading) return;
 
   // The scale as typed so far, carried into the other unit at its step.
@@ -262,7 +292,7 @@ void SchPrintDefaultsDlg::onUnitChanged() {
   showScale();
 }
 
-void SchPrintDefaultsDlg::readValues() {
+void SchPrintDefaultsPanel::readValues() {
   settingsCopy.mode =
       static_cast<SchPrintSettings::Mode>(modeCombo->currentIndex());
   settingsCopy.inchUnits = (unitCombo->currentIndex() == 1);
@@ -301,8 +331,9 @@ void SchPrintDefaultsDlg::readValues() {
   choiceCopy.landscape = (orientCombo->currentIndex() == 1);
 }
 
-void SchPrintDefaultsDlg::restoreDefaults() {
-  // Everything as a fresh install has it; the file is untouched until OK.
+void SchPrintDefaultsPanel::restoreDefaults() {
+  // Everything as a fresh install has it; the file is untouched until
+  // save().
   const QString file        = settingsCopy.settingsFile;
   settingsCopy              = programDefaults;
   settingsCopy.settingsFile = file;
@@ -310,8 +341,8 @@ void SchPrintDefaultsDlg::restoreDefaults() {
   showValues();
 }
 
-void SchPrintDefaultsDlg::onHeaderFooter() {
-  // The working copy: written with everything else on OK.
+void SchPrintDefaultsPanel::onHeaderFooter() {
+  // The working copy: Written with everything else by save().
   readValues();
 
   SchHeaderFooterDlg dialog(
@@ -321,14 +352,28 @@ void SchPrintDefaultsDlg::onHeaderFooter() {
   dialog.apply(settingsCopy);
 }
 
-void SchPrintDefaultsDlg::save() const {
+bool SchPrintDefaultsPanel::changed() {
+  readValues();
+  return !sameSettings(settingsCopy, savedSettings) ||
+         !sameChoice(choiceCopy, savedChoice);
+}
+
+void SchPrintDefaultsPanel::markSaved() {
+  readValues();
+  savedSettings = settingsCopy;
+  savedChoice   = choiceCopy;
+}
+
+void SchPrintDefaultsPanel::save() {
+  readValues();
   settingsCopy.save();
   choiceCopy.save(iniPath);
+  markSaved();
 }
 
 SchPrintContext
-SchPrintDefaultsDlg::sampleContext(const QString          &filePath,
-                                   const SchPrintSettings &settings) {
+SchPrintDefaultsPanel::sampleContext(const QString          &filePath,
+                                     const SchPrintSettings &settings) {
   SchPrintContext sample;
   sample.printed   = QDateTime::currentDateTime();
   sample.page      = 1;

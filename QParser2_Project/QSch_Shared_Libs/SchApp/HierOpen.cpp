@@ -48,7 +48,7 @@ bool hierSchematicPath(QWidget *parent, const NodePtr &compNode,
   }
 
   qWarning().noquote() << "Open Schematic failed:" << why.simplified();
-  QMessageBox::warning(parent, QObject::tr("Open Schematic"), why);
+  QMessageBox::critical(parent, QObject::tr("Open Schematic"), why);
   return false;
 }
 

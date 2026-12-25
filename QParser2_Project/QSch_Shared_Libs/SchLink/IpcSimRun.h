@@ -46,7 +46,7 @@ class IpcSimRun : public QObject {
 public:
   struct Params {
     QString     quxExe;   // for netlisting
-    QString     simExe;   // QSPICE64.exe or QSPICE80.exe
+    QString     simExe;   // QSPICE64.exe or QSPICE80.exe; see chooseSimExe
     QString     qpostExe;
     QString     schPath;    // the schematic's file, empty if never saved
     QString     title;      // its display name
@@ -73,6 +73,12 @@ public:
   // it is given (see NetlistRun::succeeded()).  For a netlist window
   // that is open, so it shows what was simulated.  Not after an abort.
   std::function<void(const QByteArray &netlist)> onNetlistReady;
+
+  // Then, if set: The simulator to start for that netlist, in place of
+  // Params::simExe -- QSPICE64.exe or QSPICE80.exe as its .option
+  // FASTMATH says (SpiceDirectives).  Empty ends the run as Failed; the
+  // caller says why.
+  std::function<QString(const QByteArray &netlist)> chooseSimExe;
 
   // The .qraw has this run's data: time for the viewer. At most once a
   // run; not after an abort.

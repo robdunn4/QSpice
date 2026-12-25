@@ -1,5 +1,6 @@
 #include "IpcViewer.h"
 
+#include <QDebug>
 #include <QDir>
 #include <QFileInfo>
 #include <QProcess>
@@ -13,7 +14,22 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
+#include <objbase.h>
+#include <propsys.h>
+#include <propvarutil.h>
+#include <shellapi.h>
+// PKEY_AppUserModel_ID defined here, not looked for in a library.
+#include <initguid.h>
+#include <propkey.h>
+
 #include <vector>
+
+// SHGetPropertyStoreForWindow and InitPropVariantFromString -- see
+// applyTaskbarAppId().
+#pragma comment(lib, "shell32.lib")
+#pragma comment(lib, "propsys.lib")
+#pragma comment(lib, "shlwapi.lib")
+#pragma comment(lib, "ole32.lib")
 #endif
 
 namespace sch::link {
@@ -37,9 +53,70 @@ bool IpcViewer::isOpen() const {
   return launchedAt.isValid() && launchedAt.elapsed() < kCheckInGraceMs;
 }
 
+namespace {
+
+// See IpcViewer::setTaskbarAppId().
+QString taskbarAppId;
+
+} // namespace
+
+void IpcViewer::setTaskbarAppId(const QString &appId) { taskbarAppId = appId; }
+
 void IpcViewer::checkedIn(quintptr hwnd) {
   viewerHwnd = hwnd;
   launchedAt.invalidate();
+  applyTaskbarAppId();
+}
+
+void IpcViewer::applyTaskbarAppId() const {
+#ifdef Q_OS_WIN
+  if (taskbarAppId.isEmpty()) return;
+
+  const HWND frame = reinterpret_cast<HWND>(rootHwnd());
+  if (frame == nullptr) return;
+
+  IPropertyStore *store = nullptr;
+  HRESULT result = SHGetPropertyStoreForWindow(frame, IID_PPV_ARGS(&store));
+  if (SUCCEEDED(result)) {
+    PROPVARIANT value;
+    result = InitPropVariantFromString(
+        reinterpret_cast<PCWSTR>(taskbarAppId.utf16()), &value);
+    if (SUCCEEDED(result)) {
+      result = store->SetValue(PKEY_AppUserModel_ID, value);
+      if (SUCCEEDED(result)) result = store->Commit();
+      PropVariantClear(&value);
+    }
+    store->Release();
+  }
+
+  // Whether it took, for the diagnostic report: It is another program's
+  // window.
+  if (SUCCEEDED(result))
+    qInfo().noquote() << "Waveform viewer: Taskbar app ID set to"
+                      << taskbarAppId;
+  else
+    qWarning().noquote() << "Waveform viewer: Taskbar app ID not set, HRESULT"
+                         << QStringLiteral("0x%1").arg(
+                                static_cast<quint32>(result), 8, 16,
+                                QLatin1Char('0'));
+#endif
+}
+
+void IpcViewer::removeTaskbarAppId() const {
+#ifdef Q_OS_WIN
+  if (taskbarAppId.isEmpty()) return;
+
+  const HWND frame = reinterpret_cast<HWND>(rootHwnd());
+  if (frame == nullptr) return;
+
+  // An empty value removes the property.
+  IPropertyStore *store = nullptr;
+  if (FAILED(SHGetPropertyStoreForWindow(frame, IID_PPV_ARGS(&store)))) return;
+  PROPVARIANT empty;
+  PropVariantInit(&empty);
+  if (SUCCEEDED(store->SetValue(PKEY_AppUserModel_ID, empty))) store->Commit();
+  store->Release();
+#endif
 }
 
 void IpcViewer::closed() {
@@ -155,6 +232,7 @@ void IpcViewer::closeViewer(int waitMs) {
   }
 
   if (frame != 0) {
+    removeTaskbarAppId();
     PostMessageW(reinterpret_cast<HWND>(frame), WM_CLOSE, 0, 0);
   } else if (launchedPid != 0) {
     // Launched here, never checked in: found by its process.

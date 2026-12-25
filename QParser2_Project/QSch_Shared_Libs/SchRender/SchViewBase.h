@@ -28,6 +28,13 @@ struct ViewOptions {
   qreal  maxZoomScale        = 20.0;
   double newViewWidth        = 5000.0; // schematic units across an EMPTY view
   bool   reverseWheel        = false;  // wheel toward you zooms in
+
+  // The wheel (Robert, 2026-12-22) -- see wheelNavigate().  A viewer
+  // that never sets these zooms with the wheel as it always has.
+  bool   wheelScrolls    = false; // the wheel scrolls; Ctrl+wheel zooms
+  bool   shiftWheelPans  = false; // Shift+wheel scrolls sideways
+  double zoomStepPercent = 15.0;  // how much one wheel notch zooms
+  bool   zoomAtPointer   = true;  // toward the pointer; else the center
 };
 
 // A read-only schematic view: the canvas, the grid, and navigation --
@@ -96,10 +103,24 @@ public:
   // transformation anchor; then tops up the pan room.
   void zoomBy(qreal factor);
 
-  // One wheel notch, toward the cursor: the point under it stays there,
-  // whether or not the view passes mouse events to its scene. Accepts the
-  // event.
+  // A wheel turn zoomed: ViewOptions::zoomStepPercent per notch, a
+  // fraction of that for a fraction of a notch (a touchpad's or a free-
+  // spinning wheel's small steps).  Toward the cursor -- the point under
+  // it stays there whether or not the view passes mouse events to its
+  // scene -- or toward the view's center (ViewOptions::zoomAtPointer).
+  // Accepts the event.
   void wheelZoom(QWheelEvent *event);
+
+  // A wheel turn as the options say (Robert, 2026-12-22): Shift+wheel
+  // scrolls sideways (shiftWheelPans); otherwise the wheel zooms and
+  // Ctrl+wheel scrolls, or the other way round (wheelScrolls).  The
+  // editor's wheel; a viewer's zooms only (wheelEvent()).  Accepts the
+  // event.
+  void wheelNavigate(QWheelEvent *event);
+
+  // A wheel turn scrolled, Windows' lines per notch at a time: Sideways
+  // for Qt::Horizontal.  Accepts the event.
+  void wheelScroll(QWheelEvent *event, Qt::Orientation orientation);
 
   // Guarantees scrollable room around whatever is visible.
   //
@@ -118,6 +139,8 @@ public:
   // that changes text widths. Children included.
   void refreshTextDisplay();
 
+  // What the keyboard's zoom keys zoom by.  The wheel's step is
+  // ViewOptions::zoomStepPercent.
   static constexpr double kZoomStepFactor = 1.15;
 
   // --- SchRenderSource: printing and export.

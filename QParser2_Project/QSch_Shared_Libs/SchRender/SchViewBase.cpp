@@ -1,5 +1,6 @@
 #include "SchViewBase.h"
 
+#include <QApplication>
 #include <QColor>
 #include <QGraphicsScene>
 #include <QImage>
@@ -301,17 +302,22 @@ void SchViewBase::wheelZoom(QWheelEvent *event) {
   // off (QSchView's -- setInteractive(false)) passes none, so every notch
   // put the schematic origin under the cursor and could throw the whole
   // drawing off-screen.
-  const QPoint  cursor = event->position().toPoint();
+  const QPoint  cursor = viewOptions().zoomAtPointer
+                             ? event->position().toPoint()
+                             : viewport()->rect().center();
   const QPointF before = mapToScene(cursor);
 
   const QGraphicsView::ViewportAnchor saved = transformationAnchor();
   setTransformationAnchor(QGraphicsView::NoAnchor);
 
   // Away from you zooms in -- or toward you, reversed (QSpice's
-  // ReverseMouseWheelSense, as each program's own setting).
-  const bool away = event->angleDelta().y() > 0;
-  const bool in   = viewOptions().reverseWheel ? !away : away;
-  zoomBy(in ? kZoomStepFactor : (1.0 / kZoomStepFactor));
+  // ReverseMouseWheelSense, as each program's own setting).  A notch is
+  // 120; a smaller step zooms that share of a notch's step.
+  const ViewOptions opts    = viewOptions();
+  double            notches = event->angleDelta().y() / 120.0;
+  if (opts.reverseWheel) notches = -notches;
+  const double step = 1.0 + qBound(1.0, opts.zoomStepPercent, 100.0) / 100.0;
+  zoomBy(std::pow(step, notches));
 
   setTransformationAnchor(saved);
 
@@ -321,6 +327,41 @@ void SchViewBase::wheelZoom(QWheelEvent *event) {
   verticalScrollBar()->setValue(verticalScrollBar()->value() + drift.y());
   ensurePanRoom();
 
+  event->accept();
+}
+
+void SchViewBase::wheelNavigate(QWheelEvent *event) {
+  const ViewOptions           opts = viewOptions();
+  const Qt::KeyboardModifiers mods = event->modifiers();
+
+  if (opts.shiftWheelPans && mods.testFlag(Qt::ShiftModifier)) {
+    wheelScroll(event, Qt::Horizontal);
+    return;
+  }
+
+  // Ctrl swaps zooming and scrolling.
+  if (opts.wheelScrolls != mods.testFlag(Qt::ControlModifier)) {
+    wheelScroll(event, Qt::Vertical);
+    return;
+  }
+  wheelZoom(event);
+}
+
+void SchViewBase::wheelScroll(QWheelEvent *event, Qt::Orientation orientation) {
+  ensurePanRoom();
+
+  // Windows' lines per notch, a line being a fixed 20 pixels.  Shift
+  // may turn the wheel's step into a sideways one (x); either does.
+  constexpr double kLinePixels = 20.0;
+  const QPoint     angle       = event->angleDelta();
+  const double     notches = (angle.y() != 0 ? angle.y() : angle.x()) / 120.0;
+  const int        pixels  = static_cast<int>(
+      std::lround(notches * QApplication::wheelScrollLines() * kLinePixels));
+
+  // Away from you shows what is above, or to the left.
+  QScrollBar *bar = (orientation == Qt::Horizontal) ? horizontalScrollBar()
+                                                    : verticalScrollBar();
+  bar->setValue(bar->value() - pixels);
   event->accept();
 }
 

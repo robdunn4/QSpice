@@ -159,6 +159,17 @@ void NetlistRun::onFinished(int exitCode, QProcess::ExitStatus status) {
 
   removeTempCopy();
 
+  // For the diagnostic log: How QUX was run, and what it said, whenever
+  // it did not simply succeed.
+  if (status == QProcess::CrashExit || exitCode != 0 || raw.trimmed().isEmpty())
+    qWarning().noquote()
+        << "Netlist: QUX" << (status == QProcess::CrashExit ? "crashed" : "")
+        << "exit code" << exitCode << "| netlist" << raw.size() << "bytes |"
+        << QDir::toNativeSeparators(process->program())
+        << process->arguments().join(QLatin1Char(' ')) << "| in"
+        << QDir::toNativeSeparators(process->workingDirectory()) << "| stderr:"
+        << err.left(1000).replace(QLatin1Char('\n'), QStringLiteral(" | "));
+
   const QString errPart =
       err.isEmpty() ? QString() : QStringLiteral("\n\n") + err;
 

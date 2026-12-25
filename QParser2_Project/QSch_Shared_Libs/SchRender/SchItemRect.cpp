@@ -12,7 +12,9 @@
 #include <QPaintEngine>
 #include <QPainter>
 #include <QPen>
+#include <QRegularExpression>
 #include <QSvgRenderer>
+#include <QXmlStreamReader>
 
 #include <algorithm>
 #include <cmath>
@@ -337,9 +339,7 @@ ItemRectPtr SchItemRect::makeImageRecord(const QByteArray &fileBytes,
 
 ItemRectPtr SchItemRect::makeImageRecord(const QImage &image) {
   QByteArray png;
-  QBuffer    buffer(&png);
-  buffer.open(QIODevice::WriteOnly);
-  image.save(&buffer, "PNG");
+  SchItemRect::writePng(image, png);
 
   // QSpice ignores transparency: Blended with its canvas color so it
   // shows the canvas where the picture is clear.
@@ -391,6 +391,16 @@ bool SchItemRect::loadImageFile(const QString &path, QByteArray &fileBytes,
     const QSize own = svgSize(svg);
     if (!own.isEmpty()) pixels = own;
   }
+
+  // One whose SVG cannot be used -- not zlib data, or no SVG that can be
+  // drawn -- is a plain PNG everywhere.  Said once, here, as it is placed
+  // (Robert, 2026-12-18).
+  if (hasSvgChunk(bytes) && (svg.isEmpty() || svgSize(svg).isEmpty()))
+    qWarning().noquote() << "Picture" << path
+                         << (svg.isEmpty()
+                                 ? "carries an SVG that cannot be uncompressed;"
+                                 : "carries an SVG that cannot be drawn;")
+                         << "placed as a plain PNG";
   return true;
 }
 
@@ -440,8 +450,8 @@ namespace {
 // the keyword's zero byte, and the whole chunk's size (length, type,
 // data, and CRC).  False if there is none.
 bool findTextChunk(const QByteArray &png, const QByteArray &type,
-                   const char *keyword, QByteArray &data,
-                   qsizetype &chunkSize) {
+                   const char *keyword, QByteArray &data, qsizetype &chunkSize,
+                   qsizetype *offset = nullptr) {
   if (!png.startsWith(kPngSignature)) return false;
 
   const QByteArray key = QByteArray(keyword) + '\0';
@@ -456,6 +466,7 @@ bool findTextChunk(const QByteArray &png, const QByteArray &type,
     if (chunkType == type && body.startsWith(key)) {
       data      = body.mid(key.size());
       chunkSize = 12 + length;
+      if (offset != nullptr) *offset = at;
       return true;
     }
     at += 12 + length;
@@ -487,9 +498,7 @@ QByteArray matteText(const QColor &matte) {
 // `image` as PNG bytes with the matte recorded; empty on failure.
 QByteArray savePng(const QImage &image, const QColor &matte) {
   QByteArray png;
-  QBuffer    buffer(&png);
-  buffer.open(QIODevice::WriteOnly);
-  if (!image.save(&buffer, "PNG") || !png.startsWith(kPngSignature))
+  if (!SchItemRect::writePng(image, png) || !png.startsWith(kPngSignature))
     return QByteArray();
   return withChunk(png, "tEXt",
                    QByteArray(SchItemRect::kMatteChunkKey) + '\0' +
@@ -521,7 +530,31 @@ void SchItemRect::setMatteColor(const QColor &color) {
   if (color.isValid()) matteStore() = color;
 }
 
+namespace {
+
+// Whether the <svg> element's width or height is given as 0 (any unit).
+bool declaresZeroSize(const QByteArray &svg) {
+  static const QRegularExpression kNumber(
+      QStringLiteral("^\\s*[+]?(\\d*\\.?\\d+(?:[eE][-+]?\\d+)?)"));
+  QXmlStreamReader xml(svg);
+  while (!xml.atEnd()) {
+    if (xml.readNext() != QXmlStreamReader::StartElement) continue;
+    if (xml.name() != QLatin1String("svg")) return false;
+    for (const char *name : {"width", "height"}) {
+      const QString value =
+          xml.attributes().value(QLatin1String(name)).toString();
+      const QRegularExpressionMatch match = kNumber.match(value);
+      if (match.hasMatch() && match.captured(1).toDouble() == 0.0) return true;
+    }
+    return false;
+  }
+  return false;
+}
+
+} // namespace
+
 QSize SchItemRect::svgSize(const QByteArray &svg) {
+  if (declaresZeroSize(svg)) return QSize();
   QSvgRenderer renderer(svg);
   if (!renderer.isValid()) return QSize();
 
@@ -604,10 +637,54 @@ QByteArray SchItemRect::toPng(const QByteArray &bytes) {
   if (image.isNull()) return QByteArray();
 
   QByteArray png;
-  QBuffer    buffer(&png);
-  buffer.open(QIODevice::WriteOnly);
-  if (!image.save(&buffer, "PNG")) return QByteArray();
+  if (!writePng(image, png)) return QByteArray();
   return png;
+}
+
+bool SchItemRect::writePng(const QImage &image, QByteArray &png) {
+  png.clear();
+  QBuffer buffer(&png);
+  buffer.open(QIODevice::WriteOnly);
+
+  // Qt's PNG quality runs from 100, least compressed, to 0, most.
+  constexpr int kSmallest = 0;
+  return image.save(&buffer, "PNG", kSmallest);
+}
+
+QByteArray SchItemRect::recompressedPng(const QByteArray &png) {
+  if (!png.startsWith(kPngSignature)) return QByteArray();
+  const QImage image = QImage::fromData(png, "PNG");
+  if (image.isNull()) return QByteArray();
+
+  QByteArray out;
+  if (!writePng(image, out) || !out.startsWith(kPngSignature))
+    return QByteArray();
+
+  // Our own records, which Qt does not carry across.
+  const QColor matte = matteOf(png);
+  if (matte.isValid())
+    out = withChunk(out, "tEXt",
+                    QByteArray(kMatteChunkKey) + '\0' + matteText(matte));
+
+  QByteArray svgData;
+  qsizetype  svgChunk = 0;
+  if (findTextChunk(png, "zTXt", kSvgChunkKey, svgData, svgChunk))
+    out = withChunk(out, "zTXt", QByteArray(kSvgChunkKey) + '\0' + svgData);
+
+  if (out.size() >= png.size()) return QByteArray();
+  return out;
+}
+
+QByteArray SchItemRect::withoutSvg(const QByteArray &png) {
+  QByteArray data;
+  qsizetype  chunkSize = 0;
+  qsizetype  offset    = 0;
+  if (!findTextChunk(png, "zTXt", kSvgChunkKey, data, chunkSize, &offset))
+    return QByteArray();
+
+  QByteArray out = png;
+  out.remove(offset, chunkSize);
+  return out;
 }
 
 QByteArray SchItemRect::pngFromSvg(const QByteArray &svg, QSize &pixels) {
@@ -642,6 +719,12 @@ QByteArray SchItemRect::pngFromSvg(const QByteArray &svg, QSize drawn,
   data.append('\0');
   data.append(qCompress(svg, 9).mid(4));
   return withChunk(png, "zTXt", data);
+}
+
+bool SchItemRect::hasSvgChunk(const QByteArray &png) {
+  QByteArray data;
+  qsizetype  chunkSize = 0;
+  return findTextChunk(png, "zTXt", kSvgChunkKey, data, chunkSize);
 }
 
 QByteArray SchItemRect::svgInPng(const QByteArray &png) {
@@ -706,6 +789,28 @@ SchItemRect::PictureFixes SchItemRect::fixPictures(const NodePtr &root,
   if (root == nullptr) return fixes;
 
   if (ItemRectPtr record = std::dynamic_pointer_cast<ItemRect>(root->item())) {
+    const std::string &hex = record->imageData.getValue();
+    if (!hex.empty()) {
+      const QByteArray bytes =
+          QByteArray::fromHex(QByteArray::fromStdString(hex));
+      const Point   at = record->pt1.getValue();
+      const QString where =
+          QStringLiteral("Picture at (%1,%2):").arg(at.x).arg(at.y);
+      const QByteArray svg = svgInPng(bytes);
+      if (QImage::fromData(bytes).isNull()) {
+        qWarning().noquote()
+            << where
+            << QStringLiteral("Its picture data cannot be read (%1 characters)")
+                   .arg(hex.size());
+        ++fixes.unreadable;
+      } else if (hasSvgChunk(bytes) &&
+                 (svg.isEmpty() || svgSize(svg).isEmpty())) {
+        qWarning().noquote()
+            << where << "Its SVG cannot be used; drawn from its PNG";
+        ++fixes.unreadable;
+      }
+    }
+
     const qsizetype before = record->imageData.getValue().size() / 2;
     if (convert && convertToPng(*record)) {
       ++fixes.converted;
@@ -720,6 +825,7 @@ SchItemRect::PictureFixes SchItemRect::fixPictures(const NodePtr &root,
     fixes.svgRedrawn += more.svgRedrawn;
     fixes.converted += more.converted;
     fixes.bytesSaved += more.bytesSaved;
+    fixes.unreadable += more.unreadable;
   }
   return fixes;
 }

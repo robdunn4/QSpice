@@ -118,6 +118,15 @@ void IpcSimRun::onNetlist(const QByteArray &bytes) {
 
   netlist = bytes;
   if (onNetlistReady) onNetlistReady(netlist);
+
+  if (chooseSimExe) {
+    const QString exe = chooseSimExe(netlist);
+    if (exe.isEmpty()) {
+      finish(Outcome::Failed);
+      return;
+    }
+    params.simExe = exe;
+  }
   startSim();
 }
 

@@ -37,6 +37,13 @@ public:
   void checkedIn(quintptr hwnd);
   void closed();
 
+  // The taskbar app ID (AppUserModelID) a viewer's frame is given when
+  // it checks in, so the taskbar groups it with the program that
+  // launched it instead of with QSpice's own windows, which share its
+  // QUX.exe (Robert, 2026-12-23).  Empty, the default: Left alone.  Set
+  // once, at startup, with the ID the program gave itself.
+  static void setTaskbarAppId(const QString &appId);
+
   // Closes the viewer -- for the schematic window closing, which the
   // viewer must not outlive: WM_CLOSE posted to its frame (rootHwnd()).
   // A viewer launched here that never checked in is found by its
@@ -114,6 +121,16 @@ public:
   static ipcmsg::Rect windowRect(quintptr hwnd);
 
 protected:
+  // The viewer's frame given the taskbar app ID, if one is set.  Windows
+  // documents this for a program's own windows; for another program's,
+  // it is logged whether it took.
+  void applyTaskbarAppId() const;
+
+  // The ID taken off again before closeViewer() closes the viewer, as
+  // Windows asks of a window property (Robert, 2026-12-23).  A viewer the
+  // user closes keeps it: Its window is gone before we hear.
+  void removeTaskbarAppId() const;
+
   // One cross-probing request -- see canPlot(). 0 if there is no viewer
   // or it did not answer.
   qintptr request(quintptr which, const QString &expression) const;

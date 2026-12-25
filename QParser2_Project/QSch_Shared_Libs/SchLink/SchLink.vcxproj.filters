@@ -41,6 +41,9 @@
     <ClInclude Include="SchLinkVersion.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="SpiceDirectives.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <QtMoc Include="NetlistRun.h">
       <Filter>Header Files</Filter>
     </QtMoc>
@@ -77,6 +80,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="SchLinkVersion.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SpiceDirectives.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
