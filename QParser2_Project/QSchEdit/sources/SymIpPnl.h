@@ -7,6 +7,7 @@
 #include "SymFolders.h"
 
 class QAction;
+class QLineEdit;
 class QSplitter;
 class QTreeWidget;
 class QTreeWidgetItem;
@@ -40,7 +41,7 @@ public:
   void reload();
 
   // Every element of the preview re-measures and repaints -- after a
-  // drawing setting changed (QSpiceShadow).
+  // theme changed.
   void refreshPreview();
 
   // The preview, if the mouse is over it right now -- the View menu's
@@ -53,11 +54,19 @@ public:
   void setZoomActions(QAction *fit, QAction *in, QAction *out);
 
 protected:
+  // The filter box's keys: Esc clears it, Enter places the current
+  // symbol, and Down moves into the tree.
+  bool eventFilter(QObject *watched, QEvent *event) override;
+
   // The first time the panel is shown in this window, the preview is
   // sized square -- as tall as the panel is wide. See sizePreviewSquare().
   void showEvent(QShowEvent *event) override;
 
 signals:
+  // The user symbol folders changed here: `text` as the registry would
+  // write them, for the window to save and pass on.
+  void userSymbolDirsChanged(const QString &text);
+
   // A leaf was activated (double-clicked or Enter). Carries the
   // component subtree to insert -- the receiver must CLONE it.
   void insertRequested(const NodePtr &component);
@@ -80,9 +89,10 @@ private:
                       const SymFolders::Folder &folder);
 
   // The user's own symbol folders: add one, remove one, or edit the
-  // whole list. Each saves the list as QSchEdit's own copy
-  // (QSpiceShadow -- QSpice's registry is not touched), reloads the
-  // folders, rebuilds the tree and tells the other windows.
+  // whole list.  Each reloads the folders, rebuilds the tree and emits
+  // userSymbolDirsChanged() for the window to save the list.  QSpice's
+  // registry is not touched: QSchEdit's folders are its own (Robert,
+  // 2026-12-24).
   void addSymbolDir();
   void removeSymbolDir(const QString &path);
   void editSymbolDirs();
@@ -95,12 +105,24 @@ private:
 
   void copyToClpbrd(const NodePtr &component);
 
+  // The filter box (Robert, 2026-12-16): Only symbols whose name holds
+  // `text`, ignoring case, with the folders above them expanded; the
+  // first selected.  Empty: Every symbol, the tree collapsed as reload()
+  // leaves it.
+  void applyFilter(const QString &text);
+
+  // Shows `item` and those of its children that match `text`; true if
+  // any did.  Leaves match by name; a folder shows when anything in it
+  // matches, expanded.
+  bool filterItem(QTreeWidgetItem *item, const QString &text);
+
 private slots:
   void onSelectionChanged();
   void onItemActivated(QTreeWidgetItem *item, int column);
   void onContextMenu(const QPoint &pos);
 
 private:
+  QLineEdit   *filter_       = nullptr;
   QSplitter   *splitter_     = nullptr;
   QTreeWidget *tree_         = nullptr;
   SymPreview  *preview_      = nullptr;

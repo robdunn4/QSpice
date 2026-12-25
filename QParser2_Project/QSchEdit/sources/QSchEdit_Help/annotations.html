@@ -64,15 +64,24 @@
 <p>So an SVG picture works in QSpice but looks its best in QSchEdit.</p>
 <h3 id="clear">Transparency in QSpice</h3>
 <p>QSpice ignores transparency. It shows the color stored in each clear or partly clear pixel, often black. QSchEdit blends such pixels with QSpice&rsquo;s canvas color so QSpice shows the canvas there. The transparency is kept for QSchEdit and other programs. This is done when a picture is inserted or pasted and for SVG pictures. To keep inserted and pasted pictures as they are, set BlendWithCanvas=0 in the [Files] section of QSchEdit.ini. For a picture already in a file, use Image Properties &gt; Blend with Canvas Color. If QSpice&rsquo;s canvas color is changed later, QSpice shows the old color around a blended picture. SVG pictures are blended again with the new color when the file is next opened.</p>
-<h3 id="bmp">BMP and TIFF pictures</h3>
-<p>QSpice stores a picture pasted there as a 32-bit BMP, which is large. TIFF files are often as large. QSchEdit converts BMP and TIFF pictures to PNG with the same pixels in a fraction of the bytes. QSpice draws PNG as well.</p>
-<p>Pictures are converted in three ways:</p>
+<h3 id="bmp">Compressing pictures</h3>
+<p>QSpice stores a picture pasted there as a 32-bit BMP, which is large. TIFF files are often as large. QSchEdit converts BMP and TIFF pictures to PNG with the same pixels in a fraction of the bytes. QSpice draws PNG as well. Every PNG QSchEdit writes is as small as it can make it.</p>
+<p>Pictures are compressed in three ways:</p>
 <ul>
 <li><b>Pasting and inserting:</b> A BMP or TIFF is converted as it is placed. The status bar says how many bytes that saves. To keep them as they are, set ConvertToPng=0 in the [Files] section of QSchEdit.ini (see <a href="preferences.html">Preferences</a>).</li>
-<li><b>Tools &gt; Convert BMP and TIFF Pictures to PNG:</b> Converts every BMP and TIFF picture in the document, those in parts&rsquo; symbols included, as one undo step. Use it for files that already hold them.</li>
+<li><b>Tools &gt; Compress Images:</b> For files that already hold large pictures. See below.</li>
 <li><b>Image Properties &gt; Convert to PNG:</b> Converts one picture.</li>
 </ul>
-<p>JPEG, GIF, and ICO pictures are not converted. As PNG a JPEG would be larger. GIF and ICO are small already.</p>
+<p id="compress">Tools &gt; Compress Images lists every picture in the document, those in parts&rsquo; symbols included:</p>
+<ul>
+<li><b>Compress:</b> Checked for each picture that can be made smaller. A BMP or TIFF becomes a PNG, and a PNG is written again more compactly. It is grayed for one that cannot, and the Note says why.</li>
+<li><b>Remove SVG:</b> Only for SVG pictures, and not checked. QSpice shows the picture the same without its SVG. QSchEdit&rsquo;s resolution for it is lower afterward: It can no longer redraw the picture sharply when it is zoomed or resized.</li>
+<li><b>Where:</b> Where the picture is, or the part whose symbol holds it.</li>
+<li><b>Format, Pixels, and SVG:</b> The picture&rsquo;s format and size, and the size of its SVG in the file.</li>
+<li><b>In the file now and After:</b> Its size in the file, and its size as the boxes would leave it.</li>
+</ul>
+<p>The line below the list totals what the checked boxes save. The current row&rsquo;s picture is selected on the canvas: A part&rsquo;s picture by its part. Compress changes the checked pictures as one undo step and says how much smaller the file is. Cancel leaves them as they are.</p>
+<p>JPEG pictures are not compressed. As PNG a JPEG would be larger.</p>
 <h3 id="order">Raster ops and what draws over what</h3>
 <p>QSchEdit draws pictures as QSpice does:</p>
 <ul>

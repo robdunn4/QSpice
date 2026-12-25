@@ -3,35 +3,51 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Colors - QSchEdit Help</title>
+<title>Themes</title>
 <link rel="stylesheet" href="help.css">
 <script src="toc.js"></script>
 </head>
 <body>
 <main id="topic">
-<h1>Colors</h1>
-<p>Preferences &gt; Color Preferences&hellip; sets the colors QSchEdit draws schematics and symbols with. These are the 20 colors of QSpice&rsquo;s own Color Preferences, under the same names. They start as QSpice&rsquo;s colors and follow QSpice until you change them (see <a href="preferences.html">Preferences</a>).</p>
-<p class="fig"><img src="images/ColorPrefsDlg.png"><br><span class="cap">Color Preferences with the Graphic Annotation Color chosen.</span></p>
-<h2>Changing a color</h2>
-<p>Choose the color from the list or click an object on the schematic to choose the color it is drawn with. Clicking empty canvas chooses the Background. The dialog stays open while you click so you can go from one object to the next.</p>
+<h1>Themes</h1>
+<p>Preferences &gt; Themes&hellip; sets the colors and line widths QSchEdit draws schematics and symbols with. There are three themes, a tab each:</p>
+<ul>
+<li><b>Light:</b> For the screen. As shipped, it has QSpice&rsquo;s own colors.</li>
+<li><b>Dark:</b> For the screen, on a dark canvas.</li>
+<li><b>Print:</b> For printing and exporting, on white paper. Its tab lists only what prints. Printing and exporting don&rsquo;t use it yet.</li>
+</ul>
+<p class="fig"><img src="images/ThemesDlg.png"><br><span class="cap">Themes on the Light tab with the Comment Text Color selected. Every entry is as shipped.</span></p>
+<p>Which theme the screen shows is the Screen theme setting on the General page of Preferences &gt; General Settings&hellip;: Light, Dark, or Follow Windows. Follow Windows shows Dark while Windows shows apps dark and switches as Windows does. Every open QSchEdit window switches when the setting changes.</p>
+<p>The themes color the canvas, the Symbol &amp; IP Browser&rsquo;s preview, and everything drawn on them. The setting also makes QSchEdit&rsquo;s menus, panes, and dialogs light or dark to match, whatever Windows shows. With Follow Windows, they follow Windows. The waveform viewer is QSpice&rsquo;s and keeps QSpice&rsquo;s colors.</p>
+<p class="fig"><img src="images/ThemesLightDark.png"><br><span class="cap">A schematic in the Light theme and in the Dark theme.</span></p>
+<h2>What a theme holds</h2>
+<ul>
+<li><b>QSpice&rsquo;s colors:</b> The 20 colors of QSpice&rsquo;s own Color Preferences, under the same names.</li>
+<li><b>Line metrics:</b> Junction Size, Default Line Width (for lines whose width is Default in the file), and Bus Width Multiplier.</li>
+<li><b>QSchEdit&rsquo;s own colors:</b> Colors QSpice doesn&rsquo;t have: The selection highlight, the attribute tether, the current pin or attribute mark, the selection flash, Do Not Stuff parts, the text anchor mark&rsquo;s outline and fill, and the operating-point tooltip&rsquo;s text and background.</li>
+</ul>
+<p>QSchEdit ships all three themes. Your changes are kept in QSchEdit_Themes.ini. QSpice&rsquo;s colors are not followed: Changing them in QSpice doesn&rsquo;t change QSchEdit&rsquo;s, and QSchEdit never changes QSpice&rsquo;s. Text sizes are the same in every theme. The size given to new text is on the General page of General Settings.</p>
+<h2>Changing a value</h2>
+<p>Choose the theme&rsquo;s tab. Select an entry in the list or click an object on the schematic to select the color it is drawn with. A click selects on the screen&rsquo;s tab. Clicking empty canvas selects the Background. The dialog stays open while you click so you can go from one object to the next.</p>
 <p>Then set it:</p>
 <ul>
 <li><b>Red, Green, and Blue:</b> Type a value from 0 to 255, use the arrows, or turn the mouse wheel over the number.</li>
-<li><b>Choose Color&hellip;:</b> Opens a color dialog.</li>
+<li><b>Choose Color&hellip;:</b> Opens QSchEdit&rsquo;s color picker with Default Color and Custom Color. Pick a custom color on the Honeycomb or Spectrum tab or from Recent, the last colors chosen in any QSchEdit window, or type it as Red, Green, Blue, or Hex. The tab last used is remembered.</li>
+<li><b>None:</b> For the text anchor mark&rsquo;s outline and fill, which are then not drawn.</li>
+<li><b>Automatic:</b> For the operating-point tooltip&rsquo;s text and background, which then take the theme&rsquo;s net label and background colors.</li>
+<li><b>Value:</b> For a line metric, the number.</li>
 </ul>
-<p>The schematic shows each change at once. The note under the boxes says &ldquo;Same as QSpice&rdquo; or gives QSpice&rsquo;s value for a color you have changed.</p>
+<p>Changes to the screen&rsquo;s theme show at once. The note under the boxes says what the entry is for and gives its shipped value. The State column says Default or Changed, a change in bold.</p>
 <ul>
-<li><b>Default Color:</b> Sets the chosen color back to QSpice&rsquo;s.</li>
-<li><b>Reset Colors:</b> After asking, sets all 20 back to QSpice&rsquo;s.</li>
-<li><b>OK:</b> Keeps the changes in QSchEdit.ini. QSpice&rsquo;s colors are not changed.</li>
-<li><b>Cancel</b> (or Escape): Puts every color back as it was.</li>
+<li><b>Default:</b> Sets the selected entry back to the theme as shipped.</li>
+<li><b>Reset Theme:</b> After asking, sets every entry of the tab shown back as shipped.</li>
+<li><b>OK:</b> Keeps the changes in QSchEdit_Themes.ini. The other QSchEdit windows use them at once.</li>
+<li><b>Cancel</b> (or Escape, or closing the dialog): Asks before discarding changes, then puts the screen back as it was.</li>
 </ul>
-<p>Some colors are not drawn on anything you can click (Highlight Color, Schematic Grid Color, Sprited Anchor Color, and Incorrect Bus Tap Color). Choose them from the list.</p>
-<h2>Themes</h2>
+<p>Some colors are not drawn on anything you can click (Highlight Color, Schematic Grid Color, Sprited Anchor Color, and Incorrect Bus Tap Color). Select them from the list.</p>
+<h2>Theme files</h2>
 <p>Import Theme&hellip; and Export Theme&hellip; are not implemented yet (see <a href="knownissues.html">Known Issues</a>).</p>
-<p>To make or edit a QSpice color theme file (.qcolorpref), use QColorPrefs, a command-line tool in the <a href="https://github.com/robdunn4/QSpice">QSpice repository</a>.</p>
-<h2>QSchEdit&rsquo;s own colors</h2>
-<p>A few colors are QSchEdit&rsquo;s own and are not in this dialog such as the color of Do Not Stuff parts and of the operating-point tooltip. They are set in QSchEdit.ini (see <a href="preferences.html">Preferences</a>).</p>
+<p>To make or edit a QSpice color theme file (.qcolorpref) for QSpice itself, use QColorPrefs, a command-line tool in the <a href="https://github.com/robdunn4/QSpice">QSpice repository</a>.</p>
 </main>
 </body>
 </html>

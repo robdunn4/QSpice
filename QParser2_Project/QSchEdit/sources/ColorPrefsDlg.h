@@ -2,101 +2,153 @@
 
 #include <QDialog>
 #include <QHash>
+#include <QList>
 #include <QPointF>
 #include <QString>
-#include <QStringList>
 
+#include <array>
 #include <functional>
 #include <utility>
 
-class QComboBox;
+#include <Themes.h>
+
+#include "InputPrefs.h"
+
+class QCheckBox;
+class QDoubleSpinBox;
 class QHBoxLayout;
 class QLabel;
+class QPushButton;
 class QSpinBox;
+class QTabBar;
+class QTableWidget;
 class SchView;
 
-// Preferences > Color Preferences: QSchEdit's own copies of QSpice's 20
-// schematic colors (QSpiceShadow), edited with a live preview.
+// Preferences > Themes (Robert, 2026-12-24; Colors before): The Light,
+// Dark, and Print themes, a tab each, edited with a live preview of the
+// one on screen.
 //
-// - The list names the 20 colors in QSpice's order, each with a swatch;
-//   a click on the schematic chooses one too (colorNameAt()).
-// - Red, Green and Blue boxes (the mouse wheel works over them) and
-//   Choose Color..., Qt's color dialog.
-// - Default Color: the chosen color back to QSpice's current value;
-//   Reset Colors: all 20 (asked first). A color equal to QSpice's is
-//   FOLLOWING QSpice again; the note under the boxes says which.
-// - Import Theme... and Export Theme...: not implemented yet.
+// - The table: QSpice's 20 schematic colors and three line metrics
+//   (themes::drawingEntries()), then QSchEdit's own nine colors (the
+//   selection colors, Do Not Stuff, the text anchor mark, and the
+//   operating-point tooltip).  The Print tab lists only what prints.
+//   Each row shows the value and whether it is changed from the shipped
+//   theme.  A click on the schematic selects the row of the color it is
+//   drawn with (colorNameAt()), on the screen's tab.
+// - Under the table, the selected entry: For a color, Red, Green, and
+//   Blue boxes (the mouse wheel works over them) and Choose Color...,
+//   QSchEdit's own picker; the text anchor mark's colors may also be None
+//   and the tooltip's Automatic, which takes the theme's net label and
+//   background colors.  For a line metric, a number box.
+// - Default: The selected entry back to the shipped theme's value.  Reset
+//   Theme: Every entry of the tab shown so (asked first).
+// - Import Theme... and Export Theme...: Not implemented yet.
 //
-// Every change is applied at once to the colors in use
-// (sch::link::prefs::useValue()) and reported to the preview handler, so
-// the owning window redraws. OK keeps the changes, written to QSchEdit.ini
-// -- QSpice's registry is never written; Cancel (or Escape) puts every
-// color back as it was.
+// Changes to the screen's theme are applied at once through the preview
+// handler, so the owning window redraws.  OK writes every theme to
+// QSchEdit_Themes.ini.  Cancel, Escape, or the close button asks before
+// discarding changes, then puts the screen back as it was.
 //
-// Modeless: the owning window keeps its schematic clickable for picking.
-// Deliberately has no Qt meta-object macro: lambdas only, so no moc.
+// Modeless: The owning window keeps its schematic clickable for picking.
+// Deliberately has no Qt meta-object macro: Lambdas only, so no moc.
 class ColorPrefsDlg : public QDialog {
 public:
-  explicit ColorPrefsDlg(QWidget *parent = nullptr);
+  // `live`: The owning window's Prefs, for which theme is on screen.
+  explicit ColorPrefsDlg(const Prefs *live, QWidget *parent = nullptr);
 
-  // Called after the colors in use change -- each live edit, and Cancel
-  // putting them back -- with the names that changed.
-  void setPreviewHandler(std::function<void(const QStringList &)> handler) {
+  // Called with the screen theme's values after each change to them, and
+  // after Cancel puts them back.
+  void setPreviewHandler(
+      std::function<void(const sch::app::themes::Values &)> handler) {
     previewHandler = std::move(handler);
   }
 
-  // Makes `name` the color being edited -- a click on the schematic.
-  void selectColor(const QString &name);
+  // Makes the entry `key` the one being edited, on the screen's tab -- a
+  // click on the schematic.
+  void selectColor(const QString &key);
 
-  // The names OK wrote to the ini (empty until then, and after Cancel).
-  const QStringList &committed() const { return committedNames; }
+  // How many entries OK wrote (0 until then, and after Cancel).
+  int committedCount() const { return committed; }
 
-  // Which color the object at `scenePos` in `view` is drawn with: its
-  // registry name ("CADwireColor"), "CADBackgroundColor" for empty
-  // canvas. Highlight, Grid, Sprited Anchor and Incorrect Bus Tap are
-  // never answered -- nothing clickable is drawn in them.
+  // Cancel, Escape, and the close button: Asks first when there are
+  // changes, then done(Rejected).
+  void reject() override;
+
+  // OK: The changes written; Rejected: The screen's theme put back.
+  // Public so the owning window can close it without the question.
+  void done(int result) override;
+
+  // Which color the object at `scenePos` in `view` is drawn with: Its
+  // theme key ("Wire"), "Background" for empty canvas.  Highlight, Grid,
+  // Sprited Anchor and Incorrect Bus Tap are never answered -- nothing
+  // clickable is drawn in them.
   static QString colorNameAt(const SchView *view, const QPointF &scenePos);
 
 protected:
-  // OK: the changes written; Cancel: the original colors put back.
-  void done(int result) override;
+  using Theme  = sch::app::themes::Theme;
+  using Values = sch::app::themes::Values;
+  using Entry  = sch::app::themes::Entry;
+
+  // The theme of the tab shown.
+  Theme shownTheme() const;
+  int   shownIndex() const;
+
+  // The selected row; -1 if none.
+  int current() const;
+
+  // Whether a row differs from the shipped theme.
+  bool isChanged(int row) const;
+
+  // `values` (key -> text) made the tab's working values, the table and
+  // controls updated, and -- for the screen's theme -- the preview
+  // handler told.
+  void setWorking(const Values &values);
+
+  // The rows the tab shows, and every row's cells.
+  void showTheme();
+
+  // A row's cells, from the tab's working values.
+  void showRow(int row);
+
+  // The controls showing the selected entry.
+  void showCurrent();
+
+  // Whether any value differs from what it was at opening.
+  bool unsaved() const;
+
+  void onRgbChanged();
+  void onNumberChanged(double value);
+  void onAlsoToggled(bool on);
+  void onChooseColor();
+  void onDefault();
+  void onResetTheme();
+  void notImplemented(const QString &what);
 
   // One of the Red, Green and Blue boxes, captioned, added to `row`.
   QSpinBox *addRgbBox(QHBoxLayout *row, const QString &caption);
 
-  // The color being edited.
-  QString current() const;
+  QList<Entry> entries;
+  Theme        screen = Theme::Light; // the theme on screen
 
-  // `values` (name -> registry text) made the colors in use, the
-  // controls updated, and the preview handler told.
-  void setWorking(const QHash<QString, QString> &values);
+  std::array<Values, sch::app::themes::kThemeCount> original; // at opening
+  std::array<Values, sch::app::themes::kThemeCount> working;  // as now
 
-  // The controls showing the current color.
-  void showCurrent();
-
-  // The list's swatch for `name`.
-  void updateSwatch(int row);
-
-  void onRgbChanged();
-  void onChooseColor();
-  void onDefaultColor();
-  void onResetColors();
-  void notImplemented(const QString &what);
-
-  QStringList             names;    // the 20, in list order
-  QHash<QString, QString> original; // as at opening
-  QHash<QString, QString> working;  // as now
-  QHash<QString, QString> qspice;   // QSpice's, as at opening
-
-  QComboBox *colorCombo = nullptr;
-  QLabel    *swatch     = nullptr;
-  QSpinBox  *redBox     = nullptr;
-  QSpinBox  *greenBox   = nullptr;
-  QSpinBox  *blueBox    = nullptr;
-  QLabel    *noteLbl    = nullptr;
+  QTabBar         *tabs     = nullptr;
+  QLabel          *introLbl = nullptr;
+  QTableWidget    *table    = nullptr;
+  QLabel          *swatch   = nullptr;
+  QList<QWidget *> colorCtls;  // shown for a color
+  QList<QWidget *> numberCtls; // shown for a number
+  QSpinBox        *redBox    = nullptr;
+  QSpinBox        *greenBox  = nullptr;
+  QSpinBox        *blueBox   = nullptr;
+  QPushButton     *chooseBtn = nullptr;
+  QCheckBox       *alsoBox   = nullptr; // None or Automatic, where allowed
+  QDoubleSpinBox  *numberBox = nullptr;
+  QLabel          *noteLbl   = nullptr;
 
   bool updating = false; // the controls being set, not edited
 
-  std::function<void(const QStringList &)> previewHandler;
-  QStringList                              committedNames;
+  std::function<void(const Values &)> previewHandler;
+  int                                 committed = 0;
 };

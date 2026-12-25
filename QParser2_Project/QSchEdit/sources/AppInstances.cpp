@@ -50,6 +50,9 @@ constexpr ULONG_PTR kShortcutsDlgOpen = 0x51474B44;
 // 'QGQS' QSchEdit's copies of the QSpice settings changed. No payload.
 constexpr ULONG_PTR kQSpiceSettingsChanged = 0x51475153;
 
+// 'QGPF' the Preferences dialog saved settings. No payload.
+constexpr ULONG_PTR kPrefsChanged = 0x51475046;
+
 // 'QGCD' is the Color Preferences dialog open here? No payload.
 constexpr ULONG_PTR kColorPrefsDlgOpen = 0x51474344;
 
@@ -216,6 +219,18 @@ void broadcastQSpiceSettingsChanged(const QWidget *self) {
   ctx.self =
       (self != nullptr) ? reinterpret_cast<HWND>(self->winId()) : nullptr;
   ctx.kind = kQSpiceSettingsChanged;
+  EnumWindows(eachProc, reinterpret_cast<LPARAM>(&ctx));
+#else
+  Q_UNUSED(self);
+#endif
+}
+
+void broadcastPrefsChanged(const QWidget *self) {
+#ifdef Q_OS_WIN
+  EachCtx ctx;
+  ctx.self =
+      (self != nullptr) ? reinterpret_cast<HWND>(self->winId()) : nullptr;
+  ctx.kind = kPrefsChanged;
   EnumWindows(eachProc, reinterpret_cast<LPARAM>(&ctx));
 #else
   Q_UNUSED(self);
@@ -393,6 +408,9 @@ bool parseRequest(void *message, Request &request) {
   case kQSpiceSettingsChanged:
     kind = RequestKind::QSpiceSettingsChanged;
     break;
+  case kPrefsChanged:
+    kind = RequestKind::PrefsChanged;
+    break;
   case kColorPrefsDlgOpen:
     kind = RequestKind::ColorPrefsDlgOpen;
     break;
@@ -489,6 +507,7 @@ StartArgs parseStartArgs(const QStringList &args) {
     else if (is(arg, kPosSwitch)) value = &parsed.pos;
     else if (is(arg, kParentSwitch)) value = &parsed.parentPath;
     else if (is(arg, kFromSwitch)) value = &parsed.fromPath;
+    else if (is(arg, kFolderSwitch)) value = &parsed.folder;
     if (value != nullptr) {
       if (i + 1 >= args.size()) {
         parsed.errors << QObject::tr("%1 needs a value.").arg(arg);

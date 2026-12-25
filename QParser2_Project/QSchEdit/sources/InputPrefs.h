@@ -2,12 +2,19 @@
 
 class QSettings;
 
+#include <SettingsCatalog.h>
+#include <SettingsFiles.h>
+#include <Themes.h>
+
 #include <QColor>
 #include <QKeySequence>
 #include <QMap>
 #include <QString>
 #include <QStringList>
+#include <QVariant>
 #include <Qt>
+
+#include <functional>
 
 namespace sch::render {
 struct RenderStyle;
@@ -15,13 +22,14 @@ struct RenderStyle;
 
 // User-configurable interaction preferences: which modifier keys add to or
 // remove from the current selection during a rubber-band drag, per-action
-// keyboard shortcut overrides, and the shared alignment-grid settings
-// (visibility, spacing, snap-to-grid). The grid's visual appearance
-// (minor dots / intermediate dashed lines / major solid lines) is fixed —
-// there's no style choice, just on/off.
+// keyboard shortcut overrides, and the grid's visibility and fading.  The
+// grid's spacings and look are fixed (10-unit and 100-unit dots, 1000-unit
+// crosses), and so is snapping (SchViewInteract).
 //
-// Persisted to an INI file next to the executable (not the Windows
-// registry), so the application stays xcopy-deployable/portable.
+// Persisted to settings files in the Preferences folder (SchApp's
+// SettingsFiles.h): QSchEdit.ini for preferences, QSchEdit_Input.ini
+// for the selection modifiers, wheel direction, and shortcuts, and
+// QSchEdit_State.ini for the recent list and last templates.
 //
 // No editing UI exists yet for the shortcut/modifier settings —
 // Preferences/Color Preferences are still menu stubs — but the data model
@@ -50,13 +58,14 @@ public:
   enum class ShortcutSet { Schematic, Symbol };
 
   // Per-action shortcut overrides, keyed by QAction::objectName()
-  // ("actSave") -- [SchematicShortcuts] and [SymbolShortcuts] in the .ini.
-  // ([Shortcuts], from before the split, is read as the schematic's
-  // until those are saved.) A command may have several shortcuts,
-  // aliases of one another, separated by "; ": "actPlaceTxt=T; .". An
-  // action with no entry keeps its default shortcuts. An entry may also
-  // remove them: "actPrint=none" -- kept here as an EMPTY list, so
-  // hasShortcutOverride() tells "none" from "no entry".
+  // ("actSave") -- [SchematicShortcuts] and [SymbolShortcuts] in
+  // QSchEdit_Input.ini. ([Shortcuts], from before the split, is read as
+  // the schematic's until those are saved.) A command may have several
+  // shortcuts, aliases of one another, separated by "; ":
+  // "actPlaceTxt=T; .". An action with no entry keeps its default
+  // shortcuts. An entry may also remove them: "actPrint=none" -- kept
+  // here as an EMPTY list, so hasShortcutOverride() tells "none" from
+  // "no entry".
   bool hasShortcutOverride(ShortcutSet set, const QString &actId) const {
     return overridesOf(set).contains(actId);
   }
@@ -83,10 +92,6 @@ public:
   // How "no shortcut" is written.
   static constexpr const char *kNoShortcut = "none";
 
-  // Grid spacing can never be set below this (a future settings UI
-  // should enforce the same floor).
-  static constexpr qreal kMinimumGridSpacing = 10.0;
-
   bool gridVisible() const noexcept { return gridVisible_; }
 
   void setGridVisible(bool visible) noexcept { gridVisible_ = visible; }
@@ -95,20 +100,6 @@ public:
   // toggle, the only setting changed from the UI.
   void storeGridVisible(bool visible);
 
-  qreal gridSpacing() const noexcept { return gridSpacing_; }
-
-  void setGridSpacing(qreal spacing) noexcept {
-    gridSpacing_ =
-        (spacing < kMinimumGridSpacing) ? kMinimumGridSpacing : spacing;
-  }
-
-  // Whether moving items snaps their position to the grid. On by
-  // default; intended to be overridable later for finer-than-grid
-  // placement.
-  // Draws a small "+" beside pin 0 of every resistor, showing which way
-  // round it is. QSpice has no such marker, so it is ours and it is
-  // OPTIONAL -- a schematic full of them would be noise to anyone who
-  // does not care about resistor orientation.
   // Registry key under which QSpice keeps its settings -- the VENDOR
   // key, one level above QSPICE. Everything QSpice-related in the
   // registry is built from it: [Preferences] for the colors, and
@@ -221,13 +212,8 @@ public:
   static constexpr double kDefaultEdgePanBand  = 20.0;  // pixels
   static constexpr double kDefaultEdgePanSpeed = 300.0; // pixels per second
 
-  // QSchEdit's OWN drawing colors -- not QSpice's, which QSpiceShadow
-  // keeps -- in [Colors]: each "#RRGGBB", "#AARRGGBB" (alpha first, as Qt
-  // reads it) or "none" (fully transparent). Read at startup; no dialog
-  // edits them yet -- the color preferences will (Robert, 2026-11-18).
-  //
-  //   AnchorMarkLine  the text anchor mark's outline (black)
-  //   AnchorMarkFill  ...and its fill (white)
+  // The text anchor mark's outline and fill: Part of each theme (see
+  //   themeEntries()), "none" being fully transparent.
   QColor anchorMarkLine() const noexcept { return anchorMarkLine_; }
   QColor anchorMarkFill() const noexcept { return anchorMarkFill_; }
 
@@ -271,6 +257,46 @@ public:
 
   static constexpr bool kDefaultBlendWithCanvas = true;
 
+  // Which simulator Run Simulation starts: QSPICE64.exe (64-bit math)
+  // when true, QSPICE80.exe (80-bit math) when false.  QSchEdit's own
+  // setting (Robert, 2026-12-23): QSpice's FastMath in the registry is
+  // not read.  [Simulation] FastMath.
+  bool fastMath() const noexcept { return fastMath_; }
+
+  static constexpr bool kDefaultFastMath = true;
+
+  // Themes (Robert, 2026-12-24): Which one the screen is drawn with --
+  // Light, Dark, or Follow Windows (the default).  [Display] ScreenTheme.
+  sch::app::themes::ScreenChoice screenThemeChoice() const;
+  sch::app::themes::Theme        screenTheme() const;
+
+  // The size given to new text and net labels, written into the file
+  // with each.  The same in every theme.  [Display] NewTextSize.
+  double newTextSize() const noexcept { return newTextSize_; }
+
+  static constexpr double kDefaultNewTextSize = 1.0;
+
+  // The user symbol folders, as QSpice's registry writes them (see
+  // sch::link::prefs::userSymbolDirectoriesText()).  The first time,
+  // QSpice's; from then on QSchEdit's own -- the two are not kept the
+  // same (Robert, 2026-12-24).  [Library] UserSymbolDirectories.
+  QString userSymbolDirectoriesText() const { return userSymbolDirs_; }
+  void    storeUserSymbolDirectoriesText(const QString &text);
+
+  // Every theme entry: The drawing's (themes::drawingEntries()), then
+  // QSchEdit's own -- the selection colors, Do Not Stuff, the text
+  // anchor mark, and the operating-point tooltip.
+  static QList<sch::app::themes::Entry>        themeEntries();
+  static const QList<sch::app::themes::Entry> &ownThemeEntries();
+
+  // A theme's values as QSchEdit_Themes.ini has them, shipped values
+  // for any missing.
+  static sch::app::themes::Values readTheme(sch::app::themes::Theme theme);
+
+  // QSchEdit's own entries of `values` taken into these settings: The
+  // selection colors and the rest.
+  void applyThemeValues(const sch::app::themes::Values &values);
+
   // Autogenerate Symbol's Exclude Comments, as last chosen: Comments in
   // the model text are left out of the symbol, as QSpice leaves them out.
   // [Files] ExcludeModelComments, written when the dialog is answered.
@@ -279,25 +305,61 @@ public:
 
   static constexpr bool kDefaultExcludeModelComments = false;
 
-  // The wheel zooms the other way: toward you to zoom in. [Zoom]
-  // ReverseMouseWheel. Missing from the file, it is taken from QSpice's
-  // ReverseMouseWheelSense -- see importQSpiceDefaults() -- and from then
-  // on is ours alone.
+  // The wheel zooms the other way: toward you to zoom in.
+  // QSchEdit_Input.ini [Mouse] ReverseMouseWheel. Missing from the file,
+  // it is taken from QSpice's ReverseMouseWheelSense -- see
+  // importQSpiceDefaults() -- and from then on is ours alone.
   bool reverseMouseWheel() const noexcept { return reverseMouseWheel_; }
 
   static constexpr bool kDefaultReverseMouseWheel = false;
+
+  // The rest of the mouse (step 2b; Robert, 2026-12-22), all in
+  // QSchEdit_Input.ini [Mouse].
+
+  // Which way a band is dragged to select everything it TOUCHES; the
+  // opposite way selects only what it encloses.  On screen, so the
+  // view's Y-flip doesn't enter into it.  InclusiveBandDirection: "Down"
+  // (the default, as before), "Up", "Left", or "Right".
+  enum class BandDirection { Down, Up, Left, Right };
+  BandDirection inclusiveBandDirection() const noexcept {
+    return inclusiveBand_;
+  }
+
+  // The wheel scrolls and Ctrl+wheel zooms, instead of the other way
+  // round.  WheelAction: "Zoom" (the default) or "Scroll".
+  bool wheelScrolls() const noexcept { return wheelScrolls_; }
+
+  // Shift+wheel scrolls sideways.  ShiftWheelPans, on by default.
+  bool shiftWheelPans() const noexcept { return shiftWheelPans_; }
+
+  // How much one wheel notch zooms, in percent.  ZoomStepPercent, 1 to
+  // 100; 15 as before.
+  double zoomStepPercent() const noexcept { return zoomStepPercent_; }
+
+  // The wheel zooms toward the pointer, or toward the window's center.
+  // ZoomToward: "Pointer" (the default) or "Center".
+  bool zoomAtPointer() const noexcept { return zoomAtPointer_; }
+
+  // A right-drag pans the view as a middle-drag does; a right-click
+  // without moving does what it always did.  RightDragPans, off by
+  // default.  See InteractController.
+  bool rightDragPans() const noexcept { return rightDragPans_; }
+
+  // How far the pointer moves, in pixels, before a press becomes a drag.
+  // DragThreshold: 0 (the default) is Windows' own setting, 1 to 50 a
+  // distance of one's own.  Used through QApplication::startDragDistance()
+  // -- see MainWin::applyDragThreshold().
+  int dragThreshold() const noexcept { return dragThreshold_; }
 
   // The remaining defaults, named so that ONE constant feeds both the
   // member's initial value and the "default:" note written into the
   // settings file. Two copies of a default drift apart eventually, and
   // the file would then document something untrue.
   static constexpr bool   kDefaultGridVisible         = false;
-  static constexpr bool   kDefaultSnapToGrid          = true;
-  static constexpr bool   kDefaultShowResistorOrient  = false;
+  static constexpr bool   kDefaultShowResistorOrient  = true;
   static constexpr double kDefaultJumperWidthPx       = 3.0;
   static constexpr double kDefaultJunctionLineWidths  = 10.0;
   static constexpr double kDefaultGridMinDevicePixels = 20.0;
-  static constexpr bool   kDefaultGridMajorLines      = false;
   static constexpr double kDefaultProbeTipFontScale   = 1.5;
   static constexpr double kDefaultProbeTipMovePixels  = 8.0;
   static constexpr double kDefaultProbeTipDelayMs     = 300.0;
@@ -362,22 +424,12 @@ public:
 
   static const QString kProbeTipAutoColor; // "auto"
 
-  // Whether the MAJOR grid is drawn as lines. False draws it as dots
-  // like the other two tiers, only larger and darker -- a dots-only
-  // grid, which some people find less busy behind a dense schematic.
-  bool gridMajorLines() const noexcept { return gridMajorLines_; }
-
-  void setGridMajorLines(bool on) noexcept { gridMajorLines_ = on; }
-
+  // Draws a small "+" beside pin 0 of every resistor, showing which way
+  // round it is.  QSpice has no such mark.  On by default (Robert,
+  // 2026-12-22).
   bool showResistorOrient() const noexcept { return showResistorOrient_; }
 
   void setShowResistorOrient(bool show) noexcept { showResistorOrient_ = show; }
-
-  bool snapToGridEnabled() const noexcept { return snapToGridEnabled_; }
-
-  void setSnapToGridEnabled(bool enabled) noexcept {
-    snapToGridEnabled_ = enabled;
-  }
 
   // On-screen gap (in device pixels) at which a grid tier -- the fixed
   // 10-unit dots, 100-unit dots or 1000-unit crosses -- disappears as
@@ -479,16 +531,17 @@ public:
 
   int maxRecentFiles() const noexcept { return maxRecentFiles_; }
 
-  // Where Save As starts for a document with no folder of the user's own
-  // yet: an untitled one, or a QSpice demo. [Files] DefaultSaveDir; "[]"
-  // (the default) is stockSaveDir(). Native separators. No dialog edits
-  // it yet.
-  const QString &defaultSaveDir() const noexcept { return defaultSaveDir_; }
+  // The Startup folder (Robert, 2026-12-21): Each new window's working
+  // folder, where its file dialogs start until it opens or saves a file
+  // elsewhere -- see MainWin::workingFolder.  [Files] StartupFolder; "[]"
+  // (the default) is stockStartupFolder().  Native separators.  See
+  // MainWin::startupFolder() for creating it.
+  const QString &startupFolder() const noexcept { return startupFolder_; }
 
-  // Documents\QSpice -- the folder QSpice itself offers for a new
-  // schematic. Documents is Windows' own, wherever it has been moved
-  // (OneDrive, say).
-  static QString stockSaveDir();
+  // Documents\QSchEdit\Projects, beside the Preferences folder -- one for
+  // Debug and Release builds alike.  Documents is Windows' own, wherever
+  // it has been moved (OneDrive, say).
+  static QString stockStartupFolder();
 
   QStringList recentFiles() const noexcept { return recentFiles_; }
 
@@ -531,22 +584,77 @@ protected:
   // writeMissingDefaults(), which makes it skip keys already present.
   void writeAll() const;
 
+  // Writes the catalog row for `section` and `key` alone, at once.
+  void storeSetting(const char *section, const char *key) const;
+
   // Cuts recentFiles_ to maxRecentFiles_.
   void trimRecentFiles();
 
 public:
   // The folder the program's own files live in -- beside the executable;
-  // two levels up in a Debug build (see the definition). What
-  // kExeFolderToken stands for.
+  // two levels up in a Debug build (SchApp's settings::programFolder()).
+  // What kExeFolderToken stands for.
   static QString programFolder();
 
-  // The settings file. Public so window layout -- which belongs to the
-  // window, not to Prefs -- is kept in the same file rather than a
-  // second one beside it.
-  static QString iniFilePath();
+  // QSchEdit's settings files, all in the Preferences folder (Robert,
+  // 2026-12-21).  Each has its own layout version -- see SchApp's
+  // SettingsFiles.h.
+  enum class SettingsFile {
+    Preferences, // QSchEdit.ini: What the Preferences dialogs edit
+    Input,       // QSchEdit_Input.ini: Shortcuts and mouse
+    State,       // QSchEdit_State.ini: Layout, recent files, last choices
+    Themes,      // QSchEdit_Themes.ini: Light, Dark, and Print
+    DllTools     // QSchEdit_DllTools.ini: Compilers and editors
+  };
 
-  // The help pages: QSchEdit_Help beside the settings file (Debug: in the
-  // project folder, as programFolder() says).
+  // "QSchEdit_Input.ini".
+  static QString fileName(SettingsFile file);
+
+  // Its name, Kind, and layout version for SchApp's SettingsFiles.
+  static sch::app::settings::FileSpec fileSpec(SettingsFile file);
+
+  // "QSchEdit 0.6.15": What a settings file's WrittenBy says.
+  static QString writtenBy();
+
+  // The file to open: In the Preferences folder, or a session copy when
+  // it isn't saved -- see SchApp's settings::path().
+  static QString filePath(SettingsFile file);
+
+  // The file in the Preferences folder, for messages.
+  static QString folderFilePath(SettingsFile file);
+
+  // Once at startup, before anything is read: The Preferences folder
+  // checked and each file's [File] section -- see settings::setUp().
+  // Empty, or why the folder can't be written.
+  static QString setUpFiles();
+
+  // One row of the settings catalog (step 1b; Robert, 2026-12-21): Where
+  // a single-value setting is kept and how (SchApp's SettingsCatalog.h),
+  // and how it is taken from and put into this object.  See catalog().
+  struct Setting {
+    SettingsFile                                   file;
+    sch::app::settings::Def                        def;
+    std::function<QVariant(const Prefs &)>         get;
+    std::function<void(Prefs &, const QVariant &)> set;
+  };
+
+  // Every single-value setting.  Made afresh on each call: Some defaults
+  // (the Startup folder) depend on where Documents is.
+  //
+  // A setting with no page is in the ini file only.  The colors are among
+  // them for now (Robert, 2026-12-22): The selection, Do Not Stuff, text
+  // anchor mark, and operating-point tooltip colors belong with the other
+  // color settings, to be shown there in step 4 (themes).  So is the new
+  // schematic's width.
+  static QList<Setting> catalog();
+
+  // Every setting, or those of one Preferences page (Setting::def.page),
+  // back to its default -- here only; nothing is written.  For the
+  // Preferences dialog's Reset buttons (step 2).
+  void resetAll();
+  void resetPage(const QString &page);
+
+  // The help pages: QSchEdit_Help in programFolder().
   static QString helpFolder();
 
 protected:
@@ -581,8 +689,6 @@ protected:
   qreal maxZoomScale_ = kDefaultMaxZoomScale;
 
   bool    gridVisible_        = kDefaultGridVisible;
-  qreal   gridSpacing_        = kMinimumGridSpacing;
-  bool    snapToGridEnabled_  = kDefaultSnapToGrid;
   bool    showResistorOrient_ = kDefaultShowResistorOrient;
   QColor  doNotStuffColor_    = kDefaultDoNotStuffColor;
   double  jumperWidthPx_      = kDefaultJumperWidthPx;
@@ -602,17 +708,27 @@ protected:
   bool    autoDeleteRawFiles_ = kDefaultAutoDeleteRawFiles;
   bool    convertToPng_       = kDefaultConvertToPng;
   bool    blendWithCanvas_    = kDefaultBlendWithCanvas;
+  bool          fastMath_             = kDefaultFastMath;
+  QString       screenTheme_          = QStringLiteral("FollowWindows");
+  double        newTextSize_          = kDefaultNewTextSize;
+  QString       userSymbolDirs_;
   bool    excludeModelComments_ = kDefaultExcludeModelComments;
   bool    reverseMouseWheel_  = kDefaultReverseMouseWheel;
+  BandDirection inclusiveBand_        = BandDirection::Down;
+  bool          wheelScrolls_         = false;
+  bool          shiftWheelPans_       = true;
+  double        zoomStepPercent_      = 15.0;
+  bool          zoomAtPointer_        = true;
+  bool          rightDragPans_        = false;
+  int           dragThreshold_        = 0;
   int     maxRecentFiles_     = kDefaultMaxRecentFiles;
-  QString defaultSaveDir_     = stockSaveDir();
+  QString startupFolder_        = stockStartupFolder();
 
   QList<BrowserFolder> browserFolders_ = stockBrowserFolders();
   QString              builtInsPath_   = kDefaultBuiltInsPath;
   QString              qInstallDirKey_ = kDefaultQInstallDirKey;
   QString              userTemplateDir_;
   qreal                gridMinDevicePixels_ = kDefaultGridMinDevicePixels;
-  bool                 gridMajorLines_      = kDefaultGridMajorLines;
 
   QStringList recentFiles_;
 };

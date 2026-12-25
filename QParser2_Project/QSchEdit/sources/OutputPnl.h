@@ -36,6 +36,9 @@ public:
   void appendLine(Console console, const QString &line);
 
   void clear(Console console);
+
+  // A console's whole text, for a diagnostic report.
+  QString text(Console console) const;
   void clearAll();
 
   // Brings that console's tab to the front.

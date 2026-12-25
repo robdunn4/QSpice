@@ -113,7 +113,8 @@ struct Files {
   QString dllPath; // absolute
 };
 
-// The settings file: <Program>_DllTools.ini beside the program's .ini.
+// The settings file to open: <Program>_DllTools.ini in the Preferences
+// folder, or its session copy when it isn't saved (Prefs::filePath()).
 QString settingsPath();
 
 // Writes the settings file, every built-in setup in it, if it does not

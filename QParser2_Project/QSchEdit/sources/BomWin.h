@@ -86,6 +86,10 @@ public:
     std::function<void()> showOwner;           // bring the schematic forward
     std::function<void()> hidden;              // the BOM was closed (hidden)
     QAction              *switchAct = nullptr; // Interactive BOM: its keys
+
+    // Where Save As starts for a schematic never saved: The window's
+    // working folder (Robert, 2026-12-21).  Unset: No folder.
+    std::function<QString()> untitledFolder;
   };
 
   explicit BomWin(const Hooks &hooks);
@@ -267,8 +271,11 @@ protected:
   // --- Output ---
 
   void copyTable();
-  // Save As: text or CSV, by the type chosen in the file dialog.
+  // Save As: text, CSV, or HTML, by the type chosen in the file dialog.
   void saveAs();
+
+  // The formats Save As writes.
+  enum class SaveFormat { Text, Csv, Html };
 
   // The columns written, in the header's order: the shown ones, or all.
   QList<int> outputCols(bool shownOnly) const;
@@ -280,6 +287,13 @@ protected:
   // Text: the table as shown, aligned. Copy and CSV: every column.
   QString tableAsText() const;
   QString tableAsSeparated(QChar separator) const;
+
+  // HTML: The table as shown, as text has it, under a heading that says
+  // what it is -- the schematic with its path, when, by what, how many
+  // parts, the filter, and changes not saved or not applied (Robert,
+  // 2026-12-20).  One self-contained page: It opens and prints in any
+  // browser.
+  QString tableAsHtml() const;
 
   // Beside the schematic: Amp_BOM.txt.
   QString suggestedPath(const QString &extension) const;
@@ -311,8 +325,8 @@ protected:
   QSet<int> hiddenCols; // hidden from the header's menu
 
   QString docName;
-  QString lastSavePath;       // Save As starts there next time
-  bool    savedAsCsv = false; // and with that type
+  QString    lastSavePath;                   // Save As starts there next time
+  SaveFormat savedFormat = SaveFormat::Text; // and with that type
 
   bool refreshQueued = false;
   bool filling       = false; // the model being filled

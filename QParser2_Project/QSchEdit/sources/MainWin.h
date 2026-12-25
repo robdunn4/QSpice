@@ -11,20 +11,25 @@
 #include <QPointer>
 #include <QStringList>
 
+#include <functional>
 #include <memory>
 
+#include <DiagReport.h>
+#include <ErrorDlg.h>
 #include <IpcMsg.h>
 #include <IpcViewer.h>
-#include <QSpicePrefsWatch.h>
 #include <SchItemRect.h>
 #include <SchRecordRules.h>
 
 #include "AppInstances.h"
+#include "Arrange.h"
 #include "ColorPrefsDlg.h"
 #include "InputPrefs.h"
 #include "OpPoint.h"
 #include "SchView.h"
 #include "ShortcutsDlg.h"
+
+#include <SpiceDirectives.h>
 
 namespace Ui {
 class MainWin;
@@ -112,6 +117,10 @@ public:
   // to the front instead.
   bool startWith(const AppInstances::StartArgs &args);
 
+  // The Preferences folder can't be written (`reason`; empty: it can):
+  // Said once while any QSchEdit is running, not in every window.
+  void reportSettingsProblem(const QString &reason);
+
 protected:
   // How many unsaved changes, as a sentence: "This file has 3 unsaved
   // changes." -- or no number where none is meaningful.
@@ -128,9 +137,26 @@ protected:
                                          UnsavedAsk     purpose);
 
   // The "records left out" notice -- after a load, and after a Revert that
-  // reads the file again.
-  void warnOmitted(const QString                                &fileName,
+  // reads the file again.  A copy of the file at `path` is kept for a
+  // report.
+  void warnOmitted(const QString                                &path,
                    const QList<sch::core::recordrules::Omitted> &omitted);
+
+  // A failure's message (ErrorDlg) over this window -- after the window
+  // is shown, if it is not yet (a file that failed from the command
+  // line).
+  void showFailure(const sch::app::errordlg::Message &message);
+
+  // Save Diagnostic Report... in a failure's message: The report, its
+  // save dialog in the folder of `failedPath` (the file that failed) or,
+  // if none, reportFolder().  `documentOff`: This window's document is
+  // not what failed (an open that failed), so it starts unchecked.
+  std::function<void()> reportAction(const QString &failedPath,
+                                     bool           documentOff);
+
+  // An open that failed: Logged, a copy kept, and the message -- in this
+  // window, which is left as it was (Robert, 2026-12-18).
+  void reportOpenFailure(const QString &path, const QString &error, int line);
 
   // Answers other instances' "is this file open here?" -- see
   // AppInstances -- and takes the simulator's and QPOST's messages --
@@ -166,6 +192,10 @@ protected:
   void endLiveForMenu(const QObject *watched);
   bool keepsLiveMode(const QAction *act) const;
   void closeEvent(QCloseEvent *event) override;
+
+  // A palette change -- light to dark or back -- redraws the painted
+  // toolbar icons.
+  void changeEvent(QEvent *event) override;
 
   // Files dropped from Explorer, opened as File > Open would -- see
   // openFiles(). Drops are accepted on the canvas ONLY, which decides
@@ -228,6 +258,22 @@ protected slots:
   void onTglTbars(bool visible);
   void onAbout();
 
+  // Help > Save Diagnostic Report... (Robert, 2026-12-17): What this
+  // window can put in a report -- see sch::app::report.
+  void                          onSaveDiagReport();
+
+  // Preferences > Preferences... (step 2a; Robert, 2026-12-21): The
+  // dialog, then the settings it saved used here and in the other
+  // windows -- see applyPrefsChanged().
+  void                          onPreferences();
+  QList<sch::app::report::Item> diagReportItems(bool documentOff = false) const;
+  void saveDiagReport(const QString &folder, bool documentOff);
+
+  // Where the report's save dialog starts (Robert, 2026-12-18): The
+  // document's folder; if it has none, that of the last file that failed
+  // to open here; if neither, the working folder (Robert, 2026-12-21).
+  QString reportFolder() const;
+
   // Help > QSchEdit Help, and F1 anywhere (SchApp's F1Filter, which also
   // takes it inside dialogs): the help page for `helpId` -- the context's
   // (contextId()) -- in the web browser. Pages by help ID: helpPage().
@@ -281,16 +327,16 @@ protected slots:
   // File > Export as SVG -- see SchPrint::exportSvg().
   void onExportSvg();
 
-  // Preferences > Printing Defaults and Headers/Footers: what Print
-  // opens with, saved to QSchEdit.ini -- the shared dialogs QSchView's
-  // Options menu opens (SchOutput; Robert, 2026-11-21). The Print dialog
-  // itself changes nothing permanently.
-  void onPrintDefaults();
-  void onHeaderFooter();
-
   // Edit > Copy Bitmap to Clipboard: what the view shows, as it would
   // print -- see SchViewBase::visibleImage().
   void onCopyBitmap();
+
+  // Edit > Align and Distribute (Arrange.h): The selected
+  // components in the active view, as one undo step.
+  void onArrange(arrange::Op op);
+
+  // The Arrange actions with their ops, for wiring, icons and enabling.
+  QList<QPair<QAction *, arrange::Op>> arrangeActs() const;
 
   // View > Hide Reference Designators, applied to the document shown --
   // when toggled, and when a document is put in the window. Not saved.
@@ -539,12 +585,13 @@ protected:
   void convertNewPictures(QList<QPair<QByteArray, QSize>> &pictures);
   void notePictureFixes(const sch::render::SchItemRect::PictureFixes &fixes);
 
-  // Tools > Convert BMP and TIFF Pictures to PNG: Enabled when the
-  // document has
-  // any (bmpPictureCount()); all of them in one undo step.
-  QAction *actConvertBmps = nullptr;
-  int      bmpPictureCount() const;
-  void     onConvertBmpPictures();
+  // Tools > Compress Images: Enabled when the document has any picture
+  // (pictureCount()).  Lists every one -- its size now and after -- with
+  // Compress and Remove SVG boxes, and on Compress changes the checked
+  // ones in one undo step; then says what it did (Robert, 2026-12-15).
+  QAction *actCompressImages = nullptr;
+  int      pictureCount() const;
+  void     onCompressImages();
 
   // Makes the new symbol document the one in `tempPath`, a file written
   // by openAsNewSymbol(), and deletes the file.  Unsaved, untitled.
@@ -612,10 +659,28 @@ protected:
   // > Compilers and Editors), saying so if it cannot.
   void openInTextEditor(const QString &path);
 
-  // Where Save As starts for a document that has no folder of the user's
-  // own yet -- an untitled one, or a demo: Prefs::defaultSaveDir(),
-  // created if it is missing. If it cannot be created, Documents.
-  QString saveStartDir() const;
+  // The Startup folder -- see Prefs::startupFolder().  Created if it is
+  // missing (Robert, 2026-12-21); if it can't be, the stock
+  // Documents\QSchEdit\Projects, and failing that Documents.
+  QString startupFolder() const;
+
+  // This window's working folder (Robert, 2026-12-21): Where dialogs
+  // offering a place for a NEW file start -- Save As for an untitled
+  // document, File > Open, exports of an untitled schematic, and the
+  // diagnostic report's last resort.  Not kept between sessions.
+  //   - At start: The Startup folder; the starting window's (-folder)
+  //     for a window started from another; then a file it starts with.
+  //   - Set by opening or saving a schematic or symbol here.  Not by a
+  //     demo, an export, or a text file sent to the editor.
+  // Files that belong to a saved schematic (PDF, SVG, BOM, C++ template)
+  // still go beside it.
+  QString workingFolder;
+
+  // workingFolder, or the Startup folder if it has gone since.
+  QString dialogFolder() const;
+
+  // After a schematic or symbol at `path` is opened or saved here.
+  void setWorkingFolderFrom(const QString &path);
 
   // Clears and repopulates menuOpenRecent from prefs.recentFiles() --
   // called once at startup (after prefs.load()) and again after every
@@ -800,25 +865,54 @@ protected:
   void             addOffMenuActs();
   QList<QAction *> orientActs() const;
 
-  // Preferences > Keyboard Shortcuts' rows for commands that are on no menu of
-  // the menu bar: the orientation commands above, and -- for `set`
-  // Symbol -- the symbol canvas menu's own.
-  QList<ShortcutsDlg::Command>
-  contextMenuCommands(Prefs::ShortcutSet set) const;
+  // Preferences > Keyboard Shortcuts' rows for commands on the canvas
+  // right-click menus: The orientation commands above and the symbol
+  // canvas menu's own.  Their keys are left for fillShortcutKeys().
+  QList<ShortcutsDlg::Command> contextMenuCommands() const;
+
+  // Each command's keys in both sets: Its override, else its default.
+  // Also whether each kind of document has it (schOnlyActs, symOnlyActs).
+  void fillShortcutKeys(QList<ShortcutsDlg::Command> &commands) const;
 
   // Preferences > Compilers and Editors: the editors and compiler
   // (DllToolsDlg), saved to the [Use] lines of the DLL tools' settings file.
   void onDllTools();
 
   // Preferences > Keyboard Shortcuts (ShortcutsDlg): every menu command's
-  // shortcut, changeable; each Apply put into effect, stored as
-  // overrides of the defaults ([Shortcuts] in the .ini -- Prefs), and
-  // announced to the other instances, which re-read them. One dialog at
-  // a time across the instances: if another has it open, that window is
+  // shortcuts in schematics and in symbols, changeable; each Apply put
+  // into effect, stored as overrides of the defaults ([SchematicShortcuts]
+  // and [SymbolShortcuts] in the Input file -- Prefs), and announced to
+  // the other instances, which re-read them.  One dialog at a time
+  // across the instances: If another has it open, that window is
   // brought forward instead.
   void onKeyboardShortcuts();
-  void applyShortcutChanges(Prefs::ShortcutSet                  set,
-                            const QList<ShortcutsDlg::Command> &commands);
+
+  // Keyboard Shortcuts, from the menu (`over` null: modeless) or from
+  // the Preferences dialog's Mouse and Keyboard page (`over`: That
+  // dialog, which is modal, so Keyboard Shortcuts is shown modal over it).
+  void openShortcutsDlg(QWidget *over);
+
+  // Every command with its keys in both sets, as Keyboard Shortcuts and
+  // the cheatsheet list them: The menus' commands, the right-click menus'
+  // own, then the component hotkeys and the view's own keys.
+  QList<ShortcutsDlg::Command> shortcutCommands() const;
+
+  // Help > Keyboard Cheatsheet (Robert, 2026-12-23): The shortcuts in
+  // effect, as a page (ShortcutsDlg::cheatsheetHtml()) written to
+  // %TEMP%\QSchEdit_Keyboard_Cheatsheet.html and opened in the browser.
+  void onKeyboardCheatsheet();
+
+  // The .options `options` sets more than once with different values
+  // (SpiceDirectives::conflicts()): Each listed on the Messages tab, and
+  // the one summary line returned for the Simulation tab or the netlist
+  // window.  Empty if there are none.
+  QString
+  reportOptionConflicts(const QList<sch::link::directives::Option> &options);
+
+  // Preferences > Open Preferences Folder: The folder the settings files
+  // are kept in (SchApp's settings::folder()), in Explorer.
+  void onOpenPrefsFolder();
+  void applyShortcutChanges(const QList<ShortcutsDlg::Command> &commands);
 
   // Every command's shortcuts again: its override, else its default --
   // after Prefs re-read them.
@@ -859,7 +953,7 @@ protected:
   // A new text window, unowned, remembered in textWins.
   TextViewWin *newTextWin();
 
-  // Preferences > Color Preferences (ColorPrefsDlg). One at a time across
+  // Preferences > Colors (ColorPrefsDlg). One at a time across
   // the instances: if another has it open, that one is brought forward.
   // While it is open this window is held: menus, toolbars (but for zoom,
   // and Abort during a run), panels and every shortcut but zoom and Abort
@@ -887,25 +981,19 @@ protected:
 
   QPointer<ColorPrefsDlg>               colorPrefsDlg;  // while open
   QList<QPair<QPointer<QWidget>, bool>> colorPrefsHeld; // to re-enable
-  bool qspiceCheckDeferred  = false; // a QSpice change, while it was open
-  bool qspiceReloadDeferred = false; // another window's change, likewise
+  bool prefsReloadDeferred = false; // another window's Preferences, while
+                                    // Themes was open
 
-  // QSchEdit's copies of the QSpice settings (QSpiceShadow). QSpice's
-  // [Preferences] key is watched; a change is acted on once QSpice has
-  // finished writing (a short quiet spell), and then only by ONE window
-  // -- the one that gets the lock -- which asks about any setting
-  // QSchEdit was following and tells the others to reload.
-  void startQSpiceWatch();
-  void checkQSpiceSettings();
+  // A theme's `values` applied to what is shown (Robert, 2026-12-24):
+  // The style everything draws with and QSchEdit's own colors, the
+  // schematic and the browser's preview remeasured and repainted, and the
+  // toolbar's shape icons redrawn.  Themes' live preview calls it with
+  // the values being edited.
+  void applyTheme(const sch::app::themes::Values &values);
 
-  // The copies now in use applied to what is shown: `names` are the
-  // settings whose copy changed. Drawing values restyle and remeasure
-  // the schematic and the browser's preview; the symbol folders reload
-  // the browser.
-  void applyQSpiceSettings(const QStringList &names);
-
-  sch::link::PrefsWatch qspiceWatch;
-  QTimer               *qspiceSettleTimer = nullptr;
+  // The user symbol folders, when Prefs has them different from those in
+  // use: Loaded, and the browser rebuilt.
+  void applyUserSymbolDirs();
 
   // The brief flash of a selected part's box -- see onHighlightPart().
   static constexpr int kPartMarkMs   = 600;
@@ -918,7 +1006,6 @@ protected:
 
   // The Debug menu (Debug builds only), hidden for a symbol.
   QAction              *debugMenuAct      = nullptr;
-  bool                  qspiceAsking      = false;
 
   // Each menu command's built-in shortcuts, by objectName: as MainWin.ui
   // and the code that adds commands set them, before any override.
@@ -970,21 +1057,51 @@ protected:
   // "untouched since startup" -- see canReuseWindow().
   bool windowUsed = false;
 
+  // The last file that failed to open in this window, for reportFolder().
+  QString lastFailedPath;
+
   // Panel flags are saved on toggle only between the end of
   // restoreLayout() and the start of closeEvent().
   bool panelSaveLive = false;
 
-  // The panel flags as the USER last set them -- read at restore, taken
-  // from the View actions only on a user change (onUserPanelChange). A
-  // dock Qt hides on its own is shown again while these say so.
+  // Which panels the window shows, as last chosen -- see panelFlags.
   struct PanelFlags {
     bool symBrowser = true;
     bool symProps   = true;
     bool statBar    = true;
     bool toolbars   = true;
   };
+
+  // The preferences read again and used: Colors and sizes the drawing
+  // takes from Prefs, the recent list's length, and a redraw.  This
+  // window's grid stays as View > Show Grid has it.  `announce`: Tell
+  // the other windows too (false when one of them told this one).
+  void applyPrefsChanged(bool announce);
+
+  // What the drawing can't read from Prefs itself, from `prefs` as it is
+  // now, and a redraw: After a reload, and for the Colors dialog's live
+  // preview of QSchEdit's own colors.
+  void applyPrefsToDrawing();
+
+  // Prefs::dragThreshold() into QApplication::startDragDistance(), which
+  // every press-or-drag decision reads -- or Windows' own distance back
+  // when it is 0.
+  void applyDragThreshold();
+
+  // The panels new windows start with, as saved in QSchEdit_State.ini,
+  // and saving them -- for the Preferences dialog's Startup page.
+  PanelFlags savedPanelFlags() const;
+  void       savePanelFlags(const PanelFlags &flags);
+
+  // The panel flags as the USER last set them -- read at restore, taken
+  // from the View actions only on a user change (onUserPanelChange). A
+  // dock Qt hides on its own is shown again while these say so.
   PanelFlags panelFlags;
   OutputPnl *outputPnl = nullptr;
+
+  // Help > Save Diagnostic Report... -- made in code, after the .ui's Help
+  // entries.
+  QAction *actDiagReport = nullptr;
 
   // The Output panel's height when shown: the user's last, saved.
   int outputHeight = 250;
@@ -1054,6 +1171,7 @@ protected:
 
   // -- Status bar ---------------------------------------------------------
   QLabel *cursorPosLbl      = nullptr;
+  QLabel *hoverInfoLbl      = nullptr; // what is under the pointer
   QLabel *capsLockLbl       = nullptr;
   QLabel *insertModeLbl     = nullptr;
   QTimer *capsLockPollTimer = nullptr;
@@ -1085,6 +1203,7 @@ protected:
   ComponentBar *compTbar     = nullptr;
   bool          compBarred   = false;
   bool          compBarShown = true;
+  bool          arrangeBarShown = true; // likewise, the Arrange toolbar
 
   // The symbol canvas's right-click menu: QSpice's symbol editor's.
   void onSymContextMenu(const QPoint &globalPos);

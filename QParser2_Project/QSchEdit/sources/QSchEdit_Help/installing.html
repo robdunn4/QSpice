@@ -24,13 +24,26 @@
 </ul>
 <h2>Installing from binaries</h2>
 <ol>
-<li>Make an empty folder for QSchEdit somewhere you can write to such as C:\Tools\QSchEdit. Avoid C:\Program Files: QSchEdit keeps its settings beside the program so the folder must be writable.</li>
+<li>Make an empty folder for QSchEdit such as C:\Tools\QSchEdit.</li>
 <li>Download the most current zip file from the binaries sub-folder of the QSchEdit project folder and extract it into your folder keeping the sub-folders as they are.</li>
 <li>Run QSchEdit.exe. Nothing else needs installing.</li>
 </ol>
-<p><b>Settings.</b> QSchEdit keeps its settings in .ini files in the folder with QSchEdit.exe: QSchEdit.ini and QSchEdit_DllTools.ini (the compilers and editors; see <a href="cblocks.html">C++ DLL Blocks</a>). They are written the first time QSchEdit starts. Deleting them resets QSchEdit to its defaults.</p>
-<p><b>Updating.</b> Extract the new zip file into a new empty folder. Then copy the .ini files from the old folder into it. Once the new version runs as it should, delete the old folder.</p>
+<p><b>Updating.</b> Extract the new zip file into a new empty folder. It uses the same settings as the old version. Once it runs as it should, delete the old folder.</p>
+<p><b>Updating from a version before 0.6.15.</b> Earlier versions kept their settings in .ini files beside QSchEdit.exe. QSchEdit now keeps them in Documents\QSchEdit\Preferences and doesn&rsquo;t use the old files:</p>
+<ul>
+<li><b>QSchEdit_DllTools.ini:</b> To keep the compiler and editor settings, copy it into Documents\QSchEdit\Preferences.</li>
+<li><b>QSchEdit.ini:</b> Its settings aren&rsquo;t carried over and QSchEdit starts with its defaults. Delete it or copy sections from it by hand into the new files. The shortcut sections go in QSchEdit_Input.ini. AddToSelectionModifiers, RemoveFromSelectionModifiers, and ReverseMouseWheel go in that file&rsquo;s [Mouse] section. The other sections go in QSchEdit.ini (see <a href="preferences.html#files">Where settings are kept</a>).</li>
+</ul>
 <p><b>Opening files from Explorer.</b> To open schematics and symbols from Explorer, right-click a .qsch or .qsym file; choose Open with &gt; Choose another app; and pick QSchEdit.exe.</p>
+<h2 id="files">Where files are kept</h2>
+<ul>
+<li><b>The QSchEdit folder:</b> QSchEdit.exe, Qt&rsquo;s files, the help, and the symbols that come with QSchEdit. QSchEdit only reads these. A new version replaces them. If you change the built-in components, keep your own copy of the Built_Ins folder (see <a href="placing.html#ownbuiltins">Keeping your changes</a>).</li>
+<li><b>Documents\QSchEdit\Preferences:</b> QSchEdit&rsquo;s settings files (see <a href="preferences.html#files">Where settings are kept</a>). Every version of QSchEdit uses this one folder. Each Windows user has their own. Preferences &gt; Open Preferences Folder opens it.</li>
+<li><b>Documents\QSchEdit\Projects:</b> The Startup folder unless you choose another, where each QSchEdit window starts working (see <a href="files.html#folder">The working folder</a>). QSchEdit creates it if it is missing. To use another folder, choose it on the General page of Preferences &gt; General Settings&hellip;. If that folder is missing, QSchEdit creates it. If it can&rsquo;t, QSchEdit uses Documents\QSchEdit\Projects.</li>
+<li><b>The diagnostic log:</b> In Windows&rsquo; temporary folder and deleted when QSchEdit closes (see <a href="diagnostics.html">Diagnostic Log and Reports</a>).</li>
+</ul>
+<p>If OneDrive keeps your Documents folder in step with other PCs, it does the same with QSchEdit&rsquo;s settings.</p>
+<p>QSchEdit must be able to write to its Preferences folder. If it can&rsquo;t, it says so when it starts. It then uses the settings already there or its defaults. Changes to them last only until it closes. Help &gt; About shows both folders.</p>
 <h2>Installing from sources</h2>
 <p>Building QSchEdit needs:</p>
 <ul>

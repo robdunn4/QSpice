@@ -21,6 +21,7 @@
 #include <SchStringDecode.h>
 
 #include "InputPrefs.h"
+#include "Version.h"
 
 #include <algorithm>
 
@@ -39,6 +40,7 @@ constexpr const char *kUseSection       = "use";
 constexpr const char *kCompilersSection = "compilers";
 constexpr const char *kEditorsSection   = "editors";
 constexpr const char *kTextEditorsSection = "texteditors";
+constexpr const char *kFileSection        = "file"; // SettingsFiles.h's
 constexpr const char *kNewSuffix          = ".New"; // "Name.New = ..."
 
 constexpr const char *kDefaultCompiler = kDmcCompiler;
@@ -121,6 +123,51 @@ QString keyLine(const char *key, const QString &value) {
 
 bool isKey(const QString &key, const char *name) {
   return key.compare(QLatin1String(name), Qt::CaseInsensitive) == 0;
+}
+
+// The [File] section -- see SchApp's SettingsFiles.h.  Written here
+// rather than by QSettings, which would drop the file's comments.
+QStringList fileSectionLines() {
+  const sch::app::settings::FileSpec spec =
+      Prefs::fileSpec(Prefs::SettingsFile::DllTools);
+  return {QStringLiteral("[File]"),
+          QStringLiteral("; What this file is, for later versions of %1.")
+              .arg(QLatin1String(Version::kProgramName)),
+          keyLine("Kind", spec.kind),
+          keyLine("Version", QString::number(spec.version)),
+          keyLine("WrittenBy", Prefs::writtenBy())};
+}
+
+// Keeps the [File] section's WrittenBy current, and adds the section to
+// a file from before versions -- before its first section, after the
+// comments at the top.
+void updateFileSection(QStringList &lines) {
+  int  firstSection = -1;
+  bool inFile       = false;
+  bool found        = false;
+  for (int i = 0; i < lines.size(); ++i) {
+    const QString line = lines.at(i).trimmed();
+    if (line.startsWith(QLatin1Char('[')) && line.endsWith(QLatin1Char(']'))) {
+      if (firstSection < 0) firstSection = i;
+      inFile = line.mid(1, line.size() - 2)
+                   .trimmed()
+                   .compare(QLatin1String("File"), Qt::CaseInsensitive) == 0;
+      if (inFile) found = true;
+      continue;
+    }
+    if (!inFile) continue;
+
+    const qsizetype eq = line.indexOf(QLatin1Char('='));
+    if (eq > 0 && isKey(line.left(eq).trimmed(), "WrittenBy"))
+      lines[i] = keyLine("WrittenBy", Prefs::writtenBy());
+  }
+  if (found) return;
+
+  QStringList section = fileSectionLines();
+  section.append(QString());
+  const int at =
+      firstSection < 0 ? static_cast<int>(lines.size()) : firstSection;
+  for (int i = 0; i < section.size(); ++i) lines.insert(at + i, section.at(i));
 }
 
 constexpr int kMinTimeoutSecs = 5;
@@ -298,9 +345,15 @@ QString defaultFileText() {
       "; MSVC  -- Visual Studio's C++ tools, 32-bit, static runtime\n"
       "; MinGW -- a 32-bit (i686) MinGW g++ on PATH\n");
 
-  text = text.arg(QFileInfo(Prefs::iniFilePath()).completeBaseName(),
+  text = text.arg(QLatin1String(Version::kProgramName),
                   QString::fromLatin1(kDefaultCompiler),
                   QString::fromLatin1(kQSpiceEditor), defaultOtherEditor());
+
+  // The [File] section first of the sections.
+  text.replace(QStringLiteral("\n[Use]\n"),
+               QStringLiteral("\n") +
+                   fileSectionLines().join(QLatin1Char('\n')) +
+                   QStringLiteral("\n\n[Use]\n"));
 
   for (const Setup &setup : builtInCompilers())
     text +=
@@ -718,10 +771,18 @@ const TextSetup *Settings::findTextEditor(const QString &name) const {
 }
 
 QString settingsPath() {
-  const QFileInfo ini(Prefs::iniFilePath());
-  return QDir(ini.absolutePath())
-      .filePath(ini.completeBaseName() + QStringLiteral("_DllTools.ini"));
+  return Prefs::filePath(Prefs::SettingsFile::DllTools);
 }
+
+namespace {
+
+// The file as messages name it: In the Preferences folder, even while a
+// session copy is used.
+QString shownPath() {
+  return native(Prefs::folderFilePath(Prefs::SettingsFile::DllTools));
+}
+
+} // namespace
 
 void writeIfMissing() {
   const QString path = settingsPath();
@@ -791,6 +852,9 @@ Settings load() {
     const QString key   = line.left(eq).trimmed();
     const QString value = line.mid(eq + 1).trimmed();
 
+    // What the file is -- read by SchApp's SettingsFiles, not here.
+    if (section == QLatin1String(kFileSection)) continue;
+
     if (section == QLatin1String(kCompilersSection)) {
       if (!value.isEmpty()) addOrReplace(settings.compilers, {key, value});
       continue;
@@ -808,8 +872,8 @@ Settings load() {
 
     if (section != QLatin1String(kUseSection)) {
       settings.problems.append(
-          QStringLiteral("line %1: outside [Use], [Compilers], [Editors] "
-                         "or [TextEditors]: %2")
+          QStringLiteral("line %1: outside [File], [Use], [Compilers], "
+                         "[Editors] or [TextEditors]: %2")
               .arg(i + 1)
               .arg(line));
       continue;
@@ -1034,6 +1098,8 @@ bool saveUse(const Settings &settings, QString &error) {
     lines.insert(at++, keyLine(value.key, value.value));
   }
 
+  updateFileSection(lines);
+
   const QString out = lines.join(eol) + eol;
 
   QByteArray outBytes;
@@ -1180,13 +1246,13 @@ bool compilerFor(const Settings &settings, const Files &files,
         QObject::tr(
             "The compiler \"%1\" chosen for files with no compiler mark has no "
             "setup under [Compilers] in\n\n%2")
-            .arg(compiler, native(settingsPath()));
+            .arg(compiler, shownPath());
   else
     error = QObject::tr(
                 "%1 is marked as written for the compiler \"%2\" (its \"%3\" "
                 "line), which has no setup under [Compilers] in\n\n%4")
                 .arg(QFileInfo(files.cppPath).fileName(), compiler,
-                     QString::fromLatin1(kCompilerTag), native(settingsPath()));
+                     QString::fromLatin1(kCompilerTag), shownPath());
   return false;
 }
 
@@ -1215,7 +1281,7 @@ bool openSource(const Settings &settings, const Files &files,
   if (setup == nullptr) {
     error =
         QObject::tr("The editor \"%1\" has no setup under [Editors] in\n\n%2")
-            .arg(editor, native(settingsPath()));
+            .arg(editor, shownPath());
     return false;
   }
 
@@ -1258,7 +1324,7 @@ const TextSetup *textSetup(const Settings &settings, const QString &editor,
 
   error = QObject::tr("The text editor \"%1\" has no setup under "
                       "[TextEditors] in\n\n%2")
-              .arg(editor, native(settingsPath()));
+              .arg(editor, shownPath());
   return nullptr;
 }
 
@@ -1271,7 +1337,7 @@ bool openTextFile(const Settings &settings, const QString &path,
   if (setup->open.isEmpty()) {
     error = QObject::tr("%1 has no command line that opens a file under "
                         "[TextEditors] in\n\n%2")
-                .arg(editorLabel(setup->name), native(settingsPath()));
+                .arg(editorLabel(setup->name), shownPath());
     return false;
   }
 
@@ -1322,7 +1388,7 @@ Result compile(QWidget *parent, const Settings &settings, const Files &files,
   if (setup == nullptr) {
     message = QObject::tr(
                   "The compiler \"%1\" has no setup under [Compilers] in\n\n%2")
-                  .arg(compiler, native(settingsPath()));
+                  .arg(compiler, shownPath());
     return Result::Failed;
   }
 
@@ -1413,7 +1479,7 @@ Result compile(QWidget *parent, const Settings &settings, const Files &files,
                   "stopped (TimeoutSecs in %3).")
                   .arg(srcName)
                   .arg(settings.timeoutSecs)
-                  .arg(QFileInfo(settingsPath()).fileName());
+                  .arg(Prefs::fileName(Prefs::SettingsFile::DllTools));
     return Result::Failed;
   }
 

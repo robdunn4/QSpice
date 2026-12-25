@@ -49,6 +49,7 @@
   <ItemGroup>
     <ClInclude Include="AddRemElemsCmd.h" />
     <ClInclude Include="AppInstances.h" />
+    <ClInclude Include="Arrange.h" />
     <ClInclude Include="AutoSymbol.h" />
     <ClInclude Include="AutoSymbolDlg.h" />
     <ClInclude Include="BomWin.h" />
@@ -59,6 +60,7 @@
     <ClInclude Include="LookupMergeCmd.h" />
     <ClInclude Include="ModelText.h" />
     <ClInclude Include="NewFileDlg.h" />
+    <ClInclude Include="PrefsDlg.h" />
     <ClInclude Include="SchLookup.h" />
     <ClInclude Include="SymPinOverlap.h" />
     <ClInclude Include="ViewNotice.h" />
@@ -92,7 +94,6 @@
     <ClInclude Include="PlaceIcons.h" />
     <ClInclude Include="PortTypeMenu.h" />
     <ClInclude Include="PropMenu.h" />
-    <ClInclude Include="QSpiceShadow.h" />
     <ClInclude Include="RemovePinCmd.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="RevertCmd.h" />
@@ -153,6 +154,7 @@
   <ItemGroup>
     <ClCompile Include="AddRemElemsCmd.cpp" />
     <ClCompile Include="AppInstances.cpp" />
+    <ClCompile Include="Arrange.cpp" />
     <ClCompile Include="AutoSymbol.cpp" />
     <ClCompile Include="AutoSymbolDlg.cpp" />
     <ClCompile Include="BomWin.cpp" />
@@ -186,6 +188,7 @@
     <ClCompile Include="NetHighlight.cpp" />
     <ClCompile Include="NetlistDeps.cpp" />
     <ClCompile Include="NewFileDlg.cpp" />
+    <ClCompile Include="PrefsDlg.cpp" />
     <ClCompile Include="OpPoint.cpp" />
     <ClCompile Include="OutputPnl.cpp" />
     <ClCompile Include="PaneTitleBar.cpp" />
@@ -195,7 +198,6 @@
     <ClCompile Include="PlaceIcons.cpp" />
     <ClCompile Include="PortTypeMenu.cpp" />
     <ClCompile Include="PropMenu.cpp" />
-    <ClCompile Include="QSpiceShadow.cpp" />
     <ClCompile Include="RemovePinCmd.cpp" />
     <ClCompile Include="RevertCmd.cpp" />
     <ClCompile Include="SchBuiltIns.cpp" />

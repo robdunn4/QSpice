@@ -5,13 +5,14 @@
 #include <QStringList>
 #include <QWidget>
 
-#include "DlgHelp.h"
+#include <ErrorDlg.h>
 
 namespace SchOmittedDlg {
 
 void warn(QWidget *parent, const QString &title, const QString &intro,
           const QList<sch::core::recordrules::Omitted> &omitted,
-          const QString                                &outro) {
+          const QString &outro, const QString &kept,
+          const std::function<void()> &report) {
   if (omitted.isEmpty()) return;
 
   QString text = intro + QStringLiteral("\n\n");
@@ -24,10 +25,16 @@ void warn(QWidget *parent, const QString &title, const QString &intro,
     details << QStringLiteral("%1 %2:\n    %3")
                    .arg(one.kind, one.where, one.record);
 
-  QMessageBox box(QMessageBox::Warning, title, text, QMessageBox::Ok, parent);
-  box.setDetailedText(details.join(QLatin1Char('\n')));
-  dlghelp::setHelpId(&box, QStringLiteral("lib.omitted")); // F1 only
-  box.exec();
+  sch::app::errordlg::Message message;
+  message.kind         = sch::app::errordlg::Kind::Warning;
+  message.title        = title;
+  message.text         = text.trimmed();
+  message.detailsIntro = QObject::tr("Every record left out:");
+  message.details      = details.join(QLatin1Char('\n'));
+  message.kept         = kept;
+  message.report       = report;
+  message.helpId       = QStringLiteral("file.parse");
+  sch::app::errordlg::show(parent, message);
 }
 
 void warnLibraryNotes(QWidget *parent) {

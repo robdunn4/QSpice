@@ -19,22 +19,31 @@
 <li><b>ASCII file:</b> Starts the editor for text files chosen in Preferences &gt; Compilers and Editors with a new, empty document. From then on, the document is the editor&rsquo;s: Save it from the editor. Windows 11 Notepad starts with its last session unless its own &ldquo;When Notepad starts&rdquo; setting opens a new window.</li>
 </ul>
 <h2>Opening files</h2>
-<p>File &gt; Open opens one or more files. The extension decides how each one opens:</p>
+<p>File &gt; Open opens one or more files, starting in the window&rsquo;s working folder (see below). The extension decides how each one opens:</p>
 <ul>
 <li><b>.qsch and .qsym:</b> In QSchEdit, each in its own window.</li>
 <li><b>.txt, .cir, .net, .lib, .sp, .spice, .inc, .mod, and .sub:</b> In the editor for text files chosen in Preferences &gt; Compilers and Editors.</li>
 <li><b>Anything else:</b> QSchEdit says it cannot open the file.</li>
 </ul>
 <p>Schematics and symbols can also be dragged from File Explorer onto the canvas. Pictures and files of SPICE model text are placed instead of opened (see <a href="clipboard.html">Copy, Paste, and Drop</a>).</p>
+<p><b>A file QSchEdit won&rsquo;t open.</b> QSchEdit reads schematics and symbols more strictly than QSpice does. It may refuse a file QSpice opens or open it with some records left out (see <a href="parsing.html">Parsing Schematics, Symbols, and Clipboard Data</a>).</p>
 <p><b>A file already open.</b> If a file is already open in another QSchEdit window, QSchEdit asks whether to bring that window to the front or open another copy. When several files are being opened, Apply to all gives the same answer for the rest.</p>
 <p><b>Open Recent.</b> File &gt; Open Recent lists the files opened or saved lately. Every QSchEdit window shares the list.</p>
 <p><b>Open Demo.</b> File &gt; Open Demo opens one of QSpice&rsquo;s example schematics. Its first Save is a Save As so QSpice&rsquo;s own copy is never changed; it joins Open Recent once it is saved.</p>
 <h2>Saving</h2>
 <ul>
-<li><b>File &gt; Save:</b> Writes the file. An untitled file asks for a name and folder the first time.</li>
+<li><b>File &gt; Save:</b> Writes the file. An untitled file asks for a name and folder the first time, starting in the window&rsquo;s working folder.</li>
 <li><b>File &gt; Save As:</b> Saves the file under a new name or in another folder.</li>
 </ul>
 <p>An asterisk after the file&rsquo;s name in the title bar means there are changes not yet saved. Closing a window with unsaved changes asks whether to save them and says how many there are.</p>
+<h2 id="folder">The working folder</h2>
+<p>Each QSchEdit window has a working folder. Where QSchEdit offers a place for a new file, it starts there: File &gt; Open; Save As for an untitled file; and Print to PDF, Export as SVG, and the BOM&rsquo;s Save As for an untitled schematic.</p>
+<ul>
+<li><b>When a window starts,</b> its working folder is the Startup folder, chosen on the General page of Preferences &gt; General Settings&hellip; (see <a href="preferences.html#dialog">Preferences</a>). A window started from another window takes that window&rsquo;s working folder. A window started with a file takes the file&rsquo;s folder.</li>
+<li><b>Opening or saving</b> a schematic or symbol makes its folder the working folder. Exports and Open Demo don&rsquo;t change it. Neither does a text file sent to the text editor.</li>
+<li><b>Files that belong to a saved schematic</b> are offered beside it whatever the working folder: Its PDF, its SVG, the BOM&rsquo;s Save As, and C++ templates for its DLL blocks.</li>
+</ul>
+<p>The working folder is not kept when QSchEdit closes. The next window starts in the Startup folder again.</p>
 <h2>Revert</h2>
 <p>File &gt; Revert asks first and then returns to the file as it was last opened or saved. Edit &gt; Undo takes a Revert back.</p>
 <h2>Open in Explorer</h2>

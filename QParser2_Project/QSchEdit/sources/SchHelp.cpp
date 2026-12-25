@@ -1,6 +1,6 @@
 #include "SchHelp.h"
 
-#include <QFileInfo>
+#include <QDir>
 #include <QMessageBox>
 #include <QObject>
 
@@ -13,16 +13,17 @@ namespace {
 
 constexpr const char *kIndexName = "QSpiceHelpNdx.ini";
 
-// The overrides file sits beside our settings file -- see
-// sch::link::help::loadOverrides(). Read once, on first use.
+// The overrides file is shipped data in the program folder, not a
+// setting -- see sch::link::help::loadOverrides(). Read once, on first
+// use.
 void ensureOverrides() {
   static bool read = false;
   if (read) return;
 
   read = true;
 
-  const QString path = QFileInfo(Prefs::iniFilePath()).absolutePath() +
-                       QLatin1Char('/') + QLatin1String(kIndexName);
+  const QString path =
+      QDir(Prefs::programFolder()).filePath(QLatin1String(kIndexName));
   sch::link::help::loadOverrides(path);
 }
 
@@ -30,7 +31,7 @@ bool display(QWidget *parent, const QString &pageName) {
   const QString error = sch::link::help::show(pageName);
   if (error.isEmpty()) return true;
 
-  QMessageBox::warning(parent, QObject::tr("QSpice Help"), error);
+  QMessageBox::critical(parent, QObject::tr("QSpice Help"), error);
   return false;
 }
 
@@ -47,7 +48,7 @@ bool search(QWidget *parent, const QString &query) {
   const QString error = sch::link::help::search(query);
   if (error.isEmpty()) return true;
 
-  QMessageBox::warning(parent, QObject::tr("QSpice Help"), error);
+  QMessageBox::critical(parent, QObject::tr("QSpice Help"), error);
   return false;
 }
 

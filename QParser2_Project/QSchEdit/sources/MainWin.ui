@@ -71,7 +71,29 @@
     <addaction name="actPaste"/>
     <addaction name="actCopyBitmap"/>
     <addaction name="separator"/>
+    <addaction name="menuAlign"/>
+    <addaction name="menuDistribute"/>
+    <addaction name="separator"/>
     <addaction name="actSymOverlapPins"/>
+    <widget class="QMenu" name="menuAlign">
+     <property name="title">
+      <string>&amp;Align</string>
+     </property>
+     <addaction name="actAlignLeft"/>
+     <addaction name="actAlignCenter"/>
+     <addaction name="actAlignRight"/>
+     <addaction name="separator"/>
+     <addaction name="actAlignTop"/>
+     <addaction name="actAlignMiddle"/>
+     <addaction name="actAlignBottom"/>
+    </widget>
+    <widget class="QMenu" name="menuDistribute">
+     <property name="title">
+      <string>&amp;Distribute</string>
+     </property>
+     <addaction name="actDistributeH"/>
+     <addaction name="actDistributeV"/>
+    </widget>
     <widget class="QMenu" name="menuDrawGraphicalAnnot">
      <property name="title">
       <string>Add &amp;Graphical Annotation</string>
@@ -98,6 +120,8 @@
     <addaction name="actViewSymIpBrwsr"/>
     <addaction name="actViewSymProps"/>
     <addaction name="actViewOutput"/>
+    <addaction name="actViewStatBar"/>
+    <addaction name="actViewTbar"/>
     <addaction name="separator"/>
     <addaction name="actZoomToFit"/>
     <addaction name="actZoomIn"/>
@@ -109,8 +133,6 @@
     <addaction name="actSuspendOp"/>
     <addaction name="separator"/>
     <addaction name="actReopenWaveformViewer"/>
-    <addaction name="actViewStatBar"/>
-    <addaction name="actViewTbar"/>
     <addaction name="separator"/>
     <addaction name="actViewRawAttrs"/>
     <addaction name="actViewNetlist"/>
@@ -134,35 +156,12 @@
      <addaction name="actSoundScope"/>
      <addaction name="actSoundToneGen"/>
     </widget>
-    <widget class="QMenu" name="menuTestGear">
-     <property name="title">
-      <string>&amp;Test Gear (QSpice)</string>
-     </property>
-     <widget class="QMenu" name="menuTestGearChannels">
-      <property name="title">
-       <string>C&amp;hannels</string>
-      </property>
-      <addaction name="actAcquiredChannels"/>
-      <addaction name="actChannel1"/>
-      <addaction name="actChannel2"/>
-      <addaction name="actChannel3"/>
-      <addaction name="actChannel4"/>
-     </widget>
-     <addaction name="actSetVisaString"/>
-     <addaction name="actScanUsbDevices"/>
-     <addaction name="separator"/>
-     <addaction name="actAcquireOscillogram"/>
-     <addaction name="menuTestGearChannels"/>
-     <addaction name="separator"/>
-     <addaction name="actAutoComponent"/>
-     <addaction name="actAcquireVnaSweep"/>
-    </widget>
     <addaction name="actInteractiveBom"/>
     <addaction name="actRenumberRefs"/>
     <addaction name="separator"/>
     <addaction name="menuModelGen"/>
     <addaction name="menuSoundCard"/>
-    <addaction name="menuTestGear"/>
+    <addaction name="actTestGear"/>
    </widget>
    <widget class="QMenu" name="menuPrefs">
     <property name="title">
@@ -170,12 +169,10 @@
     </property>
     <addaction name="actPrefs"/>
     <addaction name="actColorPrefs"/>
-    <addaction name="separator"/>
-    <addaction name="actPrintDefaults"/>
-    <addaction name="actHeaderFooter"/>
-    <addaction name="separator"/>
     <addaction name="actDllTools"/>
     <addaction name="actKeyboardShortcuts"/>
+    <addaction name="separator"/>
+    <addaction name="actOpenPrefsFolder"/>
    </widget>
    <widget class="QMenu" name="menuHelp">
     <property name="title">
@@ -185,6 +182,7 @@
     <addaction name="separator"/>
     <addaction name="actHelpDoc"/>
     <addaction name="actQSpiceHelp"/>
+    <addaction name="actKeyboardCheatsheet"/>
    </widget>
    <addaction name="menuFile"/>
    <addaction name="menuEdit"/>
@@ -238,6 +236,26 @@
    <addaction name="actCopy"/>
    <addaction name="actPaste"/>
    <addaction name="actCopyBitmap"/>
+  </widget>
+  <widget class="QToolBar" name="arrangeTbar">
+   <property name="windowTitle">
+    <string>Arrange</string>
+   </property>
+   <attribute name="toolBarArea">
+    <enum>TopToolBarArea</enum>
+   </attribute>
+   <attribute name="toolBarBreak">
+    <bool>false</bool>
+   </attribute>
+   <addaction name="actAlignLeft"/>
+   <addaction name="actAlignCenter"/>
+   <addaction name="actAlignRight"/>
+   <addaction name="actAlignTop"/>
+   <addaction name="actAlignMiddle"/>
+   <addaction name="actAlignBottom"/>
+   <addaction name="separator"/>
+   <addaction name="actDistributeH"/>
+   <addaction name="actDistributeV"/>
   </widget>
   <widget class="QToolBar" name="viewTbar">
    <property name="windowTitle">
@@ -590,6 +608,126 @@
     <string>Add a ground symbol</string>
    </property>
   </action>
+  <action name="actAlignLeft">
+   <property name="enabled">
+    <bool>false</bool>
+   </property>
+   <property name="text">
+    <string>&amp;Left</string>
+   </property>
+   <property name="toolTip">
+    <string>Align left edges</string>
+   </property>
+   <property name="statusTip">
+    <string>Align left edges</string>
+   </property>
+  </action>
+  <action name="actAlignCenter">
+   <property name="enabled">
+    <bool>false</bool>
+   </property>
+   <property name="text">
+    <string>&amp;Center</string>
+   </property>
+   <property name="toolTip">
+    <string>Align centers on a vertical line</string>
+   </property>
+   <property name="statusTip">
+    <string>Align centers on a vertical line</string>
+   </property>
+  </action>
+  <action name="actAlignRight">
+   <property name="enabled">
+    <bool>false</bool>
+   </property>
+   <property name="text">
+    <string>&amp;Right</string>
+   </property>
+   <property name="toolTip">
+    <string>Align right edges</string>
+   </property>
+   <property name="statusTip">
+    <string>Align right edges</string>
+   </property>
+  </action>
+  <action name="actAlignTop">
+   <property name="enabled">
+    <bool>false</bool>
+   </property>
+   <property name="text">
+    <string>&amp;Top</string>
+   </property>
+   <property name="toolTip">
+    <string>Align top edges</string>
+   </property>
+   <property name="statusTip">
+    <string>Align top edges</string>
+   </property>
+  </action>
+  <action name="actAlignMiddle">
+   <property name="enabled">
+    <bool>false</bool>
+   </property>
+   <property name="text">
+    <string>&amp;Middle</string>
+   </property>
+   <property name="toolTip">
+    <string>Align centers on a horizontal line</string>
+   </property>
+   <property name="statusTip">
+    <string>Align centers on a horizontal line</string>
+   </property>
+  </action>
+  <action name="actAlignBottom">
+   <property name="enabled">
+    <bool>false</bool>
+   </property>
+   <property name="text">
+    <string>&amp;Bottom</string>
+   </property>
+   <property name="toolTip">
+    <string>Align bottom edges</string>
+   </property>
+   <property name="statusTip">
+    <string>Align bottom edges</string>
+   </property>
+  </action>
+  <action name="actDistributeH">
+   <property name="enabled">
+    <bool>false</bool>
+   </property>
+   <property name="text">
+    <string>&amp;Horizontally</string>
+   </property>
+   <property name="toolTip">
+    <string>Distribute horizontally in top-to-bottom order</string>
+   </property>
+   <property name="statusTip">
+    <string>Distribute horizontally in top-to-bottom order</string>
+   </property>
+  </action>
+  <action name="actDistributeV">
+   <property name="enabled">
+    <bool>false</bool>
+   </property>
+   <property name="text">
+    <string>&amp;Vertically</string>
+   </property>
+   <property name="toolTip">
+    <string>Distribute vertically in left-to-right order</string>
+   </property>
+   <property name="statusTip">
+    <string>Distribute vertically in left-to-right order</string>
+   </property>
+  </action>
+  <action name="actKeyboardCheatsheet">
+   <property name="text">
+    <string>&amp;Keyboard Cheatsheet</string>
+   </property>
+   <property name="statusTip">
+    <string>Show the keyboard shortcuts in your browser</string>
+   </property>
+  </action>
   <action name="actQSpiceHelp">
    <property name="text">
     <string>&amp;QSpice Help</string>
@@ -638,78 +776,9 @@
    </property>
   </action>
 
-  <action name="actSetVisaString">
+  <action name="actTestGear">
    <property name="text">
-    <string>Set &amp;VISA Resource String</string>
-   </property>
-  </action>
-
-  <action name="actScanUsbDevices">
-   <property name="text">
-    <string>S&amp;can Attached USB Devices</string>
-   </property>
-  </action>
-
-  <action name="actAcquireOscillogram">
-   <property name="text">
-    <string>Acquire &amp;Oscillogram</string>
-   </property>
-  </action>
-
-  <action name="actAutoComponent">
-   <property name="text">
-    <string>&amp;Auto Component</string>
-   </property>
-  </action>
-
-  <action name="actAcquireVnaSweep">
-   <property name="text">
-    <string>Acquire V&amp;NA sweep</string>
-   </property>
-  </action>
-
-  <action name="actAcquiredChannels">
-   <property name="text">
-    <string>Acquired Channels</string>
-   </property>
-   <property name="enabled">
-    <bool>false</bool>
-   </property>
-  </action>
-
-  <action name="actChannel1">
-   <property name="text">
-    <string>Channel 1</string>
-   </property>
-   <property name="checkable">
-    <bool>true</bool>
-   </property>
-  </action>
-
-  <action name="actChannel2">
-   <property name="text">
-    <string>Channel 2</string>
-   </property>
-   <property name="checkable">
-    <bool>true</bool>
-   </property>
-  </action>
-
-  <action name="actChannel3">
-   <property name="text">
-    <string>Channel 3</string>
-   </property>
-   <property name="checkable">
-    <bool>true</bool>
-   </property>
-  </action>
-
-  <action name="actChannel4">
-   <property name="text">
-    <string>Channel 4</string>
-   </property>
-   <property name="checkable">
-    <bool>true</bool>
+    <string>&amp;Test Gear (QSpice)</string>
    </property>
   </action>
 
@@ -925,7 +994,7 @@
     <iconset theme="preferences-system"/>
    </property>
    <property name="text">
-    <string>&amp;Preferences...</string>
+    <string>&amp;General Settings...</string>
    </property>
   </action>
   <action name="actColorPrefs">
@@ -933,20 +1002,27 @@
     <iconset theme="preferences-desktop-color"/>
    </property>
    <property name="text">
-    <string>&amp;Color Preferences...</string>
+    <string>&amp;Themes...</string>
+   </property>
+   <property name="toolTip">
+    <string>Edit the Light, Dark, and Print themes</string>
    </property>
   </action>
-  <action name="actPrintDefaults">
+  <action name="actOpenPrefsFolder">
    <property name="text">
-    <string>Printing &amp;Defaults...</string>
+    <string>Open Preferences &amp;Folder</string>
    </property>
-  </action>
-  <action name="actHeaderFooter">
-   <property name="text">
-    <string>&amp;Headers/Footers...</string>
+   <property name="toolTip">
+    <string>Open the preferences folder in Explorer</string>
+   </property>
+   <property name="statusTip">
+    <string>Open the preferences folder in Explorer</string>
    </property>
   </action>
   <action name="actDllTools">
+   <property name="icon">
+    <iconset theme="applications-development"/>
+   </property>
    <property name="text">
     <string>Co&amp;mpilers and Editors...</string>
    </property>
@@ -955,6 +1031,9 @@
    </property>
   </action>
   <action name="actKeyboardShortcuts">
+   <property name="icon">
+    <iconset theme="input-keyboard"/>
+   </property>
    <property name="text">
     <string>&amp;Keyboard Shortcuts...</string>
    </property>

@@ -1,5 +1,7 @@
 #include "ToolIcons.h"
 
+#include "Arrange.h"
+
 #include <QFont>
 #include <QFontMetricsF>
 #include <QPainter>
@@ -158,6 +160,78 @@ QPixmap shapeButton(Shape shape, int size, const QColor &color) {
   }
   }
 
+  return pixmap;
+}
+
+QPixmap arrangeButton(arrange::Op op, int size, const QColor &line, bool dark) {
+  QPixmap  pixmap = canvas(size);
+  QPainter painter(&pixmap);
+  painter.setRenderHint(QPainter::Antialiasing);
+
+  // Drawn on a 24-unit square, scaled to the icon.
+  painter.scale(size / 24.0, size / 24.0);
+
+  const QColor box  = dark ? QColor(110, 160, 230) : QColor(74, 127, 193);
+  const auto   rect = [&painter, &box](double x, double y, double w, double h) {
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(box);
+    painter.drawRoundedRect(QRectF(x, y, w, h), 1.0, 1.0);
+  };
+  const auto stroke = [&painter, &line](double x1, double y1, double x2,
+                                        double y2, bool dashed) {
+    QPen pen(line, 1.5);
+    if (dashed) pen.setDashPattern({1.4, 1.0});
+    painter.setPen(pen);
+    painter.drawLine(QPointF(x1, y1), QPointF(x2, y2));
+  };
+
+  using arrange::Op;
+  switch (op) {
+  case Op::Left:
+    stroke(3, 2, 3, 22, false);
+    rect(4, 5, 14, 5);
+    rect(4, 14, 9, 5);
+    break;
+  case Op::Center:
+    stroke(12, 2, 12, 22, true);
+    rect(4, 5, 16, 5);
+    rect(7, 14, 10, 5);
+    break;
+  case Op::Right:
+    stroke(21, 2, 21, 22, false);
+    rect(6, 5, 14, 5);
+    rect(11, 14, 9, 5);
+    break;
+  case Op::Top:
+    stroke(2, 3, 22, 3, false);
+    rect(5, 4, 5, 14);
+    rect(14, 4, 5, 9);
+    break;
+  case Op::Middle:
+    stroke(2, 12, 22, 12, true);
+    rect(5, 4, 5, 16);
+    rect(14, 7, 5, 10);
+    break;
+  case Op::Bottom:
+    stroke(2, 21, 22, 21, false);
+    rect(5, 6, 5, 14);
+    rect(14, 11, 5, 9);
+    break;
+  case Op::DistributeHorizontally:
+    stroke(2, 2, 2, 22, false);
+    stroke(22, 2, 22, 22, false);
+    rect(3.5, 7, 4, 10);
+    rect(10, 5, 4, 14);
+    rect(16.5, 8, 4, 8);
+    break;
+  case Op::DistributeVertically:
+    stroke(2, 2, 22, 2, false);
+    stroke(2, 22, 22, 22, false);
+    rect(7, 3.5, 10, 4);
+    rect(5, 10, 14, 4);
+    rect(8, 16.5, 8, 4);
+    break;
+  }
   return pixmap;
 }
 

@@ -58,7 +58,12 @@ public:
   // to 0x0B) draws the picture.  Below them, the picture's size, Image...
   // and Reset Size -- see setPicture().  Choosing a color option turns
   // the picture off; its data stays, and Picture brings it back.
-  enum class Field { Line, Text, Fill, Picture };
+  //
+  // SETTING: A color in Preferences > Colors (Robert, 2026-12-24) --
+  // default-or-custom as for a line, with no words about objects; Default
+  // Color is the setting's default, and Help opens the Colors page.  See
+  // chooseSetting().
+  enum class Field { Line, Text, Fill, Picture, Setting };
 
   // `typeDefault` is the color this element would draw in with mode
   // 0x01 -- it differs by element (symbol line work, text inside a
@@ -93,6 +98,16 @@ public:
   // if canceled.
   static bool choose(QWidget *parent, Field field, int current,
                      const QColor &typeDefault, int &chosen, int count = 1);
+
+  // A Preferences color: The dialog titled `title`, starting from
+  // `current` -- or from Default Color if `atDefault`.  On OK, either
+  // `toDefault` is set, or `chosen` is the custom color.  `defaultColor`
+  // may be invalid (a default of "none", say): Default Color then shows
+  // no swatch.  False if canceled.
+  static bool chooseSetting(QWidget *parent, const QString &title,
+                            const QColor &current, bool atDefault,
+                            const QColor &defaultColor, QColor &chosen,
+                            bool &toDefault);
 
   // Every open color dialog re-reads Recent from the .ini -- another
   // QSchEdit saved a color to it (AppInstances::RecentColorsChanged).

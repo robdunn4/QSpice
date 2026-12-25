@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parsing Schematics, Symbols, and Clipboard Data - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Parsing Schematics, Symbols, and Clipboard Data</h1>
+<p>Schematic (.qsch) and symbol (.qsym) files are text: One record per line, each between &laquo; and &raquo;. Copying in QSpice or QSchEdit puts the same records on the clipboard. Reading them is called parsing. QSchEdit parses more strictly than QSpice appears to. It may therefore report a problem with a file or a paste that QSpice accepts without a word. This page explains the difference and what to do about it.</p>
+<h2 id="qspice">How QSpice appears to read files</h2>
+<p>Testing suggests that QSpice uses a loose parsing model: When part of a file isn&rsquo;t quite right, it appears to correct it silently as it reads it. The corrected version is what you see. Nothing tells you that this happened.</p>
+<p>The only sign seems to be this: If you open such a file and close it again straight away, QSpice asks whether to save it. That looks odd. You changed nothing, and the title bar has no asterisk to show the file was modified. Saving it in QSpice appears to write the corrected version.</p>
+<h2 id="qschedit">How QSchEdit reads files</h2>
+<p>QSchEdit uses a stricter parsing model. It never corrects a file silently. When something isn&rsquo;t right, it tells you. Each problem ends one of three ways:</p>
+<ul>
+<li><b>Refused:</b> A message says what is wrong and, where it can, on which line. The file isn&rsquo;t opened and the window is left as it was. The message offers Save Diagnostic Report&hellip;, and a copy of the file is kept for it until the window closes.</li>
+<li><b>Opened with records left out:</b> Some records aren&rsquo;t allowed where they are, such as a wire inside a symbol. A notice lists them and they are left out. The document is marked modified with an asterisk in the title bar, so you decide whether to save it without them. The notice offers Save Diagnostic Report&hellip; too.</li>
+<li><b>Opened with a note in the log:</b> A picture whose data can&rsquo;t be read, or whose SVG can&rsquo;t be used, doesn&rsquo;t stop the file from opening. Only that picture is affected. The diagnostic log notes where it is.</li>
+</ul>
+<p>Because of this, QSchEdit may report problems that QSpice ignores and corrects silently. The rules may be loosened after beta testing. For now, you may see issues that QSpice doesn&rsquo;t report.</p>
+<p>Files created, edited, and saved with current versions of QSpice should generally not have these problems. QSpice&rsquo;s loose rules are probably there for older schematic and symbol files.</p>
+<h2 id="checks">What QSchEdit checks</h2>
+<ul>
+<li><b>The file header:</b> A .qsch file starts with four header bytes that QSpice writes. A .qsym file may have them or not: The symbol files in QSpice&rsquo;s own folders have none.</li>
+<li><b>&laquo; and &raquo;:</b> Every record that is opened is closed, no record is closed twice, and every line that isn&rsquo;t blank is a record.</li>
+<li><b>Nothing after the end:</b> Nothing may follow the closing &raquo; of the schematic or symbol.</li>
+<li><b>The records:</b> Each record is of a known type and has the fields that type needs, in the form it needs them. For example, a point is written (x,y) with whole numbers and a color as 0x followed by hex digits.</li>
+<li><b>What the file holds:</b> A .qsch file holds a schematic and a .qsym file a symbol. Every component in a schematic has its symbol.</li>
+<li><b>Records where they are allowed:</b> A record that may not appear where it is is left out, as described above.</li>
+<li><b>Pictures:</b> Each picture&rsquo;s data can be read as a picture, and QSchEdit&rsquo;s own SVG pictures carry an SVG that can be drawn.</li>
+</ul>
+<h2 id="clipboard">Pastes and drops</h2>
+<p>The same rules apply to records pasted from the clipboard. QSchEdit also checks the other things it can paste or take from a drop:</p>
+<ul>
+<li><b>Pictures:</b> A picture on the clipboard, or a picture file pasted or dropped, must be one QSchEdit can read.</li>
+<li><b>SPICE model text:</b> A .model or .subckt pasted or dropped must be one Autogenerate Symbol can make a symbol from (see <a href="spicemodels.html">Symbols from SPICE Models</a>).</li>
+</ul>
+<p>When a paste fails, everything the clipboard held is kept and the message offers Save Diagnostic Report&hellip;. A file QSchEdit can&rsquo;t use at all, such as a text file named .png, is refused as you drag it: The pointer shows the &ldquo;not allowed&rdquo; sign.</p>
+<h2 id="whattodo">What to do</h2>
+<ol>
+<li>If QSpice opens the file, open it in QSpice and save it there. That appears to write out whatever QSpice corrected. Then open it in QSchEdit again.</li>
+<li>If QSchEdit still refuses it or the file came straight from a current version of QSpice, please report it: Click Save Diagnostic Report&hellip; in the message and send the report to the author. See <a href="diagnostics.html">Diagnostic Log and Reports</a>. A file QSpice accepts and QSchEdit doesn&rsquo;t is exactly what beta testing is looking for.</li>
+</ol>
+</main>
+</body>
+</html>

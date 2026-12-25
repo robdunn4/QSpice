@@ -138,6 +138,10 @@ class SchItemBase;
 //   InteractGesture      the one drag in flight
 // This class keeps Select's press, click and key handling, picking,
 // snapping, turning and the menus, and the shared state they all use.
+namespace arrange {
+enum class Op;
+}
+
 class SchViewInteract {
   // Ends activities and lets go of focus on its behalf -- see
   // InteractController::starting().
@@ -976,6 +980,15 @@ public:
   // wires and reappear immediately, so offering to delete one would be
   // a lie.
   bool deleteSelectionOrUnderCursor();
+
+  // Edit > Align and Distribute (Arrange.h): The selected components aligned or
+  // distributed as one undo step, the wires on their pins stretched to
+  // follow -- diagonal if need be.  Other selected items stay.  False if
+  // too few components are selected or none would move.
+  bool arrangeSelection(arrange::Op op);
+
+  // How many components are selected, for enabling Arrange.
+  int selectedComponentCount() const;
 
   // TEMPORARY, for comparing anchor rules against QSpice: applies the
   // current net rules (SchConnect::updtNetAnchors()) to EVERY net in the

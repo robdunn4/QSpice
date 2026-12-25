@@ -35,6 +35,7 @@
 #include "AddRemElemsCmd.h"
 #include "DllBlock.h"
 #include "EditControlPointCmd.h"
+#include "InputPrefs.h"
 #include "InteractFocus.h"
 #include "MoveItemsCmd.h"
 #include "PinCmds.h"
@@ -102,17 +103,35 @@ void RubberBandGesture::update(QMouseEvent *event) {
   const QPointF curr   = interact.view->mapToScene(event->pos());
   const QPointF anchor = interact.selAnchorScenePos;
 
-  // LTSpice-style direction convention: dragging DOWNWARD ON SCREEN
-  // means inclusive; dragging upward means exclusive. A perfectly
-  // horizontal drag defaults to inclusive.
+  // Dragged the chosen way ON SCREEN, the band is inclusive; the other
+  // way, exclusive (Prefs::inclusiveBandDirection(); Robert, 2026-12-22).
+  // Down by default, as it always was.  A drag with no movement along
+  // that axis counts as inclusive.
   //
-  // Note the comparison direction: SchView applies a view-level Y-flip,
-  // so scene Y increases UPWARD on screen and a downward drag produces
-  // a SMALLER scene y. Written the natural way round (>=) this was
-  // exactly inverted -- dragging down selected exclusively, which
-  // requires the band to enclose an element completely, so an
-  // "inclusive" drag across a symbol appeared to select nothing.
-  inclusive = (curr.y() <= anchor.y());
+  // Measured in viewport pixels from the press, so the view's Y-flip
+  // doesn't enter into it.  (Measured in scene y, as it once was, a
+  // downward drag has a SMALLER y -- written the natural way round,
+  // dragging down selected exclusively, which requires the band to
+  // enclose an element completely, so an "inclusive" drag across a
+  // symbol appeared to select nothing.)
+  const QPoint               moved = event->pos() - interact.pressViewportPos;
+  const Prefs::BandDirection direction =
+      (interact.prefs != nullptr) ? interact.prefs->inclusiveBandDirection()
+                                  : Prefs::BandDirection::Down;
+  switch (direction) {
+  case Prefs::BandDirection::Up:
+    inclusive = moved.y() <= 0;
+    break;
+  case Prefs::BandDirection::Left:
+    inclusive = moved.x() <= 0;
+    break;
+  case Prefs::BandDirection::Right:
+    inclusive = moved.x() >= 0;
+    break;
+  case Prefs::BandDirection::Down:
+    inclusive = moved.y() >= 0;
+    break;
+  }
 
   QPen pen(QColor(0, 120, 215), 2, inclusive ? Qt::SolidLine : Qt::DashLine);
   pen.setCosmetic(true); // a constant 2px on screen, at any zoom

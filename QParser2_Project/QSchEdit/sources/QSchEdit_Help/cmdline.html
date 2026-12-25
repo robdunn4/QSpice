@@ -19,7 +19,7 @@ QSchEdit -help</pre>
 <tr><td valign="top">file</td><td valign="top">Opens the schematic (.qsch) or symbol (.qsym). Put the path in quotes if it contains spaces.</td></tr>
 <tr><td valign="top">-new sch</td><td valign="top">Starts with a new, untitled schematic.</td></tr>
 <tr><td valign="top">-new sym</td><td valign="top">Starts with a new, untitled symbol.</td></tr>
-<tr><td valign="top">-version</td><td valign="top">Shows the version information and stops without opening a window. --version does the same. It is what <a href="troubleshooting.html">About QSchEdit</a> &gt; Copy gives.</td></tr>
+<tr><td valign="top">-version</td><td valign="top">Shows the version information and stops without opening a window. --version does the same. It is what <a href="diagnostics.html#report">About QSchEdit</a> &gt; Copy gives.</td></tr>
 <tr><td valign="top">-help</td><td valign="top">Shows these arguments and stops. -?, /?, and --help do the same.</td></tr>
 </table>
 <p>With no file and no -new, QSchEdit starts with a new, untitled schematic. Arguments may be typed in either case.</p>
@@ -59,6 +59,7 @@ QSchEdit -help</pre>
 <tr><td valign="top">-copy</td><td valign="top">Opens the file without asking even if another window has it open.</td></tr>
 <tr><td valign="top">-demo</td><td valign="top">The file is a QSpice demo (File &gt; Open Demo): Its first Save is a Save As and it is not added to the recent files until saved.</td></tr>
 <tr><td valign="top">-from path</td><td valign="top">With -new sym: The new symbol is the one in the file at path. That temporary file is then deleted. Open as New Symbol uses it.</td></tr>
+<tr><td valign="top">-folder path</td><td valign="top">The working folder of the window that started this one (see <a href="files.html#folder">The working folder</a>).</td></tr>
 <tr><td valign="top">-parent path</td><td valign="top">The file is a hierarchical block&rsquo;s schematic entered from the schematic at path. Open Parent Schematic returns to it while it is open (see <a href="hierarchy.html">Hierarchical Blocks</a>).</td></tr>
 </table>
 </main>

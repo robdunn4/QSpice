@@ -153,7 +153,7 @@ const HELP_CONTENTS = [
     "file": "preferences.html",
     "children": [
       {
-        "title": "Colors",
+        "title": "Themes",
         "file": "colors.html"
       },
       {
@@ -168,7 +168,17 @@ const HELP_CONTENTS = [
   },
   {
     "title": "Troubleshooting",
-    "file": "troubleshooting.html"
+    "file": "troubleshooting.html",
+    "children": [
+      {
+        "title": "Parsing Schematics, Symbols, and Clipboard Data",
+        "file": "parsing.html"
+      },
+      {
+        "title": "Diagnostic Log and Reports",
+        "file": "diagnostics.html"
+      }
+    ]
   },
   {
     "title": "Known Issues",
@@ -250,7 +260,11 @@ const HELP_INDEX = [
     "file": "annotations.html"
   },
   {
-    "term": "Convert BMP and TIFF Pictures to PNG",
+    "term": "Filter, symbol browser",
+    "file": "browser.html"
+  },
+  {
+    "term": "Compress Images",
     "file": "annotations.html"
   },
   {
@@ -343,19 +357,63 @@ const HELP_INDEX = [
   },
   {
     "term": "Log file",
-    "file": "troubleshooting.html"
+    "file": "diagnostics.html"
   },
   {
-    "term": "QSchEdit.log",
-    "file": "troubleshooting.html"
+    "term": "Diagnostic report",
+    "file": "diagnostics.html"
+  },
+  {
+    "term": "Save Diagnostic Report",
+    "file": "diagnostics.html"
   },
   {
     "term": "Reporting a problem",
-    "file": "troubleshooting.html"
+    "file": "diagnostics.html"
   },
   {
     "term": "Troubleshooting",
     "file": "troubleshooting.html"
+  },
+  {
+    "term": "Diagnostic log",
+    "file": "diagnostics.html"
+  },
+  {
+    "term": "Files with problems",
+    "file": "diagnostics.html"
+  },
+  {
+    "term": "Parsing",
+    "file": "parsing.html"
+  },
+  {
+    "term": "Strict parsing",
+    "file": "parsing.html"
+  },
+  {
+    "term": "QSpice, loose parsing",
+    "file": "parsing.html"
+  },
+  {
+    "term": "Records left out",
+    "file": "parsing.html"
+  },
+  {
+    "term": "Refused file",
+    "file": "parsing.html"
+  },
+  {
+    "term": "Paste, refused",
+    "file": "parsing.html"
+  },
+  {
+    "term": "Picture, unreadable",
+    "file": "parsing.html"
+  },
+  {
+    "term": "Asks to save after opening (QSpice)",
+    "file": "parsing.html"
   },
   {
     "term": "Version history",
@@ -372,10 +430,6 @@ const HELP_INDEX = [
   {
     "term": "QColorPrefs",
     "file": "colors.html"
-  },
-  {
-    "term": "Following QSpice settings",
-    "file": "preferences.html"
   },
   {
     "term": "Renumber references",
@@ -420,6 +474,34 @@ const HELP_INDEX = [
   {
     "term": "Colors",
     "file": "colors.html"
+  },
+  {
+    "term": "Themes",
+    "file": "colors.html"
+  },
+  {
+    "term": "Light, Dark, and Print themes",
+    "file": "colors.html"
+  },
+  {
+    "term": "Screen theme",
+    "file": "colors.html"
+  },
+  {
+    "term": "Follow Windows",
+    "file": "colors.html"
+  },
+  {
+    "term": "Dark theme",
+    "file": "colors.html"
+  },
+  {
+    "term": "QSchEdit_Themes.ini",
+    "file": "preferences.html#files"
+  },
+  {
+    "term": "Size of new text",
+    "file": "preferences.html#dialog"
   },
   {
     "term": "Command line",
@@ -492,6 +574,10 @@ const HELP_INDEX = [
   {
     "term": "Keyboard shortcuts",
     "file": "shortcuts.html"
+  },
+  {
+    "term": "Keyboard Cheatsheet",
+    "file": "shortcuts.html#cheatsheet"
   },
   {
     "term": "Layers (SVG)",
@@ -604,6 +690,74 @@ const HELP_INDEX = [
   {
     "term": "QSchEdit.ini",
     "file": "preferences.html"
+  },
+  {
+    "term": "QSchEdit_Input.ini",
+    "file": "preferences.html"
+  },
+  {
+    "term": "QSchEdit_State.ini",
+    "file": "preferences.html"
+  },
+  {
+    "term": "Preferences folder",
+    "file": "preferences.html"
+  },
+  {
+    "term": "General Settings dialog",
+    "file": "preferences.html"
+  },
+  {
+    "term": "Reset Page, Reset All",
+    "file": "preferences.html"
+  },
+  {
+    "term": "Settings files",
+    "file": "preferences.html"
+  },
+  {
+    "term": "Where files are kept",
+    "file": "installing.html"
+  },
+  {
+    "term": "Startup folder",
+    "file": "installing.html"
+  },
+  {
+    "term": "Startup page",
+    "file": "preferences.html"
+  },
+  {
+    "term": "Right-drag panning",
+    "file": "viewing.html"
+  },
+  {
+    "term": "Shift+wheel",
+    "file": "viewing.html"
+  },
+  {
+    "term": "Selection band direction",
+    "file": "selecting.html"
+  },
+  {
+    "term": "Align",
+    "file": "selecting.html#arrange"
+  },
+  {
+    "term": "Arrange toolbar",
+    "file": "selecting.html#arrange"
+  },
+  {
+    "term": "Distribute",
+    "file": "selecting.html#arrange"
+  },
+  {
+    "term": "Working folder",
+    "file": "files.html"
+  },
+  {
+    "term": "Updating QSchEdit",
+    "file": "installing.html"
   },
   {
     "term": "QSpice Help",

@@ -2,6 +2,7 @@
 
 #include <QBoxLayout>
 #include <QDialogButtonBox>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QString>
 #include <QWidget>
@@ -28,7 +29,6 @@ inline void addHelp(QWidget *dialog, QDialogButtonBox *buttons,
 
   QPushButton *help = buttons->addButton(QDialogButtonBox::tr("Help"),
                                          QDialogButtonBox::HelpRole);
-  help->setAutoDefault(false);
   QObject::connect(help, &QPushButton::clicked, dialog,
                    [helpId]() { sch::core::requestHelp(helpId); });
 }
@@ -42,7 +42,6 @@ inline QPushButton *addHelpButton(QWidget *window, QBoxLayout *row) {
   if (!sch::core::helpAvailable()) return nullptr;
 
   QPushButton *help = new QPushButton(QPushButton::tr("Help"), window);
-  help->setAutoDefault(false);
   row->addWidget(help);
   QObject::connect(help, &QPushButton::clicked, window, [window]() {
     sch::core::requestHelp(
@@ -55,6 +54,18 @@ inline QPushButton *addHelpButton(QWidget *window, QBoxLayout *row) {
 // dialog with no button box of ours -- a message box, Qt's print preview.
 inline void setHelpId(QWidget *dialog, const QString &helpId) {
   dialog->setProperty(sch::app::kHelpIdProperty, helpId);
+}
+
+// Not help, but shared by QSchEdit's dialogs the same way: Asks whether
+// to discard the changes not yet applied, for a dialog closed by Cancel,
+// Escape, or its close button (Robert, 2026-12-22).  True to discard; the
+// default answer keeps the dialog open.
+inline bool confirmDiscard(QWidget *dialog, const QString &title) {
+  return QMessageBox::question(
+             dialog, title,
+             QMessageBox::tr("Discard the changes not yet applied?"),
+             QMessageBox::Discard | QMessageBox::Cancel,
+             QMessageBox::Cancel) == QMessageBox::Discard;
 }
 
 } // namespace dlghelp

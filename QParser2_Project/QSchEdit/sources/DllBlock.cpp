@@ -18,7 +18,10 @@
 #include <QStringList>
 #include <QVBoxLayout>
 
+#include <iterator>
+
 // Inside the block too: they bring in Qt headers of their own.
+#include <ItemPin.h>
 #include <ItemText.h>
 #include <ItemType.h>
 #include <ItemTypes.h>
@@ -168,9 +171,11 @@ QString typeName() { return QStringLiteral("Ø(.DLL)"); }
 
 bool isDllBlock(const NodePtr &compNode) {
   if (compNode == nullptr || compNode->getEnumID() != QPI::COMP) return false;
+  return isDllSymbol(compNode->findFirstOf(QPI::SYM));
+}
 
-  const NodePtr symNode = compNode->findFirstOf(QPI::SYM);
-  if (symNode == nullptr) return false;
+bool isDllSymbol(const NodePtr &symNode) {
+  if (symNode == nullptr || symNode->getEnumID() != QPI::SYM) return false;
 
   const NodePtr typeNode = symNode->findFirstOf(QPI::TYPE);
   if (typeNode == nullptr) return false;
@@ -181,6 +186,30 @@ bool isDllBlock(const NodePtr &compNode) {
   const QString text =
       sch::core::decodeQSpiceString(type->text.getValue()).trimmed();
   return text.compare(typeName(), Qt::CaseInsensitive) == 0;
+}
+
+QString portCode(const ItemPin &pin) {
+  const int info      = pin.pinInfo.getValue();
+  const int direction = info & 0x0F;
+  const int dataType  = (info >> 4) & 0x0F;
+
+  if (direction == ArgPinInfo::TYPE_DLLGND) return QStringLiteral("C");
+
+  const QString kMissing = QStringLiteral("???");
+  QString       code     = kMissing;
+  if (direction == ArgPinInfo::TYPE_INPORT) code = QStringLiteral("I");
+  else if (direction == ArgPinInfo::TYPE_OUTPORT) code = QStringLiteral("O");
+
+  // The uData members, in ArgPinInfo's order from DATA_BOOL.
+  static const char *const kMembers[] = {"b",  "c", "uc", "s",   "us",  "i",
+                                         "ui", "f", "d",  "i64", "ui64"};
+  constexpr int            kCount     = static_cast<int>(std::size(kMembers));
+
+  if (dataType == ArgPinInfo::DATA_BITVECTOR) return code;
+  if (dataType >= 1 && dataType <= kCount)
+    return code + QLatin1Char(':') + QLatin1String(kMembers[dataType - 1]);
+  if (code == kMissing) return kMissing;
+  return code + QLatin1Char(':') + kMissing;
 }
 
 bool Info::hasSource() const {

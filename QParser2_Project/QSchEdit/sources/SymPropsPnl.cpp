@@ -3,12 +3,14 @@
 #include <QApplication>
 #include <QBrush>
 #include <QColor>
+#include <QEvent>
 #include <QFrame>
 #include <QHeaderView>
 #include <QLabel>
 #include <QMenu>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPalette>
 #include <QSplitter>
 #include <QStyle>
 #include <QStyleFactory>
@@ -17,8 +19,8 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
-#include <iterator>
 
 #include <ArgUtils2.h>
 #include <ItemDesc.h>
@@ -59,6 +61,21 @@ constexpr int kPinRole = Qt::UserRole + 2;
 
 // The text NODE a row stands for, on attribute rows only.
 constexpr int kAttrRole = Qt::UserRole + 12;
+
+// True on a sub-header row (addSubHeader()).
+constexpr int kSubHeaderRole = Qt::UserRole + 13;
+
+// `role` of `palette` moved `amount` (0 to 1) of the way toward its text
+// color: 0.12 of white toward black is the light gray #E0E0E0.
+QColor tint(const QPalette &palette, QPalette::ColorRole role, double amount) {
+  const QColor from = palette.color(role);
+  const QColor to   = palette.color(QPalette::Text);
+  const auto   mix  = [amount](int a, int b) {
+    return static_cast<int>(std::lround(a + (b - a) * amount));
+  };
+  return QColor(mix(from.red(), to.red()), mix(from.green(), to.green()),
+                mix(from.blue(), to.blue()));
+}
 
 // What an editable row WRITES TO: the record node, and which field of
 // it. Kept on the row so the commit does not have to work out from the
@@ -144,38 +161,6 @@ template <typename T> std::shared_ptr<T> recordOf(const NodePtr &node) {
                            : std::static_pointer_cast<T>(node->item());
 }
 
-// A DLL block port's type as the pane shows it after the pin's name
-// (Robert, 2026-12-14): Its direction -- I, O, or C for DLL's GND -- a
-// colon, and its data type as the uData member a C++ block reads it with
-// (b, d, i, ...).  QSpice's own pane shows the same with an apostrophe.
-// A part not set is "???":  "I:???" or "???:d", and "???" alone when
-// neither is set.  DLL's GND has no data type: "C".
-//
-// FOR LATER: Bit Vector has no uData member; QSpice's letter for it is
-// not known yet, so it shows none.
-QString portCode(const ItemPin &pin) {
-  const int info      = pin.pinInfo.getValue();
-  const int direction = info & 0x0F;
-  const int dataType  = (info >> 4) & 0x0F;
-
-  if (direction == ArgPinInfo::TYPE_DLLGND) return QStringLiteral("C");
-
-  const QString kMissing = QStringLiteral("???");
-  QString       code     = kMissing;
-  if (direction == ArgPinInfo::TYPE_INPORT) code = QStringLiteral("I");
-  else if (direction == ArgPinInfo::TYPE_OUTPORT) code = QStringLiteral("O");
-
-  // The uData members, in ArgPinInfo's order from DATA_BOOL.
-  static const char *const kMembers[] = {"b",  "c", "uc", "s",   "us",  "i",
-                                         "ui", "f", "d",  "i64", "ui64"};
-  constexpr int            kCount     = static_cast<int>(std::size(kMembers));
-
-  if (dataType == ArgPinInfo::DATA_BITVECTOR) return code;
-  if (dataType >= 1 && dataType <= kCount)
-    return code + QLatin1Char(':') + QLatin1String(kMembers[dataType - 1]);
-  if (code == kMissing) return kMissing;
-  return code + QLatin1Char(':') + kMissing;
-}
 // The grid as QSpice's Symbol Properties pane draws it (Robert,
 // 2026-11-18):
 //
@@ -334,13 +319,11 @@ SymPropsPnl::SymPropsPnl(QWidget *parent) : QWidget(parent) {
   // The description pane: bordered, gray, the selected row's name in bold
   // with its explanation beneath -- the MFC grid's layout.
   QFrame *helpFrame = new QFrame(splitter);
+  helpFrame_        = helpFrame;
   helpFrame->setFrameShape(QFrame::StyledPanel);
   helpFrame->setAutoFillBackground(true);
   helpFrame->setBackgroundRole(QPalette::Window);
-
-  QPalette helpPalette = helpFrame->palette();
-  helpPalette.setColor(QPalette::Window, QColor(0xE8, 0xE8, 0xE8));
-  helpFrame->setPalette(helpPalette);
+  applyShades();
 
   QVBoxLayout *helpLayout = new QVBoxLayout(helpFrame);
   helpLayout->setContentsMargins(6, 4, 6, 4);
@@ -400,6 +383,39 @@ void SymPropsPnl::clearGrid() {
   inDocument_ = false;
 }
 
+void SymPropsPnl::changeEvent(QEvent *event) {
+  QWidget::changeEvent(event);
+  if (event->type() == QEvent::PaletteChange ||
+      event->type() == QEvent::ApplicationPaletteChange)
+    applyShades();
+}
+
+void SymPropsPnl::applyShades() {
+  // From the pane's own palette: The children's may not have caught up
+  // yet when the change arrives, and the description pane's Window is
+  // set here.
+  if (helpFrame_ != nullptr && grid_ != nullptr) {
+    QPalette helpPalette = helpFrame_->palette();
+    helpPalette.setColor(QPalette::Window,
+                         tint(palette(), QPalette::Base, 0.09));
+    helpFrame_->setPalette(helpPalette);
+  }
+  if (grid_ == nullptr) return;
+
+  const QBrush shade(tint(palette(), QPalette::Base, 0.12));
+  const QBrush gray(tint(palette(), QPalette::Base, 0.5));
+  for (QTreeWidgetItemIterator it(grid_); *it != nullptr; ++it) {
+    QTreeWidgetItem *item      = *it;
+    const bool       heading   = (item->parent() == nullptr);
+    const bool       subHeader = item->data(kColName, kSubHeaderRole).toBool();
+    if (!heading && !subHeader) continue;
+
+    for (int col = 0; col < grid_->columnCount(); ++col)
+      if (heading) item->setBackground(col, shade);
+      else item->setForeground(col, gray);
+  }
+}
+
 QTreeWidgetItem *SymPropsPnl::addCategory(const QString &name,
                                           const QString &help) {
   QTreeWidgetItem *item = new QTreeWidgetItem(grid_);
@@ -410,7 +426,7 @@ QTreeWidgetItem *SymPropsPnl::addCategory(const QString &name,
   bold.setBold(true);
   item->setFont(kColName, bold);
 
-  const QBrush shade(QColor(0xE0, 0xE0, 0xE0));
+  const QBrush shade(tint(palette(), QPalette::Base, 0.12));
   for (int col = 0; col < grid_->columnCount(); ++col)
     item->setBackground(col, shade);
 
@@ -431,8 +447,10 @@ QTreeWidgetItem *SymPropsPnl::addSubHeader(QTreeWidgetItem *category,
   // A caption for the rows beneath, not a property: gray, and not
   // selectable, so the description pane never has to explain it.
   item->setFlags(Qt::ItemIsEnabled);
+  item->setData(kColName, kSubHeaderRole, true);
+  const QBrush gray(tint(palette(), QPalette::Base, 0.5));
   for (int col = 0; col < grid_->columnCount(); ++col)
-    item->setForeground(col, QBrush(QColor(0x80, 0x80, 0x80)));
+    item->setForeground(col, gray);
 
   return item;
 }
@@ -705,15 +723,7 @@ void SymPropsPnl::showSymbol(const NodePtr &symNode) {
   }
 
   // A DLL symbol's pins are ports, as a DLL block's are.
-  const NodePtr     typeNode = symNode->findFirstOf(QPI::TYPE);
-  const ItemTypePtr type     = recordOf<ItemType>(typeNode);
-  const bool        dll =
-      (type != nullptr) &&
-      sch::core::decodeQSpiceString(type->text.getValue())
-              .trimmed()
-              .compare(DllBlock::typeName(), Qt::CaseInsensitive) == 0;
-
-  showSymbolGrid(symNode, true, dll, nullptr);
+  showSymbolGrid(symNode, true, DllBlock::isDllSymbol(symNode), nullptr);
 }
 
 void SymPropsPnl::showSymbolGrid(const NodePtr &symNode, bool inDocument,
@@ -961,7 +971,8 @@ void SymPropsPnl::showSymbolGrid(const NodePtr &symNode, bool inDocument,
     const QString problem =
         dllBlock ? SchItemPin::portProblem(pin->pinInfo.getValue()) : QString();
     const bool unset = !problem.isEmpty();
-    if (dllBlock) rowName += QStringLiteral(" (%1)").arg(portCode(*pin));
+    if (dllBlock)
+      rowName += QStringLiteral(" (%1)").arg(DllBlock::portCode(*pin));
 
     QString help = tr("Pin order: %1").arg(pinIndex);
     if (unset)

@@ -107,6 +107,7 @@ DllToolsDlg::DllToolsDlg(const DllTools::Settings &toolSettings,
 
   timeoutSpin = new QSpinBox(this);
   timeoutSpin->setRange(5, kMaxTimeoutSecs);
+  timeoutSpin->setSingleStep(10); // The arrows step 10 s (Robert, 2026-12-15)
   timeoutSpin->setSuffix(tr(" s"));
   timeoutSpin->setValue(settings.timeoutSecs);
   form->addRow(tr("Stop a compile after:"), timeoutSpin);
@@ -202,7 +203,7 @@ DllToolsDlg::DllToolsDlg(const DllTools::Settings &toolSettings,
     const bool on = clangFormatBox->isChecked();
     QString    error;
     if (!DllTools::setFormatOnSave(chosen(), projectDir, on, error)) {
-      QMessageBox::warning(this, windowTitle(), error);
+      QMessageBox::critical(this, windowTitle(), error);
       return;
     }
     QMessageBox::information(

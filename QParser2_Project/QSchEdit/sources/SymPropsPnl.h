@@ -3,6 +3,7 @@
 #include <QModelIndex>
 #include <QStringList>
 
+class QFrame;
 class QGraphicsItem;
 #include <QWidget>
 
@@ -104,6 +105,16 @@ signals:
 protected:
   void leaveEvent(QEvent *event) override;
 
+  // A palette change -- Windows switched between light and dark apps,
+  // say -- re-shades the headings and the description pane.
+  void changeEvent(QEvent *event) override;
+
+  // The category headings' background, the sub-headers' text, and the
+  // description pane's background, from the palette: Tints between its
+  // background and its text, so they read on a light palette and a dark
+  // one alike (Robert, 2026-12-24).  Fixed light grays before.
+  void applyShades();
+
 private:
   void clearGrid();
   void onCurrentRowChanged(QTreeWidgetItem *current);
@@ -163,7 +174,8 @@ private:
                           bool invisible, const QString &value,
                           const QString &help, bool showInvis);
 
-  QTreeWidget *grid_     = nullptr;
-  QLabel      *helpName_ = nullptr;
-  QLabel      *helpText_ = nullptr;
+  QTreeWidget *grid_      = nullptr;
+  QFrame      *helpFrame_ = nullptr;
+  QLabel      *helpName_  = nullptr;
+  QLabel      *helpText_  = nullptr;
 };

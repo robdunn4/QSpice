@@ -53,6 +53,7 @@
 #include <QStandardPaths>
 #include <QStatusBar>
 #include <QStyle>
+#include <QStyleHints>
 #include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
@@ -68,15 +69,18 @@
 #include <IpcSimRun.h>
 #include <IpcViewer.h>
 #include <LookupMerge.h>
+#include <NetlistHighlighter.h>
 #include <NetlistRun.h>
 #include <ProgAttr.h>
+#include <QHBoxLayout>
+#include <QHeaderView>
 #include <QSpiceInstall.h>
 #include <QSpicePrefs.h>
 #include <QSpiceStyle.h>
+#include <QTreeWidget>
 #include <QVBoxLayout>
 #include <RenderStyle.h>
 #include <SchConnDump.h>
-#include <SchHeaderFooterDlg.h>
 #include <SchNetModel.h>
 #include <SchPrint.h>
 #include <SchPrintDefaultsDlg.h>
@@ -84,6 +88,7 @@
 #include <SchRecordRules.h>
 #include <SchTextLayout.h> // SchRawText
 #include <SelHiLiteItem.h>
+#include <SpiceDirectives.h>
 
 #include "AddRemElemsCmd.h"
 #include "AppInstances.h"
@@ -106,7 +111,7 @@
 #include "PaneTitleBar.h"
 #include "ParentSchDlg.h"
 #include "PlaceIcons.h"
-#include "QSpiceShadow.h"
+#include "PrefsDlg.h"
 #include "SchBuiltIns.h"
 #include "SchClpbrd.h"
 #include "SchColorDlg.h"
@@ -128,14 +133,20 @@
 
 #include <AboutBox.h>
 #include <AppIcon.h>
+#include <AppLog.h>
+#include <DocRead.h>
 #include <HierOpen.h>
+#include <LogDetail.h>
 #include <SchHierBlock.h>
+#include <SettingsFiles.h>
+#include <WindowGeometry.h>
 
 #include <functional>
 
 // From QParser2_Shared (referenced as a separate project/library; never
 // modified by this project -- see notes on the wrapper-layer split).
 #include <ItemCmp.h>
+#include <ItemLib.h>
 #include <ItemTreeIO.h>
 
 #include <ItemSym.h>
@@ -144,6 +155,7 @@
 #include <NetlistRun.h>
 #include <SchItemBase.h>
 #include <SchItemComp.h>
+#include <SchItemJunction.h>
 #include <SchItemPin.h>
 #include <SchItemRect.h>
 #include <SchItemText.h>
@@ -158,6 +170,7 @@
 #include "SchHelp.h"
 #include "SchItemMove.h"
 #include "SchLibFileDlg.h"
+#include "SchProbe.h"
 #include "SchTool.h"
 #include "SchToolLaunch.h"
 #include "SelGuide.h"
@@ -172,9 +185,8 @@
 #endif
 
 // SchOutput names used in this file.
-using sch::output::SchHeaderFooterDlg;
 using sch::output::SchPrint;
-using sch::output::SchPrintDefaultsDlg;
+using sch::output::SchPrintDefaultsPanel;
 using sch::output::SchPrintDlg;
 using sch::output::SchPrintSettings;
 
@@ -182,6 +194,7 @@ using sch::output::SchPrintSettings;
 using sch::render::RenderStyle;
 using sch::render::SchItemBase;
 using sch::render::SchItemComp;
+using sch::render::SchItemJunction;
 using sch::render::SchItemPin;
 using sch::render::SchItemRect;
 using sch::render::SchItemText;
@@ -192,6 +205,8 @@ namespace SchTreeBuilder = sch::render::SchTreeBuilder;
 
 // SchApp names used in this file.
 using sch::app::showAbout;
+namespace logdetail = sch::app::logdetail;
+namespace errordlg  = sch::app::errordlg;
 
 // SchLink names used throughout this file.
 namespace ipcmsg = sch::link::ipcmsg;
@@ -203,6 +218,21 @@ namespace {
 
 // NetlistRun's temporary copies are named after THIS program, so each
 // program sweeps up only its own leftovers.
+// For the diagnostic log: "| line 12: "<text>"" -- line `line` (from 1)
+// of the file at `path` -- or nothing when `line` is 0 or not there.
+QString failingLine(const QString &path, int line) {
+  if (line <= 0) return QString();
+  QFile file(path);
+  if (!file.open(QIODevice::ReadOnly)) return QString();
+  for (int at = 1; !file.atEnd(); ++at) {
+    const QByteArray text = file.readLine();
+    if (at == line)
+      return QStringLiteral("| line %1: ").arg(line) +
+             logdetail::quoted(QString::fromUtf8(text).trimmed());
+  }
+  return QString();
+}
+
 QString netlistTempPrefix() {
   return QStringLiteral("~%1_").arg(QString::fromLatin1(Version::kProgramName));
 }
@@ -236,7 +266,8 @@ constexpr int kCascadeOffset = 30;
 MainWin::MainWin(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWin) {
   ui->setupUi(this);
 
-  schPrint = std::make_unique<SchPrint>(Prefs::iniFilePath());
+  schPrint = std::make_unique<SchPrint>(
+      Prefs::filePath(Prefs::SettingsFile::Preferences));
 
   // QSpice's own colors and CAD settings are already loaded: main()
   // verifies the installation before this window exists, and reading
@@ -244,6 +275,14 @@ MainWin::MainWin(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWin) {
   // second, unchecked read of the same key.
 
   prefs.load();
+
+  // Prefs::dragThreshold() for every press-or-drag decision.
+  applyDragThreshold();
+
+  // The Startup folder made now if it is missing (Robert, 2026-12-21),
+  // so it is there to find before the first Save As -- and the window's
+  // working folder to begin with.
+  workingFolder = startupFolder();
 
   // Push the highlight color into the header-only template that draws
   // it -- the item classes have no route back to this Prefs object.
@@ -305,6 +344,21 @@ MainWin::MainWin(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWin) {
   const QIcon helpIcon = QIcon::fromTheme(QString(QChar(0xE9CE)));
   if (!helpIcon.isNull()) ui->actHelpDoc->setIcon(helpIcon);
 
+  // General Settings gets Windows' gear, its usual sign for settings:
+  // Glyph E713 (Setting), the same way.  Where there is none,
+  // preferences-system stays.
+  const QIcon gearIcon = QIcon::fromTheme(QString(QChar(0xE713)));
+  if (!gearIcon.isNull()) ui->actPrefs->setIcon(gearIcon);
+
+  // Compilers and Editors gets Windows' Code glyph (E943, angle brackets)
+  // and Keyboard Shortcuts its keyboard (E765, KeyboardClassic), the same
+  // way (Robert, 2026-12-24).  Where there are none, the theme's
+  // applications-development and input-keyboard stay.
+  const QIcon codeIcon = QIcon::fromTheme(QString(QChar(0xE943)));
+  if (!codeIcon.isNull()) ui->actDllTools->setIcon(codeIcon);
+  const QIcon keyboardIcon = QIcon::fromTheme(QString(QChar(0xE765)));
+  if (!keyboardIcon.isNull()) ui->actKeyboardShortcuts->setIcon(keyboardIcon);
+
   applyFallbackIcons();
   createRunIcons();
   createToolIcons();
@@ -324,10 +378,22 @@ MainWin::MainWin(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWin) {
   applyShortcutOverrides();
   showRunState(simRun != nullptr);
 
-  // QSpice's settings: watched from now on, and checked once the window
-  // is up -- QSpice may have changed one while QSchEdit was closed.
-  startQSpiceWatch();
-  QTimer::singleShot(0, this, &MainWin::checkQSpiceSettings);
+  // Follow Windows: The screen's theme follows Windows' light or dark
+  // apps as they change (Robert, 2026-12-24).  Not under Themes' preview:
+  // Done once it closes.
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
+  connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this,
+          [this]() {
+            if (prefs.screenThemeChoice() !=
+                sch::app::themes::ScreenChoice::FollowWindows)
+              return;
+            if (colorPrefsDlg != nullptr) {
+              prefsReloadDeferred = true;
+              return;
+            }
+            applyPrefsToDrawing();
+          });
+#endif
 
   // What only one kind of document has: hidden in the other -- menus,
   // toolbars and shortcuts alike. See updtActsForCurrTab().
@@ -340,6 +406,14 @@ MainWin::MainWin(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWin) {
   };
   symOnlyActs = {ui->actSymPin, ui->actSymOverlapPins,
                  ui->actSymCopyToClipboard};
+
+  // Align and Distribute move components, which a symbol has none of
+  // (Robert, 2026-12-24): Their submenus and commands hidden with a
+  // symbol, and the Arrange toolbar too (applyCompBar()).
+  schOnlyActs.append(ui->menuAlign->menuAction());
+  schOnlyActs.append(ui->menuDistribute->menuAction());
+  for (const QPair<QAction *, arrange::Op> &act : arrangeActs())
+    schOnlyActs.append(act.first);
 
   // A symbol has no simulation, so no Output panel; and the Debug menu's
   // connectivity tools are a sheet's (Robert, 2026-12-03).  The menu
@@ -716,8 +790,20 @@ void MainWin::createStatBar() {
   // The simulator's status text is a TEMPORARY message -- see
   // simMessage() -- which the status bar shows over these normal
   // widgets while a run lasts.
-  cursorPosLbl = new QLabel(tr("X: --, Y: --"), this);
-  ui->statBar->addWidget(cursorPosLbl, 1);
+  cursorPosLbl = new QLabel(tr("(--, --)"), this);
+  // Wide enough for most coordinates, so the text after it does not
+  // shift as they change.
+  cursorPosLbl->setMinimumWidth(cursorPosLbl->fontMetrics().horizontalAdvance(
+                                    QStringLiteral("(-000000, -000000)")) +
+                                8);
+  ui->statBar->addWidget(cursorPosLbl);
+
+  // What is under the pointer, after the coordinates (Robert, 2026-12-15).
+  hoverInfoLbl = new QLabel(this);
+  hoverInfoLbl->setTextFormat(Qt::PlainText);
+  hoverInfoLbl->setMinimumWidth(0);
+  hoverInfoLbl->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+  ui->statBar->addWidget(hoverInfoLbl, 1);
 
   capsLockLbl = new QLabel(tr("CAPS"), this);
   capsLockLbl->setEnabled(false);
@@ -769,6 +855,13 @@ void MainWin::connectSignals() {
   // Activating a symbol in the browser places it in the current
   // schematic, using the same provisional placement the hotkeys use --
   // the symbol follows the cursor until it is dropped.
+  // The user symbol folders: QSchEdit's own, saved here and read again
+  // by the other windows (Robert, 2026-12-24).
+  connect(symIpPnl, &SymIpPnl::userSymbolDirsChanged, this,
+          [this](const QString &text) {
+            prefs.storeUserSymbolDirectoriesText(text);
+            AppInstances::broadcastPrefsChanged(this);
+          });
   connect(symIpPnl, &SymIpPnl::insertRequested, this,
           [this](const NodePtr &component) {
             SchView *currView = activeView();
@@ -837,6 +930,16 @@ void MainWin::connectSignals() {
   connect(ui->actQSpiceHelp, &QAction::triggered, this,
           [this]() { SchHelp::showContents(this); });
 
+  // Help > Save Diagnostic Report..., last (Robert, 2026-12-17).
+  actDiagReport = new QAction(tr("Save Diagnostic &Report..."), this);
+  actDiagReport->setObjectName(QStringLiteral("actDiagReport"));
+  ui->menuHelp->addSeparator();
+  ui->menuHelp->addAction(actDiagReport);
+  connect(actDiagReport, &QAction::triggered, this, &MainWin::onSaveDiagReport);
+
+  // Preferences > Preferences... (step 2a; Robert, 2026-12-21).
+  connect(ui->actPrefs, &QAction::triggered, this, &MainWin::onPreferences);
+
   // QSpice's own utility programs, run from the installation folder.
   const QList<QPair<QAction *, QString>> tools = {
       {ui->actModelGenDiode, QStringLiteral("Diode.exe")},
@@ -862,12 +965,6 @@ void MainWin::connectSignals() {
 
       SchToolLaunch::run(this, tool.second, workingDir);
     });
-
-  // The channel ticks are state, not commands: they toggle and do
-  // nothing else until there is an instrument to read them from.
-  for (QAction *chan :
-       {ui->actChannel1, ui->actChannel2, ui->actChannel3, ui->actChannel4})
-    chan->setEnabled(false);
 
   connect(ui->actAddWire, &QAction::triggered, this, &MainWin::onAddWire);
 
@@ -900,20 +997,13 @@ void MainWin::connectSignals() {
 
       // Views of things we do not produce yet.
 
-      // TEST GEAR, which talks to instruments we do not yet talk to.
+      // TEST GEAR, which talks to instruments we do not yet talk to: One
+      // entry, not QSpice's submenu of commands (Robert, 2026-12-15).
       //
-      // The model generators and sound-card tools are NOT here: they run
-      // QSpice's own programs -- see the launcher below. The CHANNEL
-      // entries are not here either, being checkable: an action that
-      // raises a dialog would toggle its own tick as a side effect of
-      // being refused.
-      ui->actSetVisaString,
-      ui->actScanUsbDevices,
-      ui->actAcquireOscillogram,
-      ui->actAutoComponent,
-      ui->actAcquireVnaSweep,
+      // The model generators and sound-card tools are NOT here: They run
+      // QSpice's own programs -- see the launcher below.
+      ui->actTestGear,
       ui->actRecomputeOp,
-      ui->actPrefs,
 
   };
 
@@ -929,6 +1019,9 @@ void MainWin::connectSignals() {
           &MainWin::onAddHierEntry);
 
   connect(ui->actCopyBitmap, &QAction::triggered, this, &MainWin::onCopyBitmap);
+  for (const QPair<QAction *, arrange::Op> &act : arrangeActs())
+    connect(act.first, &QAction::triggered, this,
+            [this, op = act.second]() { onArrange(op); });
   connect(ui->actOpenParent, &QAction::triggered, this, &MainWin::onOpenParent);
   connect(ui->actHideRefDes, &QAction::toggled, this,
           &MainWin::applyRefDesHidden);
@@ -943,32 +1036,29 @@ void MainWin::connectSignals() {
 
   connect(ui->actColorPrefs, &QAction::triggered, this, &MainWin::onColorPrefs);
 
-  // Printing Defaults and Headers/Footers, as QSchView's Options menu has
-  // them.
-  connect(ui->actPrintDefaults, &QAction::triggered, this,
-          &MainWin::onPrintDefaults);
-  connect(ui->actHeaderFooter, &QAction::triggered, this,
-          &MainWin::onHeaderFooter);
   connect(ui->actDllTools, &QAction::triggered, this, &MainWin::onDllTools);
 
-  // Tools > Convert BMP and TIFF Pictures to PNG, after Renumber, enabled
-  // when the document has such pictures -- checked as the menu opens.
-  actConvertBmps =
-      new QAction(tr("Convert &BMP and TIFF Pictures to PNG"), this);
+  // Tools > Compress Images, after Renumber, enabled when the document
+  // has pictures -- checked as the menu opens.
+  actCompressImages = new QAction(tr("&Compress Images..."), this);
   {
     const QList<QAction *> tools = ui->menuTools->actions();
     const qsizetype        after = tools.indexOf(ui->actRenumberRefs);
     ui->menuTools->insertAction((after >= 0 && after + 1 < tools.size())
                                     ? tools.at(after + 1)
                                     : nullptr,
-                                actConvertBmps);
+                                actCompressImages);
   }
-  connect(actConvertBmps, &QAction::triggered, this,
-          &MainWin::onConvertBmpPictures);
+  connect(actCompressImages, &QAction::triggered, this,
+          &MainWin::onCompressImages);
   connect(ui->menuTools, &QMenu::aboutToShow, this,
-          [this]() { actConvertBmps->setEnabled(bmpPictureCount() > 0); });
+          [this]() { actCompressImages->setEnabled(pictureCount() > 0); });
   connect(ui->actKeyboardShortcuts, &QAction::triggered, this,
           &MainWin::onKeyboardShortcuts);
+  connect(ui->actOpenPrefsFolder, &QAction::triggered, this,
+          &MainWin::onOpenPrefsFolder);
+  connect(ui->actKeyboardCheatsheet, &QAction::triggered, this,
+          &MainWin::onKeyboardCheatsheet);
   connect(ui->actOpenDemo, &QAction::triggered, this, &MainWin::onOpenDemo);
   connect(ui->actInteractiveBom, &QAction::triggered, this,
           &MainWin::onInteractiveBom);
@@ -1086,6 +1176,8 @@ SchView *MainWin::installDocView(SchView::DocType docType,
   SchView *view = new SchView(docType, &prefs, docHost);
   view->setProperty(kBaseTabLblProp, label);
   connect(view, &SchView::cursorPosChanged, this, &MainWin::onCursorPosChanged);
+  connect(view, &SchView::hoverInfoChanged, this,
+          [this](const QString &info) { hoverInfoLbl->setText(info); });
 
   // A broken LOOKUP's warning while the pointer is over its component,
   // held until it leaves; then the status bar's usual text again -- unless
@@ -1331,7 +1423,7 @@ void MainWin::onNewAsciiFile() {
     return;
 
   qWarning().noquote() << "New ASCII File:" << error;
-  QMessageBox::warning(this, tr("New ASCII File"), error);
+  QMessageBox::critical(this, tr("New ASCII File"), error);
 }
 
 QString MainWin::docExtension(SchView::DocType docType) {
@@ -1395,9 +1487,9 @@ QString textPatterns() {
 } // namespace
 
 void MainWin::onOpen() {
-  // Several at once, as a drop opens them.
+  // Several at once, as a drop opens them.  In the working folder.
   const QStringList paths = QFileDialog::getOpenFileNames(
-      this, tr("Open"), QString(),
+      this, tr("Open"), dialogFolder(),
       tr("QSpice Files (*.qsch *.qsym);;Schematic Files (*.qsch);;Symbol "
          "Files (*.qsym);;Text Files (%1);;All Files (*)")
           .arg(textPatterns()));
@@ -1425,11 +1517,18 @@ bool MainWin::spawnInstance(QStringList args) const {
   args << QString::fromLatin1(AppInstances::kPosSwitch)
        << QStringLiteral("%1,%2").arg(at.x()).arg(at.y());
 
+  // This window's working folder, for one started without a file.
+  args << QString::fromLatin1(AppInstances::kFolderSwitch) << workingFolder;
+
   if (AppInstances::spawn(args)) return true;
 
-  QMessageBox::warning(const_cast<MainWin *>(this), tr("Open"),
-                       tr("Could not start another %1 window.")
-                           .arg(QString::fromStdString(Version::kProgramName)));
+  qWarning().noquote() << "Could not start another window:"
+                       << QCoreApplication::applicationFilePath()
+                       << logdetail::quoted(args.join(QLatin1Char(' ')));
+  QMessageBox::critical(
+      const_cast<MainWin *>(this), tr("Open"),
+      tr("Could not start another %1 window.")
+          .arg(QString::fromStdString(Version::kProgramName)));
   return false;
 }
 
@@ -1458,11 +1557,14 @@ void MainWin::openAsNewSymbol(const NodePtr &symbol) {
                         .arg(QCoreApplication::applicationPid())
                         .arg(QDateTime::currentMSecsSinceEpoch()));
   if (tree.empty() || !ItemTreeIO::writeFile(tree, tempPath.toStdString())) {
+    qWarning().noquote() << "Paste: symbol not written to a temporary file."
+                         << (tree.empty() ? "Symbol empty." : "")
+                         << logdetail::file(QFileInfo(tempPath).absolutePath());
     QFile::remove(tempPath);
-    QMessageBox::warning(this, tr("Paste"),
-                         tr("The symbol could not be written to a temporary "
-                            "file:\n\n%1")
-                             .arg(QDir::toNativeSeparators(tempPath)));
+    QMessageBox::critical(this, tr("Paste"),
+                          tr("The symbol could not be written to a temporary "
+                             "file:\n\n%1")
+                              .arg(QDir::toNativeSeparators(tempPath)));
     return;
   }
 
@@ -1492,11 +1594,14 @@ void MainWin::pasteSymbolInto(SchView *view, const NodePtr &symbol,
       sch::core::recordrules::dropForbidden(
           tree.root(), sch::core::recordrules::Dest::Symbol);
   sch::core::recordrules::log(QStringLiteral("the clipboard"), omitted);
-  if (!omitted.isEmpty())
+  if (!omitted.isEmpty()) {
+    logdetail::keepClipboardCopy();
     SchOmittedDlg::warn(this, tr("Paste"),
                         tr("The copied symbol holds records a symbol may not "
                            "contain. They were not pasted:"),
-                        omitted, QString());
+                        omitted, QString(), tr("the clipboard"),
+                        reportAction(QString(), false));
+  }
 
   // Revert's swap: the whole document exchanged, and one Undo brings
   // back the empty symbol exactly.  Where it was drawn, not at the
@@ -1538,14 +1643,29 @@ void MainWin::pasteImage(SchView *view, const SchClpbrd::ClipContent &content) {
     }
   }
   if (bytes.isEmpty() && !content.image.isNull()) {
-    QBuffer buffer(&bytes);
-    buffer.open(QIODevice::WriteOnly);
-    content.image.save(&buffer, "PNG");
+    SchItemRect::writePng(content.image, bytes);
     pixels = content.image.size();
   }
   if (bytes.isEmpty()) {
-    QMessageBox::warning(this, tr("Paste"),
-                         tr("The picture on the clipboard could not be read."));
+    qWarning().noquote()
+        << "Paste: picture not read." << logdetail::clipboard()
+        << QStringLiteral("| SVG %1 bytes").arg(content.svg.size())
+        << (content.encoded.isEmpty() ? QStringLiteral("| no encoded bytes")
+                                      : QStringLiteral("| encoded: ") +
+                                            logdetail::image(content.encoded))
+        << QStringLiteral("| Qt image %1")
+               .arg(content.image.isNull() ? QStringLiteral("none")
+                                           : QStringLiteral("present"));
+    logdetail::keepClipboardCopy(
+        {{QStringLiteral("tried_encoded.bin"), content.encoded},
+         {QStringLiteral("tried_svg.svg"), content.svg}});
+    errordlg::Message message;
+    message.title  = tr("Paste");
+    message.text   = tr("The picture on the clipboard could not be read.");
+    message.kept   = tr("the clipboard");
+    message.report = reportAction(QString(), false);
+    message.helpId = QStringLiteral("file.parse");
+    showFailure(message);
     return;
   }
 
@@ -1588,10 +1708,26 @@ void MainWin::autogenerateSymbol(SchView *view, const QString &text,
   const AutoSymbol::Result  result =
       AutoSymbol::build(contents, entireText || !fromFile);
   if (result.element == nullptr) {
-    QMessageBox::warning(
-        this, tr("Autogenerate Symbol"),
-        fromFile ? QStringLiteral("%1\n\n%2").arg(fileName, result.error)
-                 : result.error);
+    qWarning().noquote() << "Autogenerate Symbol:" << result.error
+                         << (fromFile ? QStringLiteral("| from ") + fileName
+                                      : QStringLiteral("| from the clipboard"))
+                         << "| text" << logdetail::quoted(text, 400);
+    // The file's text as read (decoded, saved as UTF-8).
+    if (fromFile)
+      sch::app::log::keepCopy(QStringLiteral("Problem_Files/") + fileName,
+                              text.toUtf8());
+    else logdetail::keepClipboardCopy();
+    errordlg::Message message;
+    message.title  = tr("Autogenerate Symbol");
+    message.text   = fromFile ? tr("Could not make a symbol from %1.\n\n%2")
+                                  .arg(fileName, result.error)
+                              : tr("Could not make a symbol from the "
+                                     "clipboard's text.\n\n%1")
+                                  .arg(result.error);
+    message.kept   = fromFile ? tr("the file") : tr("the clipboard");
+    message.report = reportAction(QString(), false);
+    message.helpId = QStringLiteral("file.parse");
+    showFailure(message);
     return;
   }
 
@@ -1698,7 +1834,9 @@ void MainWin::openModelTextWindows(const QStringList &paths) {
   for (const QString &path : paths) {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) {
-      QMessageBox::warning(
+      qWarning().noquote() << "Open model text:" << file.errorString() << "|"
+                           << logdetail::file(path);
+      QMessageBox::critical(
           this, tr("Open"),
           tr("Could not read %1:\n\n%2")
               .arg(QDir::toNativeSeparators(path), file.errorString()));
@@ -1713,7 +1851,7 @@ void MainWin::openModelTextWindows(const QStringList &paths) {
     win->setFileFilters(
         {tr("Library Files (*.lib *.txt *.sub *.mod *.inc *.cir)"),
          tr("All Files (*.*)")});
-    win->setSuggestedPath(QDir(saveStartDir()).filePath(name));
+    win->setSuggestedPath(QDir(dialogFolder()).filePath(name));
     win->setRawText(bytes, ModelText::decode(bytes));
     win->show();
   }
@@ -1734,6 +1872,9 @@ void MainWin::dropContent(SchView *view, const QStringList &paths,
   case SchClpbrd::FilesUse::None:
     // A drop is refused before it gets here (SchView::classifyFileDrop()),
     // and Paste is not offered for these in a Release build.
+    for (const QString &dropped : paths)
+      qWarning().noquote() << title << "of files: not usable |"
+                           << logdetail::file(dropped, 16);
     QMessageBox::warning(
         this, title,
         tr("QSchEdit takes one picture or one file of SPICE model text at a "
@@ -1750,7 +1891,18 @@ void MainWin::dropContent(SchView *view, const QStringList &paths,
     QSize      pixels;
     QString    error;
     if (!SchItemRect::loadImageFile(paths.first(), bytes, pixels, error)) {
-      QMessageBox::warning(this, title, error);
+      qWarning().noquote() << title << "of a picture file:" << error << "|"
+                           << logdetail::file(paths.first(), 16);
+      logdetail::keepFileCopy(paths.first());
+      errordlg::Message message;
+      message.title = title;
+      message.text = errordlg::fileMessage(tr("Could not use %1 as a picture."),
+                                           paths.first(), error);
+      message.path  = paths.first();
+      message.kept = tr("the file");
+      message.report = reportAction(paths.first(), false);
+      message.helpId = QStringLiteral("file.parse");
+      showFailure(message);
       return;
     }
     QList<QPair<QByteArray, QSize>> pictures = {{bytes, pixels}};
@@ -1767,7 +1919,9 @@ void MainWin::dropContent(SchView *view, const QStringList &paths,
   const QString name = QFileInfo(path).fileName();
   QFile         file(path);
   if (!file.open(QIODevice::ReadOnly)) {
-    QMessageBox::warning(
+    qWarning().noquote() << title << "of a model file:" << file.errorString()
+                         << "|" << logdetail::file(path);
+    QMessageBox::critical(
         this, title,
         tr("Could not read %1:\n\n%2")
             .arg(QDir::toNativeSeparators(path), file.errorString()));
@@ -1817,57 +1971,305 @@ void MainWin::convertNewPictures(QList<QPair<QByteArray, QSize>> &pictures) {
 
 void MainWin::notePictureFixes(const SchItemRect::PictureFixes &fixes) {
   if (fixes.converted == 0) return;
+
+  // A picture is written as hexadecimal text: Two characters a byte.
+  const QString saved =
+      QLocale().toString(static_cast<qlonglong>(fixes.bytesSaved * 2));
   ui->statBar->showMessage(
-      tr("%n picture(s) converted to PNG: %1 bytes smaller in the file.", "",
-         fixes.converted)
-          .arg(
-              QLocale().toString(static_cast<qlonglong>(fixes.bytesSaved * 2))),
+      (fixes.converted == 1)
+          ? tr("1 picture converted to PNG: %1 bytes smaller in the file.")
+                .arg(saved)
+          : tr("%1 pictures converted to PNG: %2 bytes smaller in the file.")
+                .arg(fixes.converted)
+                .arg(saved),
       8000);
 }
 
-int MainWin::bmpPictureCount() const {
+int MainWin::pictureCount() const {
   const SchView *view = activeView();
   if (view == nullptr || view->scene() == nullptr) return 0;
 
   int count = 0;
   for (QGraphicsItem *item : view->scene()->items()) {
     const SchItemRect *rect = dynamic_cast<const SchItemRect *>(item);
-    if (rect != nullptr && SchItemRect::needsPng(rect->imageBytes())) ++count;
+    if (rect != nullptr && !rect->imageBytes().isEmpty()) ++count;
   }
   return count;
 }
 
-void MainWin::onConvertBmpPictures() {
+// The size of a picture of `bytes` in the file: Written as hexadecimal
+// text, two characters a byte.
+static QString pictureFileSize(qsizetype bytes) {
+  return QLocale().toString(static_cast<qlonglong>(bytes) * 2);
+}
+
+namespace {
+
+// One picture in Compress Images: Its file as it is and as each choice
+// would leave it, and the row's boxes.
+struct CompressRow {
+  SchItemRect     *rect = nullptr;
+  QByteArray       bytes;      // as it is
+  QByteArray       compressed; // smaller; empty if it cannot be made so
+  QByteArray       stripped;   // without its SVG; empty if it hides none
+  QByteArray       both;       // compressed, then without its SVG
+  QTreeWidgetItem *item        = nullptr;
+  QCheckBox       *compressBox = nullptr;
+  QCheckBox       *svgBox      = nullptr;
+
+  // The file as the boxes leave it.
+  const QByteArray &result() const {
+    const bool compress = compressBox != nullptr && compressBox->isChecked();
+    const bool strip    = svgBox != nullptr && svgBox->isChecked();
+    if (compress && strip) return both;
+    if (compress) return compressed;
+    if (strip) return stripped;
+    return bytes;
+  }
+};
+
+// A box centered in its cell.
+QCheckBox *cellBox(QTreeWidget *list, QTreeWidgetItem *item, int column) {
+  QWidget     *cell   = new QWidget(list);
+  QHBoxLayout *layout = new QHBoxLayout(cell);
+  layout->setContentsMargins(0, 0, 0, 0);
+  layout->setAlignment(Qt::AlignCenter);
+  QCheckBox *box = new QCheckBox(cell);
+  layout->addWidget(box);
+  list->setItemWidget(item, column, cell);
+  return box;
+}
+
+} // namespace
+
+void MainWin::onCompressImages() {
   SchView *view = activeView();
   if (view == nullptr || view->scene() == nullptr ||
       view->undoStack() == nullptr)
     return;
+  QGraphicsScene *scene = view->scene();
 
-  // Every BMP and TIFF picture, those inside parts' symbols too, in one
-  // step.
-  QUndoCommand *group =
-      new QUndoCommand(tr("Convert BMP and TIFF Pictures to PNG"));
-  SchItemRect::PictureFixes fixes;
-  for (QGraphicsItem *item : view->scene()->items()) {
+  enum Column {
+    kColCompress,
+    kColStrip,
+    kColWhere,
+    kColFormat,
+    kColPixels,
+    kColSvg,
+    kColNow,
+    kColAfter,
+    kColNote,
+    kColCount
+  };
+
+  // Every picture, those inside parts' symbols too, with what each
+  // choice would make of it worked out now, so the sizes are exact.
+  QList<CompressRow> rows;
+  for (QGraphicsItem *item : scene->items()) {
     SchItemRect *rect = dynamic_cast<SchItemRect *>(item);
     if (rect == nullptr) continue;
 
-    const QByteArray bytes = rect->imageBytes();
-    const QByteArray png   = SchItemRect::toPng(bytes);
-    if (png.isEmpty()) continue;
+    CompressRow row;
+    row.rect  = rect;
+    row.bytes = rect->imageBytes();
+    if (row.bytes.isEmpty()) continue;
 
-    new ReplaceImageCmd(rect, png, rect->controlPoints().value(1), group);
-    ++fixes.converted;
-    fixes.bytesSaved += bytes.size() - png.size();
+    row.compressed = SchItemRect::needsPng(row.bytes)
+                         ? SchItemRect::toPng(row.bytes)
+                         : SchItemRect::recompressedPng(row.bytes);
+    if (row.compressed.size() >= row.bytes.size()) row.compressed.clear();
+    row.stripped = SchItemRect::withoutSvg(row.bytes);
+    row.both     = row.compressed.isEmpty()
+                       ? row.stripped
+                       : SchItemRect::withoutSvg(row.compressed);
+    rows.append(row);
   }
 
+  if (rows.isEmpty()) {
+    QMessageBox::information(this, tr("Compress Images"),
+                             tr("There are no pictures to compress."));
+    return;
+  }
+
+  QDialog dlg(this);
+  dlg.setWindowTitle(tr("Compress Images"));
+  QVBoxLayout *layout = new QVBoxLayout(&dlg);
+  layout->addWidget(new QLabel(
+      tr("Check the pictures to compress. They look the same afterward; "
+         "only the file gets smaller. BMP and TIFF pictures become PNG."),
+      &dlg));
+
+  QTreeWidget *list = new QTreeWidget(&dlg);
+  list->setRootIsDecorated(false);
+  list->setColumnCount(kColCount);
+  list->setHeaderLabels({tr("Compress"), tr("Remove SVG"), tr("Where"),
+                         tr("Format"), tr("Pixels"), tr("SVG"),
+                         tr("In the file now"), tr("After"), tr("Note")});
+  for (int col : {kColSvg, kColNow, kColAfter})
+    list->headerItem()->setTextAlignment(col,
+                                         Qt::AlignRight | Qt::AlignVCenter);
+
+  const QString svgTip =
+      tr("QSpice shows the picture the same without its SVG, but QSchEdit "
+         "can then no longer redraw it sharply when it is zoomed or resized: "
+         "Its resolution in QSchEdit is lower.");
+
+  for (CompressRow &row : rows) {
+    const SchItemRect::ImageInfo info = SchItemRect::imageInfo(row.bytes);
+
+    // A part's picture is found by its part; a picture on its own, by
+    // where it is.
+    QString where;
+    if (QGraphicsItem *top = row.rect->topLevelItem(); top != row.rect) {
+      where = tr("In %1's symbol").arg(SchProbe::designator(top));
+    } else {
+      const QPointF center = row.rect->sceneBoundingRect().center();
+      where                = tr("At (%1, %2)")
+                  .arg(std::lround(center.x()))
+                  .arg(std::lround(center.y()));
+    }
+
+    const QString pixels = info.pixels.isValid()
+                               ? QStringLiteral("%1 %2 %3")
+                                     .arg(info.pixels.width())
+                                     .arg(QChar(0x00D7))
+                                     .arg(info.pixels.height())
+                               : QString();
+    const QString format =
+        info.format.isEmpty() ? tr("Unreadable") : info.format;
+
+    QString note;
+    if (!row.compressed.isEmpty())
+      note = SchItemRect::needsPng(row.bytes) ? tr("Becomes PNG.")
+                                              : tr("Written again, smaller.");
+    else if (info.format.compare(QStringLiteral("JPEG"), Qt::CaseInsensitive) ==
+             0)
+      note = tr("JPEG: Kept as it is.");
+    else if (info.format.compare(QStringLiteral("PNG"), Qt::CaseInsensitive) ==
+             0)
+      note = tr("Already as small as QSchEdit can make it.");
+    else note = tr("Kept as it is.");
+
+    row.item = new QTreeWidgetItem(list);
+    row.item->setText(kColWhere, where);
+    row.item->setText(kColFormat, format);
+    row.item->setText(kColPixels, pixels);
+    row.item->setText(kColSvg, (info.svgStoredBytes > 0)
+                                   ? pictureFileSize(info.svgStoredBytes)
+                                   : QString());
+    row.item->setText(kColNow, pictureFileSize(row.bytes.size()));
+    row.item->setText(kColNote, note);
+    for (int col : {kColSvg, kColNow, kColAfter})
+      row.item->setTextAlignment(col, Qt::AlignRight | Qt::AlignVCenter);
+
+    row.compressBox = cellBox(list, row.item, kColCompress);
+    row.compressBox->setEnabled(!row.compressed.isEmpty());
+    row.compressBox->setChecked(!row.compressed.isEmpty());
+
+    if (!row.stripped.isEmpty()) {
+      row.svgBox = cellBox(list, row.item, kColStrip);
+      row.svgBox->setToolTip(svgTip);
+    }
+  }
+  for (int col = 0; col < kColCount; ++col) list->resizeColumnToContents(col);
+  layout->addWidget(list, 1);
+
+  QLabel *total = new QLabel(&dlg);
+  layout->addWidget(total);
+
+  QDialogButtonBox *buttons = new QDialogButtonBox(&dlg);
+  QPushButton      *compressBtn =
+      buttons->addButton(tr("Compress"), QDialogButtonBox::AcceptRole);
+  buttons->addButton(QDialogButtonBox::Cancel);
+  connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+  connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+  layout->addWidget(buttons);
+
+  // The After column and the total, as the boxes stand.
+  const std::function<void()> recount = [&rows, total, compressBtn]() {
+    int       changing = 0;
+    qsizetype saved    = 0;
+    for (const CompressRow &row : rows) {
+      const QByteArray &result = row.result();
+      row.item->setText(kColAfter, pictureFileSize(result.size()));
+      if (result.size() == row.bytes.size() && result == row.bytes) continue;
+      ++changing;
+      saved += row.bytes.size() - result.size();
+    }
+    total->setText(tr("Pictures to change: %1. The file gets %2 bytes "
+                      "smaller.")
+                       .arg(changing)
+                       .arg(pictureFileSize(saved)));
+    compressBtn->setEnabled(changing > 0);
+  };
+  for (const CompressRow &row : rows) {
+    connect(row.compressBox, &QCheckBox::toggled, &dlg, recount);
+    if (row.svgBox != nullptr)
+      connect(row.svgBox, &QCheckBox::toggled, &dlg, recount);
+  }
+  recount();
+
+  // The current row's picture -- a part's, by its part -- selected and
+  // shown on the canvas; the selection as it was afterward.
+  const QList<QGraphicsItem *> selectedBefore = scene->selectedItems();
+  connect(list, &QTreeWidget::currentItemChanged, &dlg,
+          [&rows, scene, view](QTreeWidgetItem *current) {
+            for (const CompressRow &row : rows) {
+              if (row.item != current) continue;
+              QGraphicsItem *top = row.rect->topLevelItem();
+              scene->clearSelection();
+              top->setSelected(true);
+              view->ensureVisible(top);
+              return;
+            }
+          });
+  list->setCurrentItem(rows.first().item);
+
+  // qMin(), not std::min(): <windows.h>, included here, defines min().
+  dlg.resize(qMin(list->header()->length() + 60, 1000), 360);
+  const bool compress = (dlg.exec() == QDialog::Accepted);
+
+  scene->clearSelection();
+  for (QGraphicsItem *item : selectedBefore) item->setSelected(true);
+  if (!compress) return;
+
+  QUndoCommand *group     = new QUndoCommand(tr("Compress Images"));
+  int           nCompress = 0;
+  int           nStrip    = 0;
+  qsizetype     saved     = 0;
+  for (const CompressRow &row : rows) {
+    const QByteArray &result = row.result();
+    if (result == row.bytes) continue;
+
+    new ReplaceImageCmd(row.rect, result, row.rect->controlPoints().value(1),
+                        group);
+    if (row.compressBox->isChecked()) ++nCompress;
+    if (row.svgBox != nullptr && row.svgBox->isChecked()) ++nStrip;
+    saved += row.bytes.size() - result.size();
+  }
   if (group->childCount() == 0) {
     delete group;
-    ui->statBar->showMessage(tr("No BMP or TIFF pictures to convert."), 5000);
     return;
   }
   view->undoStack()->push(group);
-  notePictureFixes(fixes);
+
+  QStringList did;
+  if (nCompress == 1) did.append(tr("Compressed 1 picture"));
+  else if (nCompress > 1)
+    did.append(tr("Compressed %1 pictures").arg(nCompress));
+  if (nStrip == 1)
+    did.append(nCompress > 0 ? tr("removed the SVG from 1 picture")
+                             : tr("Removed the SVG from 1 picture"));
+  else if (nStrip > 1)
+    did.append((nCompress > 0 ? tr("removed the SVG from %1 pictures")
+                              : tr("Removed the SVG from %1 pictures"))
+                   .arg(nStrip));
+
+  QMessageBox::information(
+      this, tr("Compress Images"),
+      did.join(tr(" and ")) +
+          tr(". The file is %1 bytes smaller.").arg(pictureFileSize(saved)) +
+          QStringLiteral("\n\n") + tr("Edit > Undo puts them back."));
 }
 
 void MainWin::onSymCopyToClipboard() {
@@ -1882,7 +2284,17 @@ void MainWin::onSymCopyToClipboard() {
 void MainWin::newSymFrom(const QString &tempPath) {
   ItemTreeIO::ParseResult res =
       ItemTreeIO::readFile(tempPath.toStdString(), false);
+
+  // The records as the clipboard gave them, for a report if they do not
+  // read or some are left out -- the file is removed now.
+  QByteArray copied;
+  {
+    QFile file(tempPath);
+    if (file.open(QIODevice::ReadOnly)) copied = file.readAll();
+  }
   QFile::remove(tempPath);
+  const QString copyName =
+      QStringLiteral("Problem_Files/Clipboard/symbol.qsym");
 
   SchView *view = activeView();
   if (view == nullptr || view->docType() != SchView::DocType::Sym) return;
@@ -1893,7 +2305,18 @@ void MainWin::newSymFrom(const QString &tempPath) {
   if (!isSymbol) {
     qWarning().noquote() << "New symbol from the clipboard: not read --"
                          << QString::fromStdString(res.error);
-    ui->statBar->showMessage(tr("The copied symbol could not be read."), 5000);
+    sch::app::log::keepCopy(copyName, copied);
+    errordlg::Message message;
+    message.title = tr("Open as New Symbol");
+    message.text =
+        tr("The copied symbol could not be read.\n\n%1")
+            .arg(res.ok ? tr("The records are not a symbol.")
+                        : errordlg::parseErrorText(
+                              QString::fromStdString(res.error), res.line));
+    message.kept   = tr("the copied symbol");
+    message.report = reportAction(QString(), false);
+    message.helpId = QStringLiteral("file.parse");
+    showFailure(message);
     return;
   }
 
@@ -1915,13 +2338,16 @@ void MainWin::newSymFrom(const QString &tempPath) {
 
   // Said once the window is up: this runs before it is shown when the
   // window was started for it.
-  if (!omitted.isEmpty())
-    QTimer::singleShot(0, this, [this, omitted]() {
+  if (!omitted.isEmpty()) {
+    sch::app::log::keepCopy(copyName, copied);
+    const std::function<void()> report = reportAction(QString(), false);
+    QTimer::singleShot(0, this, [this, omitted, report]() {
       SchOmittedDlg::warn(this, tr("Open as New Symbol"),
                           tr("The copied symbol holds records a symbol may "
                              "not contain. They were left out:"),
-                          omitted, QString());
+                          omitted, QString(), tr("the copied symbol"), report);
     });
+  }
 }
 
 bool MainWin::checkOpenElsewhere(const QString &path, QWidget *dlgParent) {
@@ -1993,7 +2419,7 @@ void MainWin::openInTextEditor(const QString &path) {
     return;
 
   qWarning().noquote() << "Open:" << error;
-  QMessageBox::warning(this, tr("Open"), error);
+  QMessageBox::critical(this, tr("Open"), error);
 }
 
 void MainWin::openFiles(const QStringList &allPaths) {
@@ -2062,6 +2488,15 @@ void MainWin::openFile(const QString &path, bool demo, bool asked) {
   if (!asked && checkOpenElsewhere(path, this)) return;
 
   if (!canReuseWindow()) {
+    // Read here first (Robert, 2026-12-18): A file that cannot be read is
+    // reported in THIS window, where the user asked for it, and no window
+    // is started for it.  The new window reads it again; it is quick.
+    const ItemTreeIO::ParseResult res = sch::app::readDocument(path);
+    if (!res.ok) {
+      reportOpenFailure(path, QString::fromStdString(res.error), res.line);
+      return;
+    }
+
     // -copy: the check above has been made, and answered.
     QStringList args = {path, QString::fromLatin1(AppInstances::kCopySwitch)};
     if (demo) args << QString::fromLatin1(AppInstances::kDemoSwitch);
@@ -2069,27 +2504,15 @@ void MainWin::openFile(const QString &path, bool demo, bool asked) {
     return;
   }
 
+  // An open that fails leaves the window as it was: Still free to reuse.
   windowUsed = true;
-  loadFile(path, demo);
+  if (!loadFile(path, demo)) windowUsed = false;
 }
 
 bool MainWin::loadFile(const QString &path, bool demo) {
-  // A .qsym is read with the four-byte file header OPTIONAL: QSpice
-  // writes it, but the symbol files shipped in its install folders have
-  // none (see SymFolders). Schematics are read strictly. Saving always
-  // writes the header (ItemTreeIO::write()).
-  const bool isSymFile = QFileInfo(path).suffix().compare(
-                             QStringLiteral("qsym"), Qt::CaseInsensitive) == 0;
-  const ItemTreeIO::ParseResult res =
-      ItemTreeIO::readFile(path.toStdString(), !isSymFile);
-
+  const ItemTreeIO::ParseResult res = sch::app::readDocument(path);
   if (!res.ok) {
-    QString msg =
-        tr("Failed to parse file:\n%1").arg(QString::fromStdString(res.error));
-    if (res.line > 0) msg += tr("\n(line %1)").arg(res.line);
-    qWarning().noquote() << "Open failed:" << path << "-"
-                         << QString::fromStdString(res.error);
-    QMessageBox::warning(this, tr("Open"), msg);
+    reportOpenFailure(path, QString::fromStdString(res.error), res.line);
     return false;
   }
 
@@ -2167,6 +2590,7 @@ bool MainWin::loadFile(const QString &path, bool demo) {
   if (!demo) {
     prefs.addRecentFile(path);
     rebuildRecentFilesMenu();
+    setWorkingFolderFrom(path);
   }
 
   // What was left out makes the document differ from the file: it is
@@ -2192,16 +2616,22 @@ bool MainWin::loadFile(const QString &path, bool demo) {
   // first edit (Robert, 2026-11-21).
   updtContentActs();
 
-  if (!omitted.isEmpty()) warnOmitted(info.fileName(), omitted);
+  if (!omitted.isEmpty()) warnOmitted(path, omitted);
   return true;
 }
 
 void MainWin::warnOmitted(
-    const QString                                &fileName,
+    const QString                                &path,
     const QList<sch::core::recordrules::Omitted> &omitted) {
+  // The file as it is, records and all: The report's copy of the document
+  // is written from what was loaded, without them.
+  logdetail::keepFileCopy(path);
+
   // After the window is up, not from inside the load: a file opened from
   // the command line loads before the window is shown.
-  QTimer::singleShot(0, this, [this, fileName, omitted]() {
+  const QString               fileName = QFileInfo(path).fileName();
+  const std::function<void()> report   = reportAction(path, false);
+  QTimer::singleShot(0, this, [this, fileName, omitted, report]() {
     SchOmittedDlg::warn(this, tr("Records Omitted"),
                         tr("%1 contains records that are not allowed where "
                            "they are. They were "
@@ -2210,8 +2640,48 @@ void MainWin::warnOmitted(
                         omitted,
                         tr("The document is marked as modified: saving it "
                            "writes the file without "
-                           "them. The log lists every record."));
+                           "them. The log lists every record."),
+                        tr("the file"), report);
   });
+}
+
+void MainWin::showFailure(const errordlg::Message &message) {
+  if (isVisible()) {
+    errordlg::show(this, message);
+    return;
+  }
+
+  // Started for a file that failed: The window first, then the message
+  // over it, so it is plain which window it belongs to.
+  QTimer::singleShot(0, this,
+                     [this, message]() { errordlg::show(this, message); });
+}
+
+std::function<void()> MainWin::reportAction(const QString &failedPath,
+                                            bool           documentOff) {
+  const QString folder =
+      failedPath.isEmpty() ? QString() : QFileInfo(failedPath).absolutePath();
+  return [this, folder, documentOff]() {
+    saveDiagReport(folder.isEmpty() ? reportFolder() : folder, documentOff);
+  };
+}
+
+void MainWin::reportOpenFailure(const QString &path, const QString &error,
+                                int line) {
+  qWarning().noquote() << "Open failed:" << path << "-" << error << "|"
+                       << logdetail::file(path, 16) << failingLine(path, line);
+  logdetail::keepFileCopy(path);
+  lastFailedPath = path;
+
+  errordlg::Message message;
+  message.title  = tr("Open");
+  message.text   = errordlg::fileMessage(tr("Could not open %1."), path,
+                                         errordlg::parseErrorText(error, line));
+  message.path   = path;
+  message.kept   = tr("the file");
+  message.report = reportAction(path, true);
+  message.helpId = QStringLiteral("file.parse");
+  showFailure(message);
 }
 
 bool MainWin::startWith(const AppInstances::StartArgs &args) {
@@ -2234,6 +2704,11 @@ bool MainWin::startWith(const AppInstances::StartArgs &args) {
     if (QGuiApplication::screenAt(at) != nullptr) move(at);
   }
 
+  // Started from another window: Its working folder, until a file opened
+  // here replaces it.
+  if (!args.folder.isEmpty() && QFileInfo(args.folder).isDir())
+    workingFolder = QDir::toNativeSeparators(args.folder);
+
   // Started FOR a document -- a new one, or a file -- the window is not
   // free for File > New to reuse.
   if (!newKind.isEmpty() || !path.isEmpty()) windowUsed = true;
@@ -2252,7 +2727,9 @@ bool MainWin::startWith(const AppInstances::StartArgs &args) {
   // instance before it ever appears.
   if (!copy && checkOpenElsewhere(path, nullptr)) return false;
 
-  loadFile(path, demo);
+  // A file that fails leaves an untitled window, free to reuse, with the
+  // message over it once shown -- and the evidence for a report.
+  if (!loadFile(path, demo)) windowUsed = false;
   return true;
 }
 
@@ -2423,13 +2900,23 @@ void MainWin::onRevert() {
   // Read as Open reads it -- a symbol's header optional, records the
   // editor does not allow left out.
   const bool              isSym = currView->docType() == SchView::DocType::Sym;
-  ItemTreeIO::ParseResult res =
-      ItemTreeIO::readFile(path.toStdString(), !isSym);
+  ItemTreeIO::ParseResult res   = sch::app::readDocument(path);
   if (!res.ok) {
-    QMessageBox::warning(this, tr("Revert"),
-                         tr("Could not read the file:\n%1\n\n%2")
-                             .arg(QDir::toNativeSeparators(path),
-                                  QString::fromStdString(res.error)));
+    qWarning().noquote() << "Revert failed:"
+                         << QString::fromStdString(res.error) << "|"
+                         << logdetail::file(path, 16)
+                         << failingLine(path, res.line);
+    logdetail::keepFileCopy(path);
+    errordlg::Message message;
+    message.title = tr("Revert");
+    message.text  = errordlg::fileMessage(
+        tr("Could not open %1."), path,
+        errordlg::parseErrorText(QString::fromStdString(res.error), res.line));
+    message.path   = path;
+    message.kept   = tr("the file");
+    message.report = reportAction(path, false);
+    message.helpId = QStringLiteral("file.parse");
+    showFailure(message);
     return;
   }
 
@@ -2451,7 +2938,7 @@ void MainWin::onRevert() {
   else stack->resetClean();
 
   updtWindowTitle();
-  if (!omitted.isEmpty()) warnOmitted(fileName, omitted);
+  if (!omitted.isEmpty()) warnOmitted(path, omitted);
 }
 
 bool MainWin::saveDocAs(SchView *view) {
@@ -2463,14 +2950,14 @@ bool MainWin::saveDocAs(SchView *view) {
                                        ? tr("QSpice Symbol (*.qsym)")
                                        : tr("QSpice Schematic (*.qsch)");
 
-  // An untitled document or a demo starts in the default save folder --
+  // An untitled document or a demo starts in the working folder --
   // a demo under its own name; anything else beside its own file.
   const bool    demo      = view->property(kDemoProp).toBool();
   const QString name      = view->filePath().isEmpty()
                                 ? tr("Untitled") + ext
                                 : QFileInfo(view->filePath()).fileName();
   const QString suggested = (view->filePath().isEmpty() || demo)
-                                ? QDir(saveStartDir()).filePath(name)
+                                ? QDir(dialogFolder()).filePath(name)
                                 : view->filePath();
 
   // Asked again until the name is one no other window has open: two
@@ -2541,7 +3028,11 @@ bool MainWin::saveDoc(SchView *view) {
   QString error;
   if (writeDoc(view, error)) return true;
 
-  QMessageBox::warning(this, tr("Save"), error);
+  qWarning().noquote() << "Save failed:" << logdetail::quoted(error) << "|"
+                       << logdetail::file(view->filePath()) << "|"
+                       << logdetail::file(
+                              QFileInfo(view->filePath()).absolutePath());
+  QMessageBox::critical(this, tr("Save"), error);
   return false;
 }
 
@@ -2602,6 +3093,7 @@ bool MainWin::writeDoc(SchView *view, QString &error) {
   // has no business being offered as somewhere to return to.
   prefs.addRecentFile(view->filePath());
   rebuildRecentFilesMenu();
+  setWorkingFolderFrom(view->filePath());
 
   view->undoStack()->setClean();
   view->setProperty(kOmittedOnLoadProp, false);
@@ -2640,7 +3132,7 @@ void MainWin::openSymbolCopy(const NodePtr &component, const QString &fileName,
     win->setDocTitle(tr("%1 (copy)").arg(copyName));
     dlghelp::setHelpId(win, QStringLiteral("symbol.text"));
     win->setFileFilters({tr("QSpice Symbol (*.qsym)"), tr("All Files (*.*)")});
-    win->setSuggestedPath(QDir(saveStartDir()).filePath(copyName));
+    win->setSuggestedPath(QDir(dialogFolder()).filePath(copyName));
     win->setRawText(bytes, sch::core::decodeCp1252(bytes.mid(4)));
     win->show();
     return;
@@ -2648,7 +3140,7 @@ void MainWin::openSymbolCopy(const NodePtr &component, const QString &fileName,
 
   // To edit: written to a file of this process's own in the temporary
   // folder, and opened from there as a DEMO is -- its first Save asks
-  // where, starting in the default save folder, and it never joins the
+  // where, starting in the working folder, and it never joins the
   // recent list from there.
   const QString dir =
       QDir(QDir::tempPath())
@@ -2660,7 +3152,9 @@ void MainWin::openSymbolCopy(const NodePtr &component, const QString &fileName,
   QFile file(path);
   if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate) ||
       file.write(bytes) != bytes.size()) {
-    QMessageBox::warning(
+    qWarning().noquote() << "Open Copy: not written:" << file.errorString()
+                         << "|" << logdetail::file(path);
+    QMessageBox::critical(
         this, tr("Open Copy"),
         tr("Could not write the copy:\n%1\n\n%2")
             .arg(QDir::toNativeSeparators(path), file.errorString()));
@@ -2774,7 +3268,10 @@ void MainWin::onViewNetlist() {
 
   const QString quxExe = sch::link::install::quxExePath();
   if (quxExe.isEmpty()) {
-    QMessageBox::warning(
+    qWarning().noquote() << "Netlist: QUX.exe not found | QSpice folder"
+                         << logdetail::quoted(
+                                sch::link::install::installPath());
+    QMessageBox::critical(
         this, tr("Netlist"),
         tr("QUX.exe was not found, so no netlist can be made."));
     return;
@@ -2818,6 +3315,15 @@ void MainWin::onViewNetlist() {
                          tr("All Files (*.*)")});
     win->setSuggestedPath(suggested);
     win->setRefreshHandler([this]() { onViewNetlist(); });
+    // QSpice's netlist colors -- see NetlistHighlighter -- and its font:
+    // Courier New Bold, at the size the text windows use.
+    new sch::app::NetlistHighlighter(win->document());
+    QFont font = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+    font.setFamilies({QStringLiteral("Courier New")});
+    font.setStyleHint(QFont::Monospace);
+    font.setBold(true);
+    win->setTextFont(font);
+    win->setPaperColors(Qt::white, Qt::black);
     // As the BOM's: this window to the front, restored if minimized.
     win->setShowSourceHandler(tr("Show Sc&hematic"), [this]() {
       if (isMinimized()) showNormal();
@@ -2836,7 +3342,7 @@ void MainWin::onViewNetlist() {
   // there is a result -- and noted under the text as well.
   connect(run, &NetlistRun::exited, this, [this](int exitCode) {
     if (exitCode == 0) return;
-    QMessageBox::warning(
+    QMessageBox::critical(
         this, tr("Netlist"),
         tr("QUX.exe returned exit code %1 (0x%2).")
             .arg(exitCode)
@@ -2844,11 +3350,19 @@ void MainWin::onViewNetlist() {
   });
 
   connect(run, &NetlistRun::succeeded, win,
-          [win](const QByteArray &bytes, const QString &text,
-                const QString &notes) {
+          [this, win](const QByteArray &bytes, const QString &text,
+                      const QString &notes) {
             // Saved as QUX's own bytes -- see NetlistRun::succeeded().
             win->setRawText(bytes, text);
-            win->setMessage(notes);
+
+            // QUX's own notes, then any .options set inconsistently.
+            namespace directives    = sch::link::directives;
+            const QString conflicts = reportOptionConflicts(
+                directives::options(directives::topLevelStatements(text)));
+            QStringList message;
+            if (!notes.isEmpty()) message.append(notes);
+            if (!conflicts.isEmpty()) message.append(conflicts);
+            win->setMessage(message.join(QLatin1Char('\n')));
             win->setRefreshing(false);
             win->show();
             win->raise();
@@ -2884,8 +3398,10 @@ bool MainWin::contentForQux(SchView *view, const QString &caption,
 
   const std::string data = ItemTreeIO::writeString(view->tree());
   if (data.empty()) {
-    QMessageBox::warning(this, caption,
-                         tr("The schematic produced no output to netlist."));
+    qWarning().noquote() << caption << "| the schematic wrote no output | file"
+                         << logdetail::quoted(view->filePath());
+    QMessageBox::critical(this, caption,
+                          tr("The schematic produced no output to netlist."));
     return false;
   }
 
@@ -2924,10 +3440,10 @@ bool MainWin::prepareDependents(SchView *view, const QString &caption,
     QStringList failed;
     if (NetlistDeps::saveModified(this, graph, failed)) return true;
 
-    QMessageBox::warning(this, caption,
-                         tr("These schematics could not be saved:\n\n%1\n\n"
-                            "Nothing was netlisted.")
-                             .arg(failed.join(QLatin1Char('\n'))));
+    QMessageBox::critical(this, caption,
+                          tr("These schematics could not be saved:\n\n%1\n\n"
+                             "Nothing was netlisted.")
+                              .arg(failed.join(QLatin1Char('\n'))));
     return false;
   }
 
@@ -2936,8 +3452,8 @@ bool MainWin::prepareDependents(SchView *view, const QString &caption,
     QString    error;
     if (!NetlistDeps::prepareTemps(graph, netlistTempPrefix(), topContent, deps,
                                    error)) {
-      QMessageBox::warning(this, caption,
-                           error + tr("\n\nNothing was netlisted."));
+      QMessageBox::critical(this, caption,
+                            error + tr("\n\nNothing was netlisted."));
       return false;
     }
 
@@ -3397,8 +3913,7 @@ void MainWin::updtPanelIcons() {
 
 void MainWin::createToolIcons() {
   // Light or dark, from the window's background, and the text color for
-  // the "a". Taken once: a light/dark switch while running keeps these
-  // until a restart.
+  // the "a".  Made again when the palette changes (changeEvent()).
   const bool   dark      = palette().color(QPalette::Window).lightness() < 128;
   const QColor textColor = palette().color(QPalette::WindowText);
   const QFont  iconFont  = font();
@@ -3522,6 +4037,14 @@ void MainWin::updtDrawIcons() {
     shape.first->setIcon(icon);
   }
 
+  for (const QPair<QAction *, arrange::Op> &act : arrangeActs()) {
+    QIcon icon;
+    for (const int size : kToolIconSizes)
+      icon.addPixmap(
+          toolicons::arrangeButton(act.second, size, textColor, dark));
+    act.first->setIcon(icon);
+  }
+
   QIcon comment;
   QIcon image;
   for (const int size : kToolIconSizes) {
@@ -3572,19 +4095,33 @@ void MainWin::onRunSim() {
 
   const QString caption = tr("Run Simulation");
 
-  // QSpice's choice of simulator: QSPICE64 normally, QSPICE80 (80-bit
-  // arithmetic) when Fast Math is off.
+  // The simulator Preferences chooses: QSPICE64 normally, QSPICE80
+  // (80-bit arithmetic) when Fast Math is off.  QSchEdit's own setting
+  // (Prefs::fastMath()), not QSpice's.  The schematic's .options may
+  // choose the other once the netlist is made (chooseSimExe below).
   const sch::link::install::SimPrograms programs =
-      sch::link::install::simPrograms(sch::link::prefs::fastMath());
+      sch::link::install::simPrograms(prefs.fastMath());
 
   if (!programs.missing.isEmpty()) {
-    QMessageBox::warning(
+    qWarning().noquote() << "Run Simulation: QSpice programs missing:"
+                         << programs.missing.join(QStringLiteral(", "))
+                         << "| QSpice folder"
+                         << logdetail::quoted(
+                                sch::link::install::installPath());
+    QMessageBox::critical(
         this, caption,
         tr("QSpice's programs were not found, so nothing can be "
            "simulated:\n\n%1")
             .arg(programs.missing.join(QLatin1Char('\n'))));
     return;
   }
+
+  // Every Output tab starts empty for the run (Robert, 2026-12-23):
+  // Before the DLL check, so a compile made for this run is kept.
+  for (const OutputPnl::Console console :
+       {OutputPnl::Console::Simulation, OutputPnl::Console::PostProcess,
+        OutputPnl::Console::Compile, OutputPnl::Console::Messages})
+    outputPnl->clear(console);
 
   // DLL ports with no complete type on this sheet, then DLLs older than
   // their source: compiled first, if the user wants.  Before anything
@@ -3621,10 +4158,7 @@ void MainWin::onRunSim() {
   simLaunchesViewer = false;
   ui->statBar->clearMessage();
 
-  // Not the Compile console: a compile just made for this run is worth
-  // keeping.
-  outputPnl->clear(OutputPnl::Console::Simulation);
-  outputPnl->clear(OutputPnl::Console::PostProcess);
+  // The consoles were cleared above, before the DLL check.
   outputPnl->showConsole(OutputPnl::Console::Simulation);
   ui->actViewOutput->setChecked(true);
 
@@ -3672,7 +4206,68 @@ void MainWin::onRunSim() {
     netlistWin->setMessage(QString());
   };
 
+  // The simulator, once the netlist is made: FASTMATH in the schematic's
+  // top-level .options if it is there (the last one), else Preferences.
+  // Said first on the Simulation console, so a run's arithmetic is never
+  // a guess.
+  simRun->chooseSimExe = [this](const QByteArray &netlist) -> QString {
+    namespace directives = sch::link::directives;
+
+    const QList<directives::Option> options = directives::options(
+        directives::topLevelStatements(NetlistRun::decodeOutput(netlist)));
+
+    bool                         fastMath = prefs.fastMath();
+    QString                      from     = tr("from Preferences");
+    const QString                name  = QLatin1String(directives::kFastMath);
+    const std::optional<QString> value = directives::lastValue(options, name);
+    if (value.has_value()) {
+      const std::optional<bool> on = directives::boolValue(*value);
+      if (on.has_value()) {
+        fastMath = *on;
+        from     = tr("from the schematic's .options");
+      } else {
+        outputPnl->appendLine(
+            OutputPnl::Console::Messages,
+            tr("FASTMATH=%1 in the schematic's .options is not true or "
+               "false. Preferences decides.")
+                .arg(*value));
+      }
+    }
+
+    const QString line =
+        fastMath ? tr("Fast Math: On (QSPICE64.exe, 64-bit math) %1")
+                 : tr("Fast Math: Off (QSPICE80.exe, 80-bit math) %1");
+    outputPnl->appendLine(OutputPnl::Console::Simulation, line.arg(from));
+
+    // Options set twice with different values: The simulator may obey a
+    // different one than the GUI did (FASTMATH: It checks the first).
+    const QString conflicts = reportOptionConflicts(options);
+    if (!conflicts.isEmpty()) {
+      outputPnl->appendLine(OutputPnl::Console::Simulation, conflicts);
+      if (netlistWin != nullptr) netlistWin->setMessage(conflicts);
+    }
+
+    // Preferences' simulator was checked before the run; the other one
+    // may be missing.
+    const QString exe = sch::link::install::simPrograms(fastMath).simExe;
+    if (exe.isEmpty() || !QFileInfo::exists(exe)) {
+      outputPnl->appendLine(OutputPnl::Console::Simulation,
+                            tr("%1 was not found, so nothing was simulated.")
+                                .arg(QDir::toNativeSeparators(exe)));
+      return QString();
+    }
+
+    // Then the simulator's own output, set apart from ours.
+    outputPnl->appendLine(OutputPnl::Console::Simulation,
+                          QString(40, QLatin1Char('-')));
+    return exe;
+  };
+
   simRun->onDone = [this](IpcSimRun::Outcome outcome) {
+    qInfo().noquote() << "Simulation"
+                      << (outcome == IpcSimRun::Outcome::Completed ? "completed"
+                          : outcome == IpcSimRun::Outcome::Aborted ? "aborted"
+                                                                   : "failed");
     // Its .qraw and .qopraw, to be deleted with the window -- see
     // recordRunFiles().
     recordRunFiles(simRun->qrawPath());
@@ -3705,6 +4300,10 @@ void MainWin::onRunSim() {
   // time it returns.
   IpcSimRun *run = simRun;
   runStartedAt   = QDateTime::currentDateTime().addSecs(-1);
+  qInfo().noquote() << "Simulation started:"
+                    << (params.schPath.isEmpty()
+                            ? QStringLiteral("(untitled)")
+                            : QDir::toNativeSeparators(params.schPath));
   run->start(params);
   if (simRun == run) lastQraw = run->qrawPath();
 }
@@ -3869,9 +4468,9 @@ void MainWin::onViewerFileCmd(unsigned msg, quint64 wParam) {
 
 void MainWin::onOpenDemo() {
   // QSpice's example schematics, in the installation's Examples folder.
-  // Opened as DEMOS: the first Save is a Save As, starting in the default
-  // save folder, so the installation's copy is never written to -- and
-  // the file is not a recent one until it has been saved.
+  // Opened as DEMOS: the first Save is a Save As, starting in the
+  // working folder, so the installation's copy is never written to --
+  // and the file is not a recent one until it has been saved.
   const QDir    install(sch::link::install::installPath());
   const QString examples = install.filePath(QStringLiteral("Examples"));
   const QString startIn =
@@ -3898,11 +4497,30 @@ QList<QAction *> MainWin::orientActs() const {
   return {ui->actRotateCcw, ui->actRotateCw, ui->actMirrorX};
 }
 
-QString MainWin::saveStartDir() const {
-  const QString dir = prefs.defaultSaveDir();
-  if (QDir().mkpath(dir)) return dir;
+QString MainWin::dialogFolder() const {
+  if (QFileInfo(workingFolder).isDir()) return workingFolder;
+  return startupFolder();
+}
 
-  qWarning().noquote() << "Could not create the default save folder" << dir
+void MainWin::setWorkingFolderFrom(const QString &path) {
+  workingFolder =
+      QDir::toNativeSeparators(QFileInfo(path).absoluteDir().absolutePath());
+}
+
+QString MainWin::startupFolder() const {
+  const QString chosen = prefs.startupFolder();
+  if (QDir().mkpath(chosen)) return chosen;
+
+  const QString stock = Prefs::stockStartupFolder();
+  if (QDir::cleanPath(stock).compare(QDir::cleanPath(chosen),
+                                     Qt::CaseInsensitive) != 0 &&
+      QDir().mkpath(stock)) {
+    qWarning().noquote() << "Could not create the Startup folder" << chosen
+                         << "- using" << stock;
+    return stock;
+  }
+
+  qWarning().noquote() << "Could not create the Startup folder" << chosen
                        << "- starting in Documents";
   return QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
 }
@@ -4780,7 +5398,11 @@ void MainWin::createParentSch() {
   if (out.empty() || !file.open(QIODevice::WriteOnly | QIODevice::Truncate) ||
       file.write(out.data(), static_cast<qint64>(out.size())) !=
           static_cast<qint64>(out.size())) {
-    QMessageBox::warning(
+    qWarning().noquote() << title << "not written:"
+                         << (out.empty() ? QStringLiteral("no output")
+                                         : file.errorString())
+                         << "|" << logdetail::file(path);
+    QMessageBox::critical(
         this, title,
         tr("Could not write %1.").arg(QDir::toNativeSeparators(path)));
     return;
@@ -5221,14 +5843,14 @@ void MainWin::createCppTemplate(SchItemBase *comp, SchView *view) {
                  QDir::toNativeSeparators(folders.first()));
     if (!problems.isEmpty())
       text += tr("\n\nProblems:\n") + problems.join(QLatin1Char('\n'));
-    QMessageBox::warning(this, caption, text);
+    QMessageBox::critical(this, caption, text);
     return;
   }
 
   // The port declarations, from QUX -- the sheet as it is on screen.
   const QString quxExe = sch::link::install::quxExePath();
   if (quxExe.isEmpty()) {
-    QMessageBox::warning(
+    QMessageBox::critical(
         this, caption,
         tr("QUX.exe was not found, so the port declarations cannot be "
            "made."));
@@ -5249,7 +5871,7 @@ void MainWin::createCppTemplate(SchItemBase *comp, SchView *view) {
 
   if (!gotVariables) {
     qWarning().noquote() << "Create C++ Template:" << error;
-    QMessageBox::warning(this, caption, error);
+    QMessageBox::critical(this, caption, error);
     return;
   }
 
@@ -5298,7 +5920,9 @@ void MainWin::createCppTemplate(SchItemBase *comp, SchView *view) {
 
   const QString text = tmpl.render(context, error);
   if (text.isEmpty()) {
-    QMessageBox::warning(
+    qWarning().noquote() << caption
+                         << "| template not used:" << logdetail::quoted(error);
+    QMessageBox::critical(
         this, caption, tr("The template could not be used:\n\n%1").arg(error));
     return;
   }
@@ -5318,7 +5942,10 @@ void MainWin::createCppTemplate(SchItemBase *comp, SchView *view) {
     const QString bakPath = cppPath + QStringLiteral(".bak");
     QFile::remove(bakPath);
     if (!QFile::copy(cppPath, bakPath)) {
-      QMessageBox::warning(
+      qWarning().noquote() << caption << "| backup not made |"
+                           << logdetail::file(cppPath) << "|"
+                           << logdetail::file(bakPath);
+      QMessageBox::critical(
           this, caption,
           tr("%1 could not be copied to %2, so it was not replaced.")
               .arg(QDir::toNativeSeparators(cppPath),
@@ -5328,9 +5955,12 @@ void MainWin::createCppTemplate(SchItemBase *comp, SchView *view) {
   }
 
   if (!sch::codegen::writeFile(cppPath, text, error)) {
-    QMessageBox::warning(this, caption,
-                         tr("%1 could not be written:\n\n%2")
-                             .arg(QDir::toNativeSeparators(cppPath), error));
+    qWarning().noquote() << caption
+                         << "| not written:" << logdetail::quoted(error) << "|"
+                         << logdetail::file(cppPath);
+    QMessageBox::critical(this, caption,
+                          tr("%1 could not be written:\n\n%2")
+                              .arg(QDir::toNativeSeparators(cppPath), error));
     return;
   }
 
@@ -5363,10 +5993,13 @@ void MainWin::createCppTemplate(SchItemBase *comp, SchView *view) {
   const QString editor = dlg.openIn();
   if (editor.isEmpty()) return;
 
-  if (!DllTools::openSource(tools, info.files, editor, error))
+  if (!DllTools::openSource(tools, info.files, editor, error)) {
+    qWarning().noquote() << caption << "| written, not opened in" << editor
+                         << ":" << logdetail::quoted(error);
     QMessageBox::warning(this, caption,
                          tr("%1 was written, but could not be opened:\n\n%2")
                              .arg(QDir::toNativeSeparators(cppPath), error));
+  }
 }
 
 void MainWin::openDllSource(const DllBlock::Info &info, const QString &compiler,
@@ -5384,7 +6017,7 @@ void MainWin::openDllSource(const DllBlock::Info &info, const QString &compiler,
   if (DllTools::openSource(settings, info.files, editor, error)) return;
 
   qWarning().noquote() << caption + QStringLiteral(":") << error;
-  QMessageBox::warning(this, caption, error);
+  QMessageBox::critical(this, caption, error);
 }
 
 QString MainWin::chooseEditor(const DllTools::Settings &settings,
@@ -5425,79 +6058,7 @@ QString MainWin::chooseEditor(const DllTools::Settings &settings,
 }
 
 // ---------------------------------------------------------------------------
-// QSpice's settings -- QSchEdit's copies (QSpiceShadow)
-// ---------------------------------------------------------------------------
-
-void MainWin::startQSpiceWatch() {
-  // QSpice writes its settings in bursts (its Preferences dialog's OK
-  // writes them all): acted on once the key has been quiet a moment.
-  constexpr int kSettleMs = 500;
-
-  qspiceSettleTimer = new QTimer(this);
-  qspiceSettleTimer->setSingleShot(true);
-  qspiceSettleTimer->setInterval(kSettleMs);
-  connect(qspiceSettleTimer, &QTimer::timeout, this,
-          &MainWin::checkQSpiceSettings);
-
-  qspiceWatch.start(sch::link::prefs::keyPath(),
-                    [this]() { qspiceSettleTimer->start(); });
-}
-
-void MainWin::checkQSpiceSettings() {
-  // Not while Color Preferences is open: its preview holds the colors in
-  // use. Looked at once it closes.
-  if (colorPrefsDlg != nullptr) {
-    qspiceCheckDeferred = true;
-    return;
-  }
-
-  // Already asking: looked at again once the question is answered.
-  if (qspiceAsking) {
-    if (qspiceSettleTimer != nullptr) qspiceSettleTimer->start();
-    return;
-  }
-
-  // One window acts for all. The others skip this change -- the one
-  // that acts tells them to reload when it is done.
-  QLockFile lock(QDir::temp().filePath(
-      QStringLiteral("%1_QSpiceSettings.lock")
-          .arg(QString::fromLatin1(Version::kProgramName))));
-  if (!lock.tryLock(0)) return;
-
-  const QSpiceShadow::Result result = QSpiceShadow::compare();
-  applyQSpiceSettings(result.applied);
-
-  if (result.pending.isEmpty()) return;
-
-  qspiceAsking   = true;
-  const bool yes = QSpiceShadow::ask(this, result.pending);
-  qspiceAsking   = false;
-
-  if (!yes) {
-    QSpiceShadow::decline(result.pending);
-    ui->statBar->showMessage(
-        tr("QSpice changed %n setting(s); QSchEdit keeps its own.", "",
-           static_cast<int>(result.pending.size())),
-        5000);
-  } else {
-    QSpiceShadow::accept(result.pending);
-
-    QStringList names;
-    for (const QSpiceShadow::Change &change : result.pending)
-      names.append(change.name);
-    applyQSpiceSettings(names);
-
-    ui->statBar->showMessage(tr("%n setting(s) taken from QSpice.", "",
-                                static_cast<int>(result.pending.size())),
-                             5000);
-  }
-
-  // The ini changed either way (what QSpice last had, at least).
-  AppInstances::broadcastQSpiceSettingsChanged(this);
-}
-
-// ---------------------------------------------------------------------------
-// Preferences > Color Preferences
+// Preferences > Themes
 // ---------------------------------------------------------------------------
 
 void MainWin::onColorPrefs() {
@@ -5513,8 +6074,8 @@ void MainWin::onColorPrefs() {
   const quintptr owner = AppInstances::findColorPrefsDlgOwner(this);
   if (owner != 0) {
     AppInstances::activate(owner);
-    ui->statBar->showMessage(
-        tr("Color Preferences is open in another QSchEdit window."), 5000);
+    ui->statBar->showMessage(tr("Themes is open in another QSchEdit window."),
+                             5000);
     return;
   }
 
@@ -5528,10 +6089,10 @@ void MainWin::onColorPrefs() {
     }
   }
 
-  colorPrefsDlg = new ColorPrefsDlg(this);
+  colorPrefsDlg = new ColorPrefsDlg(&prefs, this);
   colorPrefsDlg->setAttribute(Qt::WA_DeleteOnClose);
   colorPrefsDlg->setPreviewHandler(
-      [this](const QStringList &names) { applyQSpiceSettings(names); });
+      [this](const sch::app::themes::Values &values) { applyTheme(values); });
   connect(colorPrefsDlg, &QDialog::finished, this,
           [this](int result) { leaveColorPrefsMode(result); });
 
@@ -5612,64 +6173,70 @@ void MainWin::leaveColorPrefsMode(int result) {
 
   // The dialog is on its way out (deleted on close); nothing below may
   // see it as open.
-  const QStringList committed =
-      (colorPrefsDlg != nullptr) ? colorPrefsDlg->committed() : QStringList();
+  const int committed =
+      (colorPrefsDlg != nullptr) ? colorPrefsDlg->committedCount() : 0;
   colorPrefsDlg = nullptr;
 
-  if (result == QDialog::Accepted && !committed.isEmpty()) {
-    AppInstances::broadcastQSpiceSettingsChanged(this);
-    ui->statBar->showMessage(
-        tr("%n color(s) changed.", "", static_cast<int>(committed.size())),
-        5000);
+  // Kept: The other windows read the themes again.
+  if (result == QDialog::Accepted && committed > 0) {
+    AppInstances::broadcastPrefsChanged(this);
+    ui->statBar->showMessage(tr("%n theme setting(s) changed.", "", committed),
+                             5000);
   }
 
-  // What was held back while it was open.
-  if (qspiceReloadDeferred) {
-    qspiceReloadDeferred = false;
-    applyQSpiceSettings(QSpiceShadow::compare().applied);
-  }
-  if (qspiceCheckDeferred) {
-    qspiceCheckDeferred = false;
-    QTimer::singleShot(0, this, &MainWin::checkQSpiceSettings);
+  // Another window's Preferences, held while the preview owned the
+  // drawing.
+  if (prefsReloadDeferred) {
+    prefsReloadDeferred = false;
+    applyPrefsChanged(false);
   }
 }
 
-void MainWin::applyQSpiceSettings(const QStringList &names) {
-  if (names.isEmpty()) return;
+void MainWin::applyTheme(const sch::app::themes::Values &values) {
+  // Remeasured BEFORE the style changes, while each element still
+  // reports its old bounds (see SchItemBase::displayChanged()).
+  if (SchView *view = activeView()) view->refreshTextDisplay();
+  if (symIpPnl != nullptr) symIpPnl->refreshPreview();
 
-  bool drawing = false;
-  bool folders = false;
-  for (const QString &name : names) {
-    if (QSpiceShadow::isDrawingValue(name)) drawing = true;
-    if (name == QSpiceShadow::userSymbolDirectoriesName()) folders = true;
+  // The theme over the stock style, QSchEdit's own colors on top.
+  prefs.applyThemeValues(values);
+  RenderStyle style;
+  sch::app::themes::applyTo(values, style);
+  style.defaultTextSize = prefs.newTextSize();
+  prefs.applyOwnColors(style);
+  RenderStyle::setCurrent(style);
+
+  // What the drawing can't read from Prefs itself -- see SchView's
+  // constructor and this window's.
+  SelHiLiteStyle::color      = prefs.selHiLiteColor();
+  SelHiLiteStyle::markColor  = prefs.partMarkColor();
+  SelHiLiteStyle::flashColor = prefs.selFlashColor();
+  SchItemBase::setShowResistorOrient(prefs.showResistorOrient());
+  SchItemBase::setDoNotStuffColor(prefs.doNotStuffColor());
+  SchItemBase::setJumperWidthPx(prefs.jumperWidthPx());
+  SchItemJunction::setRadiusLineWidths(prefs.junctionLineWidths());
+
+  updtDrawIcons(); // the shapes' and comment's colors
+
+  if (SchView *view = activeView()) {
+    // The canvas color is the view's brush, set when it was made.
+    view->setBackgroundBrush(RenderStyle::current().background);
+    if (view->scene() != nullptr) view->scene()->update();
+    view->viewport()->update();
   }
+  if (symIpPnl != nullptr) symIpPnl->refreshPreview();
+}
 
-  if (drawing) {
-    // Remeasured BEFORE the style changes, while each element still
-    // reports its old bounds (see SchItemBase::displayChanged()).
-    if (SchView *view = activeView()) view->refreshTextDisplay();
-    if (symIpPnl != nullptr) symIpPnl->refreshPreview();
+void MainWin::applyUserSymbolDirs() {
+  const QString dirs = prefs.userSymbolDirectoriesText();
+  const QString name = QStringLiteral("UserSymbolDirectories");
+  if (dirs == sch::link::prefs::valueText(name)) return;
 
-    RenderStyle style = sch::app::qspiceRenderStyle();
-    prefs.applyOwnColors(style); // QSchEdit's own on top
-    RenderStyle::setCurrent(style);
-    updtDrawIcons(); // the shapes' and comment's colors
-
-    if (SchView *view = activeView()) {
-      // The canvas color is the view's brush, set when it was made.
-      view->setBackgroundBrush(RenderStyle::current().background);
-      if (view->scene() != nullptr) view->scene()->update();
-      view->viewport()->update();
-    }
-    if (symIpPnl != nullptr) symIpPnl->refreshPreview();
-  }
-
-  if (folders) {
-    const QStringList problems =
-        SymFolders::loadUser(sch::link::prefs::userSymbolDirectories());
-    for (const QString &problem : problems) qWarning().noquote() << problem;
-    if (symIpPnl != nullptr) symIpPnl->reload();
-  }
+  sch::link::prefs::useValue(name, dirs);
+  const QStringList problems =
+      SymFolders::loadUser(sch::link::prefs::userSymbolDirectories());
+  for (const QString &problem : problems) qWarning().noquote() << problem;
+  if (symIpPnl != nullptr) symIpPnl->reload();
 }
 
 void MainWin::onDllTools() {
@@ -5686,38 +6253,138 @@ void MainWin::onDllTools() {
   if (DllTools::saveUse(dlg.chosen(), error)) return;
 
   qWarning().noquote() << "Compilers and Editors:" << error;
-  QMessageBox::warning(this, tr("Compilers and Editors"), error);
+  QMessageBox::critical(this, tr("Compilers and Editors"), error);
 }
 
-QList<ShortcutsDlg::Command>
-MainWin::contextMenuCommands(Prefs::ShortcutSet set) const {
-  // Commands on no menu of the menu bar -- only on a right-click menu --
-  // listed so their shortcuts can still be seen and changed.
+QList<ShortcutsDlg::Command> MainWin::contextMenuCommands() const {
+  // Commands on no menu of the menu bar, only on a right-click menu,
+  // are listed so their shortcuts can still be seen and changed.
   QList<ShortcutsDlg::Command> commands;
-  const bool                   symbol = (set == Prefs::ShortcutSet::Symbol);
 
-  QList<QAction *> acts = orientActs();
-  if (symbol) acts += {ui->actSymOverlapPins, ui->actSymCopyToClipboard};
-
-  for (QAction *act : acts) {
+  const QList<QAction *> orient = orientActs();
+  for (QAction *act : orient + QList<QAction *>{ui->actSymOverlapPins,
+                                                ui->actSymCopyToClipboard}) {
     ShortcutsDlg::Command command;
-    command.action      = act;
-    command.id          = act->objectName();
-    command.menu        = (symbol && !orientActs().contains(act))
-                              ? tr("Symbol Right-Click Menu")
-                              : tr("Schematic Right-Click Menu");
-    command.text        = act->text().remove(QLatin1Char('&'));
-    command.defaultKeys = defaultShortcutsOf(set).value(command.id);
-    command.keys        = act->shortcuts();
+    command.action = act;
+    command.id     = act->objectName();
+    command.menu   = orient.contains(act) ? tr("Right-Click Menu")
+                                          : tr("Symbol Right-Click Menu");
+    command.text   = act->text().remove(QLatin1Char('&'));
     commands.append(command);
   }
 
   return commands;
 }
 
-void MainWin::onKeyboardShortcuts() {
-  // Open here already: forward.
+void MainWin::fillShortcutKeys(QList<ShortcutsDlg::Command> &commands) const {
+  using Set = ShortcutsDlg::Set;
+  for (ShortcutsDlg::Command &command : commands) {
+    if (command.action == nullptr) continue; // read-only rows
+
+    command.available = {!symOnlyActs.contains(command.action),
+                         !schOnlyActs.contains(command.action)};
+
+    for (const Set set : {Set::Schematic, Set::Symbol}) {
+      const Prefs::ShortcutSet prefsSet = (set == Set::Symbol)
+                                              ? Prefs::ShortcutSet::Symbol
+                                              : Prefs::ShortcutSet::Schematic;
+      command.defaultKeys[set] = defaultShortcutsOf(prefsSet).value(command.id);
+      command.keys[set]        = prefs.hasShortcutOverride(prefsSet, command.id)
+                                     ? prefs.shortcutOverride(prefsSet, command.id)
+                                     : command.defaultKeys[set];
+    }
+  }
+}
+
+void MainWin::onKeyboardShortcuts() { openShortcutsDlg(nullptr); }
+
+QList<ShortcutsDlg::Command> MainWin::shortcutCommands() const {
+  // The menu commands, then the right-click menus' own, each once.  A
+  // command on both (Allow Overlapping Pins) is listed with its menu.
+  QList<ShortcutsDlg::Command> commands = ShortcutsDlg::collect(menuBar());
+  QSet<QString>                listed;
+  for (const ShortcutsDlg::Command &command : commands)
+    listed.insert(command.id);
+  for (const ShortcutsDlg::Command &command : contextMenuCommands())
+    if (!listed.contains(command.id)) commands.append(command);
+  fillShortcutKeys(commands);
+
+  // Read-only after them, the component hotkeys and the view's own keys,
+  // so the list covers the whole keyboard.
+  commands += ShortcutsDlg::fixedCommands();
+  return commands;
+}
+
+void MainWin::onKeyboardCheatsheet() {
+  // One file, overwritten each time, so only one is ever left in %TEMP%.
+  const QString path =
+      QDir::temp().filePath(QStringLiteral("%1_Keyboard_Cheatsheet.html")
+                                .arg(QLatin1String(Version::kProgramName)));
+
+  const QString title = tr("%1 %2 Keyboard Cheatsheet")
+                            .arg(QLatin1String(Version::kProgramName),
+                                 QString::fromStdString(Version::versionStr()));
+  const QByteArray html =
+      ShortcutsDlg::cheatsheetHtml(shortcutCommands(), title).toUtf8();
+
+  QFile file(path);
+  if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate) ||
+      file.write(html) != html.size()) {
+    qWarning().noquote() << "Keyboard Cheatsheet: cannot write"
+                         << QDir::toNativeSeparators(path) << "|"
+                         << file.errorString();
+    QMessageBox::warning(this, tr("Keyboard Cheatsheet"),
+                         tr("The cheatsheet could not be written:\n\n%1")
+                             .arg(QDir::toNativeSeparators(path)));
+    return;
+  }
+  file.close();
+
+  if (!QDesktopServices::openUrl(QUrl::fromLocalFile(path)))
+    QMessageBox::warning(this, tr("Keyboard Cheatsheet"),
+                         tr("No browser opened the cheatsheet:\n\n%1")
+                             .arg(QDir::toNativeSeparators(path)));
+}
+
+QString MainWin::reportOptionConflicts(
+    const QList<sch::link::directives::Option> &options) {
+  namespace directives                        = sch::link::directives;
+  const QList<directives::Conflict> conflicts = directives::conflicts(options);
+  if (conflicts.isEmpty()) return QString();
+
+  for (const directives::Conflict &conflict : conflicts)
+    outputPnl->appendLine(OutputPnl::Console::Messages,
+                          directives::conflictLine(conflict));
+  return directives::conflictSummary();
+}
+
+void MainWin::onOpenPrefsFolder() {
+  // Missing only when it could not be made at startup, which was
+  // reported then (reportSettingsProblem()).
+  const QString folder = sch::app::settings::folder();
+  if (!QFileInfo(folder).isDir()) {
+    QString message = tr("The preferences folder does not exist:\n\n%1")
+                          .arg(QDir::toNativeSeparators(folder));
+    const QString problem = sch::app::settings::folderProblem();
+    if (!problem.isEmpty()) message += QStringLiteral("\n\n") + problem + '.';
+    QMessageBox::information(this, tr("Open Preferences Folder"), message);
+    return;
+  }
+
+  QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
+}
+
+void MainWin::openShortcutsDlg(QWidget *over) {
+  // Open here already: Forward.  Not from Preferences, which is modal
+  // and so blocks it.
   if (shortcutsDlg != nullptr) {
+    if (over != nullptr) {
+      QMessageBox::information(
+          over, tr("Keyboard Shortcuts"),
+          tr("Keyboard Shortcuts is already open in this window. Close "
+             "Preferences to use it."));
+      return;
+    }
     shortcutsDlg->raise();
     shortcutsDlg->activateWindow();
     return;
@@ -5727,8 +6394,13 @@ void MainWin::onKeyboardShortcuts() {
   const quintptr owner = AppInstances::findShortcutsDlgOwner(this);
   if (owner != 0) {
     AppInstances::activate(owner);
-    ui->statBar->showMessage(
-        tr("Keyboard Shortcuts is open in another window."), 5000);
+    if (over != nullptr)
+      QMessageBox::information(
+          over, tr("Keyboard Shortcuts"),
+          tr("Keyboard Shortcuts is open in another window."));
+    else
+      ui->statBar->showMessage(
+          tr("Keyboard Shortcuts is open in another window."), 5000);
     return;
   }
 
@@ -5742,37 +6414,43 @@ void MainWin::onKeyboardShortcuts() {
       mnemonics += text.at(amp + 1).toUpper();
   }
 
-  // Modeless, so this window still answers the other instances.
-  // The menu commands, then -- read-only -- the component hotkeys and
-  // the view's own keys, so the list covers the whole keyboard.
-  //
-  // The SET this window's document uses: a symbol's and a schematic's
-  // are kept apart (Prefs::ShortcutSet), and the title says which.
-  const Prefs::ShortcutSet set = shortcutSet();
-  shortcutsDlg                 = new ShortcutsDlg(
-      ShortcutsDlg::collect(menuBar(), defaultShortcutsOf(set)) +
-          contextMenuCommands(set) + ShortcutsDlg::fixedCommands(),
-      mnemonics, this);
-  if (set == Prefs::ShortcutSet::Symbol)
-    shortcutsDlg->setWindowTitle(tr("Keyboard Shortcuts - Symbols[*]"));
+  const QList<ShortcutsDlg::Command> commands = shortcutCommands();
+
+  // Modeless, so this window still answers the other instances.  Both
+  // sets are shown, and this window's document's is edited first.
+  const ShortcutsDlg::Set startSet =
+      (shortcutSet() == Prefs::ShortcutSet::Symbol) ? ShortcutsDlg::Symbol
+                                                    : ShortcutsDlg::Schematic;
+  shortcutsDlg = new ShortcutsDlg(commands, mnemonics, startSet,
+                                  over != nullptr ? over : this);
   shortcutsDlg->setApplyHandler(
-      [this, set](const QList<ShortcutsDlg::Command> &commands) {
-        applyShortcutChanges(set, commands);
+      [this](const QList<ShortcutsDlg::Command> &changed) {
+        applyShortcutChanges(changed);
       });
+  if (over != nullptr) {
+    shortcutsDlg->exec();
+    return;
+  }
   shortcutsDlg->show();
 }
 
 void MainWin::applyShortcutChanges(
-    Prefs::ShortcutSet set, const QList<ShortcutsDlg::Command> &commands) {
-  // Stored as overrides of the defaults -- only what differs -- and in
-  // effect here if this window's document uses that set.
-  QMap<QString, QList<QKeySequence>> overrides;
-  for (const ShortcutsDlg::Command &command : commands) {
-    if (command.action == nullptr) continue; // read-only rows
-    if (command.keys != command.defaultKeys)
-      overrides.insert(command.id, command.keys);
+    const QList<ShortcutsDlg::Command> &commands) {
+  // Each set is stored as overrides of its defaults (only what differs)
+  // and put into effect here for the set this window's document uses.
+  using Set = ShortcutsDlg::Set;
+  for (const Set set : {Set::Schematic, Set::Symbol}) {
+    QMap<QString, QList<QKeySequence>> overrides;
+    for (const ShortcutsDlg::Command &command : commands) {
+      if (command.action == nullptr) continue; // read-only rows
+      if (command.keys[set] != command.defaultKeys[set])
+        overrides.insert(command.id, command.keys[set]);
+    }
+    prefs.saveShortcutOverrides((set == Set::Symbol)
+                                    ? Prefs::ShortcutSet::Symbol
+                                    : Prefs::ShortcutSet::Schematic,
+                                overrides);
   }
-  prefs.saveShortcutOverrides(set, overrides);
   applyShortcutSet();
   showRunState(simRun != nullptr);
   updtGroundLabel();
@@ -5850,7 +6528,7 @@ bool MainWin::compileDll(const DllBlock::Info &info, bool clearFirst) {
   if (!DllTools::compilerFor(settings, info.files, compiler, message)) {
     outputPnl->appendLine(OutputPnl::Console::Compile, message);
     qWarning().noquote() << "Compile:" << message;
-    QMessageBox::warning(this, caption, message);
+    QMessageBox::critical(this, caption, message);
     return false;
   }
 
@@ -5868,10 +6546,10 @@ bool MainWin::compileDll(const DllBlock::Info &info, bool clearFirst) {
   qWarning().noquote() << "Compile:" << message;
 
   if (result == DllTools::Result::Failed)
-    QMessageBox::warning(this, caption,
-                         message +
-                             tr("\n\nThe compiler's messages are in the Output "
-                                "pane's Compile tab."));
+    QMessageBox::critical(
+        this, caption,
+        message + tr("\n\nThe compiler's messages are in the Output "
+                     "pane's Compile tab."));
   return false;
 }
 
@@ -5965,7 +6643,7 @@ void MainWin::copyDllPortDefs(SchItemBase *comp, SchView *view) {
 
   const QString quxExe = sch::link::install::quxExePath();
   if (quxExe.isEmpty()) {
-    QMessageBox::warning(
+    QMessageBox::critical(
         this, caption,
         tr("QUX.exe was not found, so the port definitions cannot be "
            "made."));
@@ -5989,7 +6667,7 @@ void MainWin::copyDllPortDefs(SchItemBase *comp, SchView *view) {
 
   if (!ok) {
     qWarning().noquote() << "Copy port definitions:" << error;
-    QMessageBox::warning(this, caption, error);
+    QMessageBox::critical(this, caption, error);
     return;
   }
 
@@ -6173,49 +6851,32 @@ constexpr qsizetype kPasteShownChars = 2000;
 
 // Paste's error for text it cannot paste: what went wrong, if the text
 // was records, and the text itself -- or its start, if it is long -- in a
-// read-only box.  Resizable, as the text may be wide.
-void showPasteProblem(QWidget *parent, const SchClpbrd::ClipContent &content) {
-  QDialog box(parent);
-  box.setWindowTitle(QObject::tr("Paste"));
-  box.setSizeGripEnabled(true);
-
-  QVBoxLayout *layout = new QVBoxLayout(&box);
-
-  QString intro =
+// box of its own (ErrorDlg).
+void showPasteProblem(QWidget *parent, const SchClpbrd::ClipContent &content,
+                      const std::function<void()> &report) {
+  errordlg::Message message;
+  message.title = QObject::tr("Paste");
+  message.text =
       content.problem.isEmpty()
           ? QObject::tr("The clipboard holds text that QSchEdit cannot paste: "
                         "It is not QSpice schematic or symbol records.")
           : QObject::tr("The clipboard holds QSpice records that could not be "
                         "read.\n\n%1")
                 .arg(content.problem);
-  if (content.text.size() > kPasteShownChars)
-    intro += QObject::tr("\n\nThe first %L1 of its %L2 characters:")
-                 .arg(kPasteShownChars)
-                 .arg(content.text.size());
-  else intro += QObject::tr("\n\nThe clipboard text:");
-
-  QLabel *introLbl = new QLabel(intro, &box);
-  introLbl->setWordWrap(true);
-  layout->addWidget(introLbl);
-
-  QPlainTextEdit *textBox = new QPlainTextEdit(&box);
-  textBox->setReadOnly(true);
-  textBox->setLineWrapMode(QPlainTextEdit::NoWrap);
-  textBox->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
-  textBox->setPlainText(content.text.size() > kPasteShownChars
-                            ? content.text.left(kPasteShownChars) +
-                                  QChar(0x2026) // …
-                            : content.text);
-  layout->addWidget(textBox, 1);
-
-  QDialogButtonBox *buttons =
-      new QDialogButtonBox(QDialogButtonBox::Close, &box);
-  QObject::connect(buttons, &QDialogButtonBox::rejected, &box,
-                   &QDialog::reject);
-  layout->addWidget(buttons);
-
-  box.resize(640, 400);
-  box.exec();
+  message.detailsIntro =
+      (content.text.size() > kPasteShownChars)
+          ? QObject::tr("The first %L1 of its %L2 characters:")
+                .arg(kPasteShownChars)
+                .arg(content.text.size())
+          : QObject::tr("The clipboard text:");
+  message.details =
+      (content.text.size() > kPasteShownChars)
+          ? content.text.left(kPasteShownChars) + QChar(0x2026) // …
+          : content.text;
+  message.kept   = QObject::tr("the clipboard");
+  message.report = report;
+  message.helpId = QStringLiteral("file.parse");
+  errordlg::show(parent, message);
 }
 
 } // namespace
@@ -6246,9 +6907,13 @@ void MainWin::onPaste() {
       return;
     }
 
+    qWarning().noquote() << "Paste: records not read:" << content.problem << "|"
+                         << logdetail::clipboard();
+    logdetail::keepClipboardCopy();
+
     // A Debug build shows everything about the clipboard instead.
     if (Version::kIsDebugBuild) ClipInspectDlg::show(this, content);
-    else showPasteProblem(this, content);
+    else showPasteProblem(this, content, reportAction(QString(), false));
     return;
   case SchClpbrd::ClipContent::Kind::Records:
     break;
@@ -6375,6 +7040,11 @@ void MainWin::applySymBrowserBar() {
   // handler that puts back a dock Qt hid is not woken.
   const QSignalBlocker quiet(symIpDock->toggleViewAction());
   symIpDock->setVisible(!barred && ui->actViewSymIpBrwsr->isChecked());
+
+  // Nor offered on the toolbars' right-click menu, which lists every
+  // dock's own toggle: Choosing it there would show the dock directly,
+  // past the barring above (Robert, 2026-12-24).
+  symIpDock->toggleViewAction()->setVisible(!barred);
 }
 
 void MainWin::applyCompBar() {
@@ -6384,16 +7054,21 @@ void MainWin::applyCompBar() {
   compBarred = barred;
 
   // Nor offered on the toolbars' right-click menu while it cannot show.
+  // The Arrange toolbar likewise: A symbol has no components.
   compTbar->toggleViewAction()->setVisible(!barred);
+  ui->arrangeTbar->toggleViewAction()->setVisible(!barred);
 
   // isHidden(), not isVisible(): before the window is first shown,
   // nothing is visible.
   if (barred) {
-    compBarShown = !compTbar->isHidden();
+    compBarShown    = !compTbar->isHidden();
+    arrangeBarShown = !ui->arrangeTbar->isHidden();
     compTbar->setVisible(false);
+    ui->arrangeTbar->setVisible(false);
     return;
   }
   compTbar->setVisible(compBarShown);
+  ui->arrangeTbar->setVisible(arrangeBarShown);
 }
 
 void MainWin::updtContentActs() {
@@ -6464,7 +7139,8 @@ void MainWin::onInteractiveBom() {
       activateWindow();
     };
     hooks.hidden    = [this]() { updtContentActs(); };
-    hooks.switchAct = ui->actInteractiveBom;
+    hooks.switchAct      = ui->actInteractiveBom;
+    hooks.untitledFolder = [this]() { return dialogFolder(); };
 
     bomWin = new BomWin(hooks);
     bomWin->setView(docView);
@@ -6591,6 +7267,14 @@ void MainWin::updtEditActs() {
   ui->actViewRawAttrs->setEnabled(currView == nullptr ||
                                   !currView->isTextEditing());
 
+  // Arrange: Enough components selected, in a schematic, with no text
+  // being edited.
+  const int comps = (currView != nullptr && !currView->isTextEditing())
+                        ? currView->selectedComponentCount()
+                        : 0;
+  for (const QPair<QAction *, arrange::Op> &act : arrangeActs())
+    act.first->setEnabled(comps >= arrange::minimumCount(act.second));
+
   // While an inline text edit is open, these actions describe the text
   // in the box. Keeping them enabled here is what keeps their shortcuts
   // alive -- a disabled QAction doesn't fire one -- so Ctrl+X/C/V go on
@@ -6656,10 +7340,18 @@ void MainWin::onInsertImage() {
   QSize      pixels;
   QString    error;
   if (!SchItemRect::loadImageFile(path, bytes, pixels, error)) {
-    QMessageBox::warning(this, tr("Insert Image"),
-                         tr("This file could not be read as an image:\n\n"
-                            "%1\n\n%2")
-                             .arg(QDir::toNativeSeparators(path), error));
+    qWarning().noquote() << "Insert Image:" << error << "|"
+                         << logdetail::file(path, 16);
+    logdetail::keepFileCopy(path);
+    errordlg::Message message;
+    message.title  = tr("Insert Image");
+    message.text   = errordlg::fileMessage(tr("Could not use %1 as a picture."),
+                                           path, error);
+    message.path   = path;
+    message.kept   = tr("the file");
+    message.report = reportAction(path, false);
+    message.helpId = QStringLiteral("file.parse");
+    showFailure(message);
     return;
   }
 
@@ -6688,31 +7380,32 @@ void MainWin::onPrint() {
   schPrint->ensurePrinter()->setDocName(title);
 
   SchPrintDlg dialog(schPrint.get(), docView, title, this);
+  if (docView->filePath().isEmpty()) dialog.setUntitledFolder(dialogFolder());
   dialog.exec();
 }
 
-void MainWin::onPrintDefaults() {
-  SchPrintDefaultsDlg dialog(
-      schPrint.get(), docView != nullptr ? docView->filePath() : QString(),
-      this);
-  if (dialog.exec() != QDialog::Accepted) return;
-
-  // Read again by the next Print -- see onPrint().
-  dialog.save();
+QList<QPair<QAction *, arrange::Op>> MainWin::arrangeActs() const {
+  using arrange::Op;
+  return {
+      {ui->actAlignLeft, Op::Left},
+      {ui->actAlignCenter, Op::Center},
+      {ui->actAlignRight, Op::Right},
+      {ui->actAlignTop, Op::Top},
+      {ui->actAlignMiddle, Op::Middle},
+      {ui->actAlignBottom, Op::Bottom},
+      {ui->actDistributeH, Op::DistributeHorizontally},
+      {ui->actDistributeV, Op::DistributeVertically},
+  };
 }
 
-void MainWin::onHeaderFooter() {
-  SchPrintSettings stored = schPrint->storedSettings();
+void MainWin::onArrange(arrange::Op op) {
+  SchView *view = activeView();
+  if (view == nullptr || view->docType() != SchView::DocType::Sch) return;
 
-  SchHeaderFooterDlg dialog(
-      stored,
-      SchPrintDefaultsDlg::sampleContext(
-          docView != nullptr ? docView->filePath() : QString(), stored),
-      this);
-  if (dialog.exec() != QDialog::Accepted) return;
-
-  dialog.apply(stored);
-  stored.save();
+  if (!view->arrangeSelection(op))
+    ui->statBar->showMessage(tr("Nothing to move: The components are "
+                                "already arranged so."),
+                             4000);
 }
 
 void MainWin::onCopyBitmap() {
@@ -6765,10 +7458,10 @@ void MainWin::onExportSvg() {
   }
 
   // Beside the schematic, under its own name; an untitled one in the
-  // home folder -- as Print to PDF does.
+  // working folder -- as Print to PDF does.
   const QString schPath = docView->filePath();
   const QString suggested =
-      schPath.isEmpty() ? QDir(QDir::homePath())
+      schPath.isEmpty() ? QDir(dialogFolder())
                               .filePath(QFileInfo(title).completeBaseName() +
                                         QStringLiteral(".svg"))
                         : QDir(QFileInfo(schPath).absolutePath())
@@ -6782,10 +7475,16 @@ void MainWin::onExportSvg() {
     path += QStringLiteral(".svg");
 
   if (SchPrint::writeSvg(path, docView, title, schPrint->settings(),
-                         QString::fromLatin1(Version::kProgramName)))
+                         QString::fromLatin1(Version::kProgramName))) {
+    qInfo().noquote() << "Exported" << QDir::toNativeSeparators(path) << "-"
+                      << QFileInfo(path).size() << "bytes";
     return;
+  }
 
-  QMessageBox::warning(
+  qWarning().noquote() << "Export as SVG failed |" << logdetail::file(path)
+                       << "|"
+                       << logdetail::file(QFileInfo(path).absolutePath());
+  QMessageBox::critical(
       this, tr("Export as SVG"),
       tr("Could not write %1.").arg(QDir::toNativeSeparators(path)));
 }
@@ -6846,9 +7545,10 @@ void MainWin::onOpenInExplorer() {
 // ---------------------------------------------------------------------------
 
 void MainWin::onCursorPosChanged(QPointF scenePos) {
-  cursorPosLbl->setText(tr("X: %1, Y: %2")
-                            .arg(scenePos.x(), 0, 'f', 2)
-                            .arg(scenePos.y(), 0, 'f', 2));
+  // Whole schematic units, as positions in a schematic are.
+  cursorPosLbl->setText(tr("(%1, %2)")
+                            .arg(std::lround(scenePos.x()))
+                            .arg(std::lround(scenePos.y())));
 }
 
 void MainWin::pollCapsLockState() {
@@ -7104,6 +7804,8 @@ void MainWin::onTglTbars(bool visible) {
   ui->viewTbar->setVisible(visible);
 
   // Kept out of sight with a symbol; shown or not when a schematic comes.
+  if (compBarred) arrangeBarShown = visible;
+  else ui->arrangeTbar->setVisible(visible);
   if (compTbar == nullptr) return;
   if (compBarred) compBarShown = visible;
   else compTbar->setVisible(visible);
@@ -7148,6 +7850,10 @@ QString MainWin::helpPage(const QString &helpId) {
       {QStringLiteral("auto.symbol"), QStringLiteral("spicemodels.html")},
       {QStringLiteral("model.text"), QStringLiteral("spicemodels.html")},
       {QStringLiteral("lib.omitted"), QStringLiteral("libfiles.html")},
+      {QStringLiteral("report.problem"), QStringLiteral("diagnostics.html")},
+      {QStringLiteral("file.parse"), QStringLiteral("parsing.html")},
+      {QStringLiteral("settings.folder"), QStringLiteral("installing.html")},
+      {QStringLiteral("preferences"), QStringLiteral("preferences.html")},
       {QStringLiteral("selection.guide"), QStringLiteral("properties.html")},
       {QStringLiteral("fill.color"), QStringLiteral("annotations.html")},
       {QStringLiteral("image.props"), QStringLiteral("annotations.html")},
@@ -7190,9 +7896,9 @@ void MainWin::showHelp(const QString &helpId) {
   // Found, but nothing on this machine opened it.
   qWarning().noquote() << "Help could not be opened:"
                        << QDir::toNativeSeparators(path);
-  QMessageBox::warning(this, title,
-                       tr("Could not open the help in a web browser:\n\n%1")
-                           .arg(QDir::toNativeSeparators(path)));
+  QMessageBox::critical(this, title,
+                        tr("Could not open the help in a web browser:\n\n%1")
+                            .arg(QDir::toNativeSeparators(path)));
 }
 
 void MainWin::onAbout() {
@@ -7202,6 +7908,335 @@ void MainWin::onAbout() {
   showAbout(this, QString::fromLatin1(Version::kProgramName),
             QString::fromStdString(Version::aboutVersionStr()),
             QStringLiteral("about"));
+}
+
+// ---------------------------------------------------------------------------
+// Diagnostic report (Robert, 2026-12-17)
+
+namespace {
+
+// Files a sheet names as libraries: Its symbols' «lib» records that name
+// a file, and the files of .lib, .inc, and .include lines in its text --
+// as found beside the sheet or at their full path.
+QStringList libFilesOf(const ItemTree &tree, const QString &sheetPath) {
+  const QDir  dir = QFileInfo(sheetPath).absoluteDir();
+  QStringList found;
+
+  const std::function<void(QString)> addIfFile = [&dir, &found](QString name) {
+    name = name.trimmed();
+    if (name.size() >= 2 && name.startsWith(QLatin1Char('"')) &&
+        name.endsWith(QLatin1Char('"')))
+      name = name.mid(1, name.size() - 2);
+    if (name.isEmpty()) return;
+    const QString path =
+        QFileInfo(name).isAbsolute() ? name : dir.absoluteFilePath(name);
+    if (QFileInfo(path).isFile() && !found.contains(path)) found.append(path);
+  };
+
+  tree.preOrder([&](const NodePtr &node, int) {
+    if (node == nullptr || node->item() == nullptr) return;
+
+    if (node->getEnumID() == QPI::LIB) {
+      const ItemLibPtr lib = std::static_pointer_cast<ItemLib>(node->item());
+      const QString    raw =
+          sch::core::decodeQSpiceString(lib->libText.getValue());
+      if (!SchLibFileDlg::isEmbedded(raw)) addIfFile(raw);
+      return;
+    }
+
+    if (node->getEnumID() != QPI::TEXT) return;
+    const ItemTextPtr text = std::static_pointer_cast<ItemText>(node->item());
+    QString all = sch::core::decodeQSpiceString(text->text.getValue());
+    all.replace(QStringLiteral("\\n"), QStringLiteral("\n"));
+    for (const QString &line : all.split(QLatin1Char('\n'))) {
+      const QString trimmed = line.trimmed();
+      const QString lower   = trimmed.toLower();
+      if (!lower.startsWith(QStringLiteral(".lib")) &&
+          !lower.startsWith(QStringLiteral(".inc")))
+        continue;
+      const qsizetype space =
+          trimmed.indexOf(QRegularExpression(QStringLiteral("\\s")));
+      if (space < 0) continue;
+      QString rest = trimmed.mid(space).trimmed();
+      if (!rest.startsWith(QLatin1Char('"')))
+        rest = rest.section(QRegularExpression(QStringLiteral("\\s")), 0, 0);
+      else rest = rest.section(QLatin1Char('"'), 1, 1);
+      addIfFile(rest);
+    }
+  });
+  return found;
+}
+
+} // namespace
+
+QList<sch::app::report::Item> MainWin::diagReportItems(bool documentOff) const {
+  using sch::app::report::Entry;
+  using sch::app::report::Item;
+
+  QList<Item> items;
+
+  Item logItem;
+  logItem.label   = tr("The log");
+  logItem.note    = tr("What QSchEdit did and reported this session");
+  logItem.always  = true;
+  logItem.entries = []() {
+    return QList<Entry>{{sch::app::log::reportFileName(), QString(),
+                         sch::app::log::contents()}};
+  };
+  items.append(logItem);
+
+  QPointer<OutputPnl> output = outputPnl;
+  Item                outItem;
+  outItem.label   = tr("Output window");
+  outItem.note    = tr("The Simulation, Post Process, Compile, and Messages "
+                          "consoles as they are now");
+  outItem.entries = [output]() {
+    QList<Entry> entries;
+    if (output == nullptr) return entries;
+    const QList<QPair<OutputPnl::Console, QString>> consoles = {
+        {OutputPnl::Console::Simulation, QStringLiteral("Simulation")},
+        {OutputPnl::Console::PostProcess, QStringLiteral("Post Process")},
+        {OutputPnl::Console::Compile, QStringLiteral("Compile")},
+        {OutputPnl::Console::Messages, QStringLiteral("Messages")}};
+    for (const QPair<OutputPnl::Console, QString> &console : consoles)
+      entries.append({QStringLiteral("Output_%1.txt").arg(console.second),
+                      QString(), output->text(console.first).toUtf8()});
+    return entries;
+  };
+  items.append(outItem);
+
+  SchView *view = docView;
+  if (view == nullptr) return items;
+
+  const QString    path  = view->filePath();
+  const bool       isSym = view->docType() == SchView::DocType::Sym;
+  const QString    name  = !path.isEmpty()
+                               ? QFileInfo(path).fileName()
+                               : (isSym ? QStringLiteral("Untitled.qsym")
+                                        : QStringLiteral("Untitled.qsch"));
+  const QByteArray content =
+      QByteArray::fromStdString(ItemTreeIO::writeString(view->tree()));
+
+  Item docItem;
+  docItem.label   = isSym ? tr("The symbol: %1").arg(name)
+                          : tr("The schematic: %1").arg(name);
+  docItem.note    = view->undoStack()->isClean() && !path.isEmpty()
+                        ? QString()
+                        : tr("As it is now, unsaved changes included");
+  docItem.checked = !documentOff;
+  docItem.entries = [name, content]() {
+    return QList<Entry>{
+        {QStringLiteral("Document/") + name, QString(), content}};
+  };
+  items.append(docItem);
+
+  if (!isSym) {
+    // Gathered now, from the hierarchy as it stands.
+    const NetlistDeps::Graph graph =
+        NetlistDeps::scan(this, view->tree(), path, netlistTempPrefix());
+
+    QStringList used;
+    for (int i = 0; i < graph.sheets.size(); ++i) {
+      const NetlistDeps::Sheet &sheet = graph.sheets.at(i);
+      if (i > 0 && !sheet.path.isEmpty() && !used.contains(sheet.path))
+        used.append(sheet.path);
+      const QString sheetPath = (i == 0) ? path : sheet.path;
+      if (sheetPath.isEmpty()) continue;
+
+      for (const QString &lib : libFilesOf(sheet.tree, sheetPath))
+        if (!used.contains(lib)) used.append(lib);
+
+      sheet.tree.preOrder([&used, &sheetPath](const NodePtr &node, int) {
+        if (!DllBlock::isDllBlock(node)) return;
+        const DllBlock::Info block = DllBlock::info(node, sheetPath);
+        if (block.hasSource() && !used.contains(block.files.cppPath))
+          used.append(block.files.cppPath);
+      });
+    }
+
+    Item usedItem;
+    usedItem.label       = tr("Files the schematic uses");
+    usedItem.recommended = true;
+    usedItem.checked     = !documentOff;
+    usedItem.note        = used.isEmpty() ? tr("None found")
+                                          : tr("%1: Child schematics, library files, "
+                                                      "and C++ DLL sources")
+                                         .arg(used.size());
+    usedItem.entries     = [used]() {
+      QList<Entry> entries;
+      for (const QString &file : used)
+        entries.append({QStringLiteral("Uses/") + QFileInfo(file).fileName(),
+                        file, QByteArray()});
+      return entries;
+    };
+    items.append(usedItem);
+  }
+
+  // Files with problems this session: Copies kept when QSchEdit could
+  // not use them (Robert, 2026-12-18: Not read errors -- parsing and
+  // the like).
+  const QStringList unreadable = sch::app::log::copyNames();
+  if (!unreadable.isEmpty()) {
+    // The note names the files; a failed paste's are "the clipboard".
+    QStringList shown;
+    QStringList pastes; // the clipboard folders
+    for (const QString &copyName : unreadable) {
+      const QString part = copyName.section(QLatin1Char('/'), 1);
+      if (!part.contains(QLatin1Char('/'))) {
+        shown.append(part);
+        continue;
+      }
+      const QString folder = part.section(QLatin1Char('/'), 0, 0);
+      if (!pastes.contains(folder)) pastes.append(folder);
+    }
+    if (pastes.size() == 1) shown.append(tr("the clipboard"));
+    if (pastes.size() > 1)
+      shown.append(tr("the clipboard (%1 pastes)").arg(pastes.size()));
+    Item copiesItem;
+    copiesItem.label = tr("Files with problems");
+    copiesItem.note = tr("Copies as they were when QSchEdit tried to use them: "
+                         "%1")
+                          .arg(shown.join(QStringLiteral(", ")));
+    copiesItem.entries = []() {
+      QList<Entry> entries;
+      for (const QPair<QString, QByteArray> &copy : sch::app::log::copies())
+        entries.append({copy.first, QString(), copy.second});
+      return entries;
+    };
+    items.insert(1, copiesItem);
+  }
+
+  Item settingsItem;
+  settingsItem.label   = tr("QSchEdit's settings files");
+  settingsItem.entries = []() {
+    // The files in the Preferences folder, as saved -- not the state
+    // file: Window layout, recent files, and last folders say nothing
+    // about a problem and may name the user's own files.
+    const QString state = Prefs::folderFilePath(Prefs::SettingsFile::State);
+    QList<Entry>  entries;
+    for (const QString &file : sch::app::settings::existingFiles()) {
+      if (QFileInfo(file) == QFileInfo(state)) continue;
+      entries.append({QStringLiteral("Settings/") + QFileInfo(file).fileName(),
+                      file, QByteArray()});
+    }
+    return entries;
+  };
+  items.append(settingsItem);
+
+  return items;
+}
+
+void MainWin::onSaveDiagReport() { saveDiagReport(reportFolder(), false); }
+
+void MainWin::onPreferences() {
+  PrefsDlg::Hooks hooks;
+  hooks.loadPanels = [this]() {
+    const PanelFlags flags = savedPanelFlags();
+    PrefsDlg::Panels panels;
+    panels.symBrowser = flags.symBrowser;
+    panels.symProps   = flags.symProps;
+    panels.toolbars   = flags.toolbars;
+    panels.statBar    = flags.statBar;
+    return panels;
+  };
+  hooks.savePanels = [this](const PrefsDlg::Panels &panels) {
+    PanelFlags flags;
+    flags.symBrowser = panels.symBrowser;
+    flags.symProps   = panels.symProps;
+    flags.toolbars   = panels.toolbars;
+    flags.statBar    = panels.statBar;
+    savePanelFlags(flags);
+  };
+  hooks.applied       = [this]() { applyPrefsChanged(true); };
+  hooks.openShortcuts = [this](QWidget *over) { openShortcutsDlg(over); };
+
+  // The Printing page: What Print opens with, saved to QSchEdit.ini --
+  // the panel of the dialog QSchView's Options menu opens (SchOutput;
+  // Robert, 2026-11-21 and 2026-12-22).  Its Headers/Footers... button
+  // opens that dialog.  The Print dialog itself changes nothing
+  // permanently.
+  hooks.makePrintPanel = [this](QWidget *parent) {
+    return new SchPrintDefaultsPanel(
+        schPrint.get(), docView != nullptr ? docView->filePath() : QString(),
+        parent);
+  };
+
+  PrefsDlg dialog(prefs, hooks, this);
+  dialog.exec();
+}
+
+void MainWin::applyPrefsChanged(bool announce) {
+  // This window's grid is View > Show Grid's: The saved choice is only
+  // where new windows start.
+  const bool gridShown = ui->actShowGrid->isChecked();
+  prefs.load();
+  prefs.setGridVisible(gridShown);
+
+  applyPrefsToDrawing();
+  applyUserSymbolDirs();
+  rebuildRecentFilesMenu();
+  applyDragThreshold();
+
+  // The panels new windows start with: Closing this window writes its
+  // own, so it takes the saved ones as its own -- see closeEvent().
+  panelFlags = savedPanelFlags();
+
+  if (announce) AppInstances::broadcastPrefsChanged(this);
+}
+
+void MainWin::applyPrefsToDrawing() {
+  // The whole window light or dark to match the Screen theme setting --
+  // or Windows', for Follow Windows -- and then the screen's theme as the
+  // file has it.
+  sch::app::themes::applyAppScheme(prefs.screenThemeChoice());
+  applyTheme(Prefs::readTheme(prefs.screenTheme()));
+}
+
+void MainWin::changeEvent(QEvent *event) {
+  QMainWindow::changeEvent(event);
+
+  // Light to dark or back: The toolbar's painted icons drawn again for
+  // it (Robert, 2026-12-24).
+  if (event->type() == QEvent::PaletteChange) createToolIcons();
+}
+
+void MainWin::reportSettingsProblem(const QString &reason) {
+  if (reason.isEmpty()) return;
+
+  // Once while any QSchEdit is running: The first to get here holds the
+  // lock until it exits, and later windows find it held.
+  static QLockFile said(
+      QDir(QDir::tempPath())
+          .filePath(QStringLiteral("%1_Settings_Warned.lock")
+                        .arg(QString::fromLatin1(Version::kProgramName))));
+  if (!said.tryLock(0)) return;
+
+  const QString program = QString::fromLatin1(Version::kProgramName);
+
+  errordlg::Message message;
+  message.kind  = errordlg::Kind::Warning;
+  message.title = tr("Settings");
+  message.text =
+      tr("%1 can't save settings because it can't write to its Preferences "
+         "folder (%2).\n\n%1 uses the settings already there or the "
+         "defaults. Changes to them last only until it closes.")
+          .arg(program, reason);
+  message.path   = QDir::toNativeSeparators(sch::app::settings::folder());
+  message.helpId = QStringLiteral("settings.folder");
+  showFailure(message);
+}
+
+void MainWin::saveDiagReport(const QString &folder, bool documentOff) {
+  sch::app::report::save(this, QString::fromLatin1(Version::kProgramName),
+                         diagReportItems(documentOff), folder);
+}
+
+QString MainWin::reportFolder() const {
+  if (docView != nullptr && !docView->filePath().isEmpty())
+    return QFileInfo(docView->filePath()).absolutePath();
+  if (!lastFailedPath.isEmpty())
+    return QFileInfo(lastFailedPath).absolutePath();
+  return dialogFolder();
 }
 
 // ---------------------------------------------------------------------------
@@ -7298,15 +8333,20 @@ qintptr MainWin::answerInstanceRequest(const AppInstances::Request &request) {
     return 1;
 
   case AppInstances::RequestKind::QSpiceSettingsChanged:
-    // Another window changed QSchEdit's copies of the QSpice settings:
-    // read and shown here too -- after answering.
+    // No longer sent: QSchEdit keeps no copies of QSpice's settings
+    // (Robert, 2026-12-24).  Answered, for an older build's message.
+    return 1;
+
+  case AppInstances::RequestKind::PrefsChanged:
+    // Another window's Preferences dialog saved settings: read and used
+    // here too -- after answering.
+    // Held while Themes is open here: Its preview owns the drawing.
     QTimer::singleShot(0, this, [this]() {
-      // Held while Color Preferences is open here -- see checkQSpiceSettings().
       if (colorPrefsDlg != nullptr) {
-        qspiceReloadDeferred = true;
+        prefsReloadDeferred = true;
         return;
       }
-      applyQSpiceSettings(QSpiceShadow::compare().applied);
+      applyPrefsChanged(false);
     });
     return 1;
 
@@ -7352,11 +8392,11 @@ qintptr MainWin::answerInstanceRequest(const AppInstances::Request &request) {
 // ---------------------------------------------------------------------------
 
 void MainWin::closeEvent(QCloseEvent *event) {
-  // Color Preferences first: its changes are kept or dropped before
-  // anything else is asked.
+  // Themes first: Its changes are kept or dropped before anything else
+  // is asked.
   if (colorPrefsDlg != nullptr) {
-    QMessageBox  box(QMessageBox::Question, tr("Color Preferences"),
-                     tr("Color Preferences is open. Keep the color changes?"),
+    QMessageBox  box(QMessageBox::Question, tr("Themes"),
+                     tr("Themes is open. Keep the theme changes?"),
                      QMessageBox::NoButton, this);
     QPushButton *keepBtn = box.addButton(tr("Keep"), QMessageBox::AcceptRole);
     QPushButton *discardBtn =
@@ -7368,7 +8408,7 @@ void MainWin::closeEvent(QCloseEvent *event) {
     if (box.clickedButton() == keepBtn) {
       colorPrefsDlg->accept();
     } else if (box.clickedButton() == discardBtn) {
-      colorPrefsDlg->reject();
+      colorPrefsDlg->done(QDialog::Rejected); // asked already
     } else {
       event->ignore();
       return;
@@ -7475,7 +8515,8 @@ constexpr const char *kShowToolbarsKey  = "ShowToolbars";
 } // namespace
 
 void MainWin::saveLayout() const {
-  QSettings settings(Prefs::iniFilePath(), QSettings::IniFormat);
+  QSettings settings(Prefs::filePath(Prefs::SettingsFile::State),
+                     QSettings::IniFormat);
   settings.beginGroup(QString::fromLatin1(kWindowsGroup));
 
   // Geometry covers position, size, maximized state and which screen;
@@ -7502,7 +8543,8 @@ void MainWin::saveLayout() const {
 }
 
 void MainWin::savePanelFlags() const {
-  QSettings settings(Prefs::iniFilePath(), QSettings::IniFormat);
+  QSettings settings(Prefs::filePath(Prefs::SettingsFile::State),
+                     QSettings::IniFormat);
   settings.beginGroup(QString::fromLatin1(kWindowsGroup));
 
   settings.setValue(kShowSymBrowseKey, panelFlags.symBrowser);
@@ -7512,6 +8554,32 @@ void MainWin::savePanelFlags() const {
 
   settings.endGroup();
   settings.sync();
+}
+
+void MainWin::applyDragThreshold() {
+  // Windows' own distance, as Qt had it before anything here changed it.
+  static const int windowsDistance = QApplication::startDragDistance();
+  const int        chosen          = prefs.dragThreshold();
+  QApplication::setStartDragDistance(chosen > 0 ? chosen : windowsDistance);
+}
+
+MainWin::PanelFlags MainWin::savedPanelFlags() const {
+  QSettings settings(Prefs::filePath(Prefs::SettingsFile::State),
+                     QSettings::IniFormat);
+  settings.beginGroup(QString::fromLatin1(kWindowsGroup));
+  PanelFlags flags;
+  flags.symBrowser =
+      settings.value(kShowSymBrowseKey, flags.symBrowser).toBool();
+  flags.symProps = settings.value(kShowSymPropsKey, flags.symProps).toBool();
+  flags.statBar  = settings.value(kShowStatBarKey, flags.statBar).toBool();
+  flags.toolbars = settings.value(kShowToolbarsKey, flags.toolbars).toBool();
+  settings.endGroup();
+  return flags;
+}
+
+void MainWin::savePanelFlags(const PanelFlags &flags) {
+  panelFlags = flags;
+  savePanelFlags();
 }
 
 void MainWin::onUserPanelChange(QAction *act) {
@@ -7545,7 +8613,8 @@ void MainWin::applyPanelFlags() {
 }
 
 void MainWin::saveOutputHeight() const {
-  QSettings settings(Prefs::iniFilePath(), QSettings::IniFormat);
+  QSettings settings(Prefs::filePath(Prefs::SettingsFile::State),
+                     QSettings::IniFormat);
   settings.beginGroup(QString::fromLatin1(kWindowsGroup));
   settings.setValue(kOutputHeightKey, outputHeight);
   settings.endGroup();
@@ -7553,7 +8622,8 @@ void MainWin::saveOutputHeight() const {
 }
 
 void MainWin::saveViewerRect() const {
-  QSettings settings(Prefs::iniFilePath(), QSettings::IniFormat);
+  QSettings settings(Prefs::filePath(Prefs::SettingsFile::State),
+                     QSettings::IniFormat);
   settings.beginGroup(QString::fromLatin1(kWindowsGroup));
   settings.setValue(kViewerRectKey, viewerRect.toString());
   settings.endGroup();
@@ -7573,7 +8643,8 @@ void MainWin::logPanelFlags(const char *when) const {
 }
 
 void MainWin::restoreLayout() {
-  QSettings settings(Prefs::iniFilePath(), QSettings::IniFormat);
+  QSettings settings(Prefs::filePath(Prefs::SettingsFile::State),
+                     QSettings::IniFormat);
   settings.beginGroup(QString::fromLatin1(kWindowsGroup));
 
   // Each value is applied only if it was actually saved, so a first run
@@ -7586,8 +8657,10 @@ void MainWin::restoreLayout() {
         if (!bytes.isEmpty()) apply(bytes);
       };
 
-  restoreBytes(kMainGeometryKey,
-               [this](const QByteArray &b) { restoreGeometry(b); });
+  // Never maximized -- see restoreWindowGeometry().
+  restoreBytes(kMainGeometryKey, [this](const QByteArray &b) {
+    sch::app::restoreWindowGeometry(this, b);
+  });
   restoreBytes(kMainStateKey, [this](const QByteArray &b) { restoreState(b); });
 
   // restoreState() may have shown the Components toolbar while a symbol
@@ -7595,6 +8668,10 @@ void MainWin::restoreLayout() {
   if (compTbar != nullptr && compBarred) {
     compBarShown = !compTbar->isHidden();
     compTbar->setVisible(false);
+  }
+  if (compBarred) {
+    arrangeBarShown = !ui->arrangeTbar->isHidden();
+    ui->arrangeTbar->setVisible(false);
   }
 
   // Where the waveform viewer last was, in screen pixels.

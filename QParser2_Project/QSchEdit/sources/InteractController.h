@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QMouseEvent>
 #include <QPointF>
 
 #include <functional>
@@ -123,4 +124,11 @@ protected:
   std::shared_ptr<InteractActivity> current;
 
   bool inTransition = false; // starting() is ending what was going on
+
+  // Right-drag panning (Prefs::rightDragPans(); Robert, 2026-12-22): The
+  // right press waits here until the pointer moves past the drag
+  // threshold -- then it pans -- or the button comes up -- then the
+  // press goes where it always went, followed by the release.
+  std::unique_ptr<QMouseEvent> rightPress;
+  bool                         rightPanning = false;
 };

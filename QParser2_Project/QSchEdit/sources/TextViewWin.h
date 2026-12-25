@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QColor>
 #include <QMainWindow>
 #include <QString>
 #include <QStringList>
@@ -10,6 +11,8 @@ class QAction;
 class QLabel;
 class QPlainTextEdit;
 class QPushButton;
+class QFont;
+class QTextDocument;
 
 // A general-purpose text window: shows a block of text and saves it.
 //
@@ -75,6 +78,20 @@ public:
   // Show Schematic, as the BOM has.  Without one, no button.
   void setShowSourceHandler(const QString        &label,
                             std::function<void()> handler);
+
+  // The text's document, for a caller that colors it: The netlist's
+  // highlighter (SchApp's NetlistHighlighter), which the document owns.
+  QTextDocument *document() const;
+
+  // The text's font, in place of the system's fixed-width font: Courier
+  // New Bold for a netlist, as QSpice's netlist window shows it.
+  void setTextFont(const QFont &font);
+
+  // The text box's background and text, in place of the palette's: The
+  // netlist keeps QSpice's colors on white even when Windows shows apps
+  // dark, since its highlighter's colors are QSpice's (Robert,
+  // 2026-12-24).
+  void setPaperColors(const QColor &paper, const QColor &ink);
 
 protected:
   bool writeTo(const QString &path);

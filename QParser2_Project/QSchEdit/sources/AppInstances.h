@@ -36,12 +36,16 @@ namespace AppInstances {
 //                   <path>, a temporary file, which is then deleted.  A
 //                   whole symbol pasted from QSpice (Copy Symbol to
 //                   Clipboard) opens this way.
+//   -folder <path>  the working folder of the window that started this
+//                   one: This window's, until it opens or saves a file
+//                   (MainWin::workingFolder).
 inline constexpr const char *kNewSwitch  = "-new";
 inline constexpr const char *kPosSwitch  = "-pos";
 inline constexpr const char *kCopySwitch = "-copy";
 inline constexpr const char *kDemoSwitch = "-demo";
 inline constexpr const char *kParentSwitch = "-parent";
 inline constexpr const char *kFromSwitch   = "-from";
+inline constexpr const char *kFolderSwitch  = "-folder";
 inline constexpr const char *kVersionSwitch = "-version";
 inline constexpr const char *kHelpSwitch    = "-help";
 
@@ -56,6 +60,7 @@ struct StartArgs {
   QString     newKind; // "sch", "sym", or empty
   QString     fromPath;
   QString     parentPath;
+  QString     folder; // -folder: the starting window's working folder
   QString     pos;
   bool        copy    = false;
   bool        demo    = false;
@@ -122,6 +127,11 @@ quintptr findColorPrefsDlgOwner(const QWidget *self);
 // redraws. Same one-second limit.
 void broadcastQSpiceSettingsChanged(const QWidget *self);
 
+// Tells every other instance that the Preferences dialog saved settings
+// (PrefsDlg), so each reads them again and uses them.  Same one-second
+// limit.
+void broadcastPrefsChanged(const QWidget *self);
+
 // Tells every other instance that the color dialog's Recent colors in the
 // .ini have changed, so any color dialog open there shows them at once
 // (SchColorDlg::reloadRecent()). Same one-second limit.
@@ -150,6 +160,7 @@ enum class RequestKind {
   ColorPrefsDlgOpen,     // answer 1 if this window has Color Preferences open
   RecentColorsChanged,   // re-read the color dialog's Recent; answer 1
   LibLinkKindChanged,    // `path` holds the Link kind, a number; answer 1
+  PrefsChanged,          // re-read the preferences; answer 1
 };
 
 struct Request {

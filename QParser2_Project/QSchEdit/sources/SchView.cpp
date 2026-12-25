@@ -185,6 +185,10 @@ sch::render::ViewOptions SchView::viewOptions() const {
   opts.maxZoomScale        = prefs->maxZoomScale();
   opts.newViewWidth        = prefs->newSchViewWidth();
   opts.reverseWheel        = prefs->reverseMouseWheel();
+  opts.wheelScrolls        = prefs->wheelScrolls();
+  opts.shiftWheelPans      = prefs->shiftWheelPans();
+  opts.zoomStepPercent     = prefs->zoomStepPercent();
+  opts.zoomAtPointer       = prefs->zoomAtPointer();
   return opts;
 }
 
@@ -584,6 +588,7 @@ void SchView::mouseMoveEvent(QMouseEvent *event) {
 
   emit cursorPosChanged(mapToScene(event->pos()));
   updtHoverWarning(mapToScene(event->pos()), true);
+  updtHoverInfo(mapToScene(event->pos()), true, event->buttons());
 
   // Also during the drag: a long pan can reach the edge of the room
   // reserved at press time.
@@ -674,9 +679,36 @@ void SchView::updtHoverWarning(const QPointF &scenePos, bool inside) {
   emit hoverWarningChanged(warning);
 }
 
+void SchView::updtHoverInfo(const QPointF &scenePos, bool inside,
+                            Qt::MouseButtons buttons) {
+  QString info;
+
+  // Only while nothing else is going on: During a drag or a placement
+  // the item under the pointer is usually the one being moved.
+  const bool idle = inside && scene() != nullptr && buttons == Qt::NoButton &&
+                    !interact.isBusy() &&
+                    interact.currTool() == SchTool::None &&
+                    !controller.colorPicking();
+
+  if (idle) {
+    // A pin is "under" the pointer within a few pixels of its connection
+    // point, at any zoom -- as for probing.
+    constexpr double kPinPx = 6.0;
+    const double     scale  = std::abs(transform().m11());
+    const double     tol    = (scale > 0.0) ? kPinPx / scale : kPinPx;
+
+    info = SchProbe::describeAt(interact.elementsAt(scenePos), scenePos, tol);
+  }
+
+  if (info == hoverInfo) return;
+  hoverInfo = info;
+  emit hoverInfoChanged(info);
+}
+
 void SchView::leaveEvent(QEvent *event) {
   hideProbeTip();
   updtHoverWarning(QPointF(), false);
+  updtHoverInfo(QPointF(), false, Qt::NoButton);
 
   // Gone to a panel or the toolbar: what follows the pointer waits just
   // inside the edge, rather than wherever the last move left it.

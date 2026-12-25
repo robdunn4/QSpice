@@ -13,14 +13,26 @@
 <h2>Selecting</h2>
 <ul>
 <li><b>Click</b> an item to select it.</li>
-<li><b>Drag on empty canvas</b> to select an area. Dragging down the screen selects everything the box touches; dragging up selects only what it encloses.</li>
-<li><b>Shift</b> with a click or a drag adds to the selection; <b>Alt+Shift</b> removes from it. These keys are the AddToSelectionModifiers and RemoveFromSelectionModifiers settings in QSchEdit.ini.</li>
+<li><b>Drag on empty canvas</b> to select an area. Dragging down the screen selects everything the box touches. Dragging up selects only what it encloses. A touching box is drawn solid and an enclosing one dashed. On the Mouse and Keyboard page of Preferences &gt; General Settings&hellip;, dragging up, left, or right can be made the way that selects what the box touches.</li>
+<li><b>Shift</b> with a click or a drag adds to the selection; <b>Alt+Shift</b> removes from it. These keys are the AddToSelectionModifiers and RemoveFromSelectionModifiers settings in the [Mouse] section of QSchEdit_Input.ini.</li>
 <li><b>Alt+click</b> lists everything under the pointer so you can pick the one you mean.</li>
 </ul>
 <h2>Moving</h2>
 <p>Drag the selection to move it. Wires with an end on it stretch to follow and the whole move is one undo step.</p>
 <p>Everything snaps to the grid as it moves. Hold Shift to move graphics and labels off the grid. Components and wires always stay on it so their pins and ends meet.</p>
 <p>The arrow keys pan the view; they do not move the selection.</p>
+<h2 id="arrange">Aligning and distributing</h2>
+<p>Edit &gt; Align lines up the selected components and Edit &gt; Distribute spaces them evenly. The same commands are on the Arrange toolbar.</p>
+<ul>
+<li><b>Align &gt; Left, Center, or Right:</b> Lines up the left edges, the centers, or the right edges with those of the selection as a whole.</li>
+<li><b>Align &gt; Top, Middle, or Bottom:</b> The same, up and down.</li>
+<li><b>Distribute &gt; Horizontally:</b> Takes the components from top to bottom. The top and bottom ones stay where they are. The others move only sideways so the components step evenly across from the top one to the bottom one.</li>
+<li><b>Distribute &gt; Vertically:</b> The same, taking the components from left to right and moving them only up or down.</li>
+</ul>
+<p>Distribute makes the gaps between neighbors equal. Where the components do not fit side by side between the two that stay, it spaces their centers evenly instead. With those two in a column, the others join the column.</p>
+<p>Align needs two components selected and Distribute needs three. Only components take part, hierarchical blocks included. Grounds, net names, wires, text, and graphics stay where they are even when selected. Each component is measured by its symbol and not by its attribute text, which moves with it.</p>
+<p>Each component moves by whole grid steps of 100 so its pins stay on the grid. An edge can end up half a step from the others. Wires on a moved component&rsquo;s pins stretch to follow even when that leaves them diagonal. A wire whose two ends meet is removed. As when dragging, a pin that lands on a wire connects to it. Each command is one undo step.</p>
+<p>A symbol has no components, so Align, Distribute, and the Arrange toolbar are hidden while you edit one.</p>
 <h2>Rotating and mirroring</h2>
 <ul>
 <li><b>Edit &gt; Rotate</b> (Ctrl+R): A quarter turn counter-clockwise.</li>

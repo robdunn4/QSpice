@@ -18,6 +18,10 @@ class QFont;
 // see on the menu is lightened (onMenu()).
 //
 // No Q_OBJECT, so no moc.
+namespace arrange {
+enum class Op;
+}
+
 namespace toolicons {
 
 // A shape tool, as its element is drawn.
@@ -27,6 +31,11 @@ enum class Shape { Arc3P, Arc4P, Box, Coil, Ellipse, Line, Triangle, Zigzag };
 QColor onMenu(const QColor &color, bool dark);
 
 QPixmap shapeButton(Shape shape, int size, const QColor &color);
+
+// Edit > Align and Distribute (Robert, 2026-12-24): Two or three blue boxes
+// against the line they align on, or between the two lines they are distributed
+// between.  The lines in `line`.
+QPixmap arrangeButton(arrange::Op op, int size, const QColor &line, bool dark);
 
 // Image: a framed picture -- a mountain and a sun.
 QPixmap imageButton(int size, const QColor &frame, bool dark);

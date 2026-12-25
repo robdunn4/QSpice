@@ -8,6 +8,8 @@
 
 #include "DllTools.h"
 
+class ItemPin;
+
 class QWidget;
 
 namespace NetlistDeps {
@@ -37,6 +39,20 @@ namespace DllBlock {
 QString typeName();
 
 bool isDllBlock(const NodePtr &compNode);
+
+// A symbol (QPI::SYM) whose type is a DLL's: its pins are ports.
+bool isDllSymbol(const NodePtr &symNode);
+
+// A port's type as QSchEdit shows it after the pin's name (Robert,
+// 2026-12-14): Its direction -- I, O, or C for DLL's GND -- a colon,
+// and its data type as the uData member a C++ block reads it with (b, d,
+// i, ...).  QSpice's own pane shows the same with an apostrophe.  A part
+// not set is "???":  "I:???" or "???:d", and "???" alone when neither is
+// set.  DLL's GND has no data type: "C".
+//
+// FOR LATER: Bit Vector has no uData member; QSpice's letter for it is
+// not known yet, so it shows none.
+QString portCode(const ItemPin &pin);
 
 enum class State {
   NoFolder,  // the schematic was never saved: the files have no folder

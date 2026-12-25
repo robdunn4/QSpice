@@ -150,6 +150,9 @@
     <ClInclude Include="AppInstances.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="Arrange.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="AutoSymbol.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -196,9 +199,6 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="LineWidthMenu.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="QSpiceShadow.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="ColorPrefsDlg.h">
@@ -298,6 +298,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="NewFileDlg.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="PrefsDlg.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="ComponentBar.h">
@@ -472,6 +475,9 @@
     <ClCompile Include="AppInstances.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="Arrange.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="AutoSymbol.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -518,9 +524,6 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="LineWidthMenu.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="QSpiceShadow.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="ColorPrefsDlg.cpp">
@@ -626,6 +629,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="NewFileDlg.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="PrefsDlg.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="ComponentBar.cpp">

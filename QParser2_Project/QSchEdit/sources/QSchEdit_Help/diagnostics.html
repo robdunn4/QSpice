@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagnostic Log and Reports - QSchEdit Help</title>
+<link rel="stylesheet" href="help.css">
+<script src="toc.js"></script>
+</head>
+<body>
+<main id="topic">
+<h1>Diagnostic Log and Reports</h1>
+<p>When something goes wrong, QSchEdit records the details in a log of the window it happened in. A diagnostic report packages that log with the files needed to look into the problem, ready to send to the author. This page explains both. For problems with reading files and pastes in particular, see <a href="parsing.html">Parsing Schematics, Symbols, and Clipboard Data</a>.</p>
+<h2 id="log">The diagnostic log</h2>
+<p>Each QSchEdit window keeps its own log. It records the details of anything that goes wrong (what QSchEdit was doing, what it was working with, and why it failed), the warnings and errors it shows, and the files it opens and saves. The log starts with everything Help &gt; About QSchEdit shows.</p>
+<p>When QSchEdit can&rsquo;t use a file you open, drop, or paste, the window also keeps a copy of it as it was. That includes a file it can&rsquo;t make sense of and one that opened with records left out. When a paste fails, it keeps everything the clipboard held, pictures included. These copies are kept the same way as the log.</p>
+<p>The log and the copies are kept only while that window is open. Windows deletes them when the window closes, so none are left on your computer. There is no setting for it.</p>
+<h2 id="report">Reporting a problem</h2>
+<p>A diagnostic report packages what&rsquo;s needed to look into a problem as one ZIP file. Nothing is sent anywhere. Save it from the window where the problem happened, before you close that window. If several QSchEdit windows are open, use the one where the problem happened: The others&rsquo; logs don&rsquo;t show it.</p>
+<p>There are two ways to start a report:</p>
+<ul>
+<li><b>From an error message:</b> When QSchEdit can&rsquo;t use a file or what&rsquo;s on the clipboard, its message offers Save Diagnostic Report&hellip; beside OK. Click it to save the report at once. If you click OK instead, the evidence stays in that window until you close it. Help &gt; Save Diagnostic Report&hellip; still includes it.</li>
+<li><b>From the Help menu:</b> For anything else, choose Help &gt; Save Diagnostic Report&hellip;. Use it when something looks wrong but QSchEdit showed no error. You can also use it to send a schematic and the files it uses.</li>
+</ul>
+<p>Then:</p>
+<ol>
+<li>Choose what to include, click Save&hellip;, and choose where to save the file. The save dialog starts in the schematic&rsquo;s folder. The report is saved as one ZIP file. When it&rsquo;s saved, Show in Folder opens its folder with the file selected.</li>
+<li>Open the ZIP file and review what&rsquo;s in it. If any file might hold proprietary information, delete it from the ZIP file.</li>
+<li>Report the problem to the author, @RDunn, on Qorvo&rsquo;s QSpice support forum: <a href="https://forum.qorvo.com/c/qspice/9">https://forum.qorvo.com/c/qspice/9</a>. Send him a message asking how to send the ZIP file. If you don&rsquo;t mind it being public, you can attach it to a public post instead.</li>
+</ol>
+<p>The forum doesn&rsquo;t take ZIP files as attachments. Before attaching one, add .txt to the end of its name, such as QSchEdit_Report_2026-12-17_1342.zip.txt.</p>
+<p>The dialog lists only what applies to the window it&rsquo;s saved from. The line under each item says what it holds. The report can include:</p>
+<ul>
+<li><b>The log:</b> Always included.</li>
+<li><b>Files with problems:</b> Copies of the files and clipboard contents QSchEdit couldn&rsquo;t use, as they were when it tried. Listed only when there are any. The line under it names them.</li>
+<li><b>Output window:</b> The Simulation, Post Process, Compile, and Messages consoles as they are now.</li>
+<li><b>The schematic or symbol:</b> The window&rsquo;s document by name, as it is now. If it has unsaved changes or has never been saved, the line under it says that they&rsquo;re included.</li>
+<li><b>Files the schematic uses (Recommended):</b> Its child schematics, library files, and C++ DLL sources. Listed for a schematic only. The line under it gives how many were found.</li>
+<li><b>QSchEdit&rsquo;s settings files:</b> The files in the Preferences folder except QSchEdit_State.ini, which holds the window layout and the recent files.</li>
+</ul>
+<p class="fig"><img src="images/SaveDiagReportDlg.png"><br><span class="cap">Save Diagnostic Report started from the message about a file that failed to open: The file is listed under Files with problems, and the schematic and the files it uses start unchecked.</span></p>
+<p>When the report is started from the message about a file that failed to open, the schematic and the files it uses start unchecked: The window&rsquo;s schematic isn&rsquo;t the file that failed.</p>
+<p>If you closed the window already, open the schematic again, repeat the steps that caused the problem, and then save the report. The same applies if QSchEdit closes unexpectedly: The window&rsquo;s log goes with it, so no report can be saved from it.</p>
+<p>If you report a problem without a diagnostic report, include the versions of QSchEdit and QSpice: Open Help &gt; About QSchEdit, click Copy, and paste the text into your report. It includes the build time of each QSpice program, which identifies the QSpice version.</p>
+<p class="fig"><img src="images/AboutQSchEditDlg.png"><br><span class="cap">About QSchEdit: Copy puts this information on the clipboard as text.</span></p>
+</main>
+</body>
+</html>

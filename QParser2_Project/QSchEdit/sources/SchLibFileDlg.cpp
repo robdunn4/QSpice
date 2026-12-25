@@ -7,6 +7,7 @@
 #include "InputPrefs.h"
 #include "ModelText.h"
 
+#include <LogDetail.h>
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QFile>
@@ -201,7 +202,8 @@ SchLibFileDlg::SchLibFileDlg(const QString &raw, const QString &schematicDir,
 
   // RESTORED after the default size, so the default applies only the
   // first time.
-  QSettings settings(Prefs::iniFilePath(), QSettings::IniFormat);
+  QSettings settings(Prefs::filePath(Prefs::SettingsFile::State),
+                     QSettings::IniFormat);
   settings.beginGroup(QString::fromLatin1(kWindowsGroup));
 
   const QByteArray saved = settings.value(kGeometryKey).toByteArray();
@@ -216,7 +218,8 @@ SchLibFileDlg::~SchLibFileDlg() {
   // Saved on the way out whatever the outcome: a size chosen while
   // reading a subcircuit is worth keeping even if the edit was
   // canceled.
-  QSettings settings(Prefs::iniFilePath(), QSettings::IniFormat);
+  QSettings settings(Prefs::filePath(Prefs::SettingsFile::State),
+                     QSettings::IniFormat);
 
   settings.beginGroup(QString::fromLatin1(kWindowsGroup));
   settings.setValue(kGeometryKey, saveGeometry());
@@ -270,8 +273,10 @@ void SchLibFileDlg::onLoadFile() {
 
   QFile file(path);
   if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-    QMessageBox::warning(this, tr("Load Library Text"),
-                         tr("Could not read:\n\n%1").arg(path));
+    qWarning().noquote() << "Load Library Text:" << file.errorString() << "|"
+                         << sch::app::logdetail::file(path);
+    QMessageBox::critical(this, tr("Load Library Text"),
+                          tr("Could not read:\n\n%1").arg(path));
     return;
   }
 
@@ -373,8 +378,10 @@ void SchLibFileDlg::onSaveAs() {
   QFile file(path);
   if (!file.open(QIODevice::WriteOnly | QIODevice::Text |
                  QIODevice::Truncate)) {
-    QMessageBox::warning(this, tr("Save Library Text"),
-                         tr("Could not write:\n\n%1").arg(path));
+    qWarning().noquote() << "Save Library Text:" << file.errorString() << "|"
+                         << sch::app::logdetail::file(path);
+    QMessageBox::critical(this, tr("Save Library Text"),
+                          tr("Could not write:\n\n%1").arg(path));
     return;
   }
 

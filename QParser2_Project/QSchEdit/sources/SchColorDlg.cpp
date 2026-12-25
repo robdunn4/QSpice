@@ -37,6 +37,7 @@
 #include "DlgHelp.h"
 #include "InputPrefs.h"
 
+#include <LogDetail.h>
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -143,6 +144,7 @@ SchColorDlg::SchColorDlg(Field which, int rawColor, const QColor &defaultColor,
   const QString title = field == Field::Fill      ? tr("Fill Color")
                         : field == Field::Picture ? tr("Image Properties")
                         : field == Field::Text    ? tr("Text Color")
+                        : field == Field::Setting ? tr("Color")
                                                   : tr("Line Color");
   setWindowTitle(count > 1 ? tr("%1 [%2 items]").arg(title).arg(count) : title);
   openDlgs.append(this);
@@ -197,6 +199,10 @@ SchColorDlg::SchColorDlg(Field which, int rawColor, const QColor &defaultColor,
   blurb->setMaximumWidth(440);
   layout->addWidget(blurb);
 
+  // A Preferences color is not an object's: The Colors dialog says what
+  // it is.
+  if (field == Field::Setting) blurb->hide();
+
   group = new QButtonGroup(this);
 
   // A FILL has the registry references and calls the default "Not
@@ -207,6 +213,8 @@ SchColorDlg::SchColorDlg(Field which, int rawColor, const QColor &defaultColor,
     addOption(kModeBackground, tr("Background Color"));
     addOption(kModeForeground, tr("Foreground Color"));
     addOption(kModeSolidFill, tr("Solid Fill Color"));
+  } else if (field == Field::Setting) {
+    addOption(kModeDefault, tr("Default Color"));
   } else {
     // Elements whose defaults differ have no one color to show.
     addOption(kModeDefault, typeDefault.isValid()
@@ -297,8 +305,9 @@ SchColorDlg::SchColorDlg(Field which, int rawColor, const QColor &defaultColor,
   QDialogButtonBox *buttons = new QDialogButtonBox(
       QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
   dlghelp::addHelp(this, buttons,
-                   field == Field::Picture ? QStringLiteral("image.props")
-                                           : QStringLiteral("fill.color"));
+                   field == Field::Picture   ? QStringLiteral("image.props")
+                   : field == Field::Setting ? QStringLiteral("color.prefs")
+                                             : QStringLiteral("fill.color"));
   okBtn = buttons->button(QDialogButtonBox::Ok);
   layout->addWidget(buttons);
 
@@ -376,7 +385,8 @@ SchColorDlg::SchColorDlg(Field which, int rawColor, const QColor &defaultColor,
 
   // The tab used last time.
   {
-    QSettings settings(Prefs::iniFilePath(), QSettings::IniFormat);
+    QSettings settings(Prefs::filePath(Prefs::SettingsFile::State),
+                       QSettings::IniFormat);
     const int tab = settings.value(QString::fromLatin1(kTabKey), 0).toInt();
     tabs->setCurrentIndex(qBound(0, tab, tabs->count() - 1));
   }
@@ -425,7 +435,8 @@ void SchColorDlg::onTabChanged(int index) {
   // Never below what the page needs, whatever size it was left at.
   QTimer::singleShot(0, this, &SchColorDlg::fitToPage);
 
-  QSettings settings(Prefs::iniFilePath(), QSettings::IniFormat);
+  QSettings settings(Prefs::filePath(Prefs::SettingsFile::State),
+                     QSettings::IniFormat);
   settings.setValue(QString::fromLatin1(kTabKey), index);
 }
 
@@ -507,7 +518,8 @@ void SchColorDlg::accept() {
     for (const QColor &color : latest) names.append(color.name().toUpper());
 
     {
-      QSettings settings(Prefs::iniFilePath(), QSettings::IniFormat);
+      QSettings settings(Prefs::filePath(Prefs::SettingsFile::State),
+                         QSettings::IniFormat);
       settings.setValue(QString::fromLatin1(kRecentKey), names);
     }
 
@@ -523,7 +535,8 @@ void SchColorDlg::accept() {
 }
 
 QList<QColor> SchColorDlg::readRecent() {
-  QSettings         settings(Prefs::iniFilePath(), QSettings::IniFormat);
+  QSettings         settings(Prefs::filePath(Prefs::SettingsFile::State),
+                             QSettings::IniFormat);
   const QStringList names =
       settings.value(QString::fromLatin1(kRecentKey)).toStringList();
 
@@ -614,10 +627,12 @@ void SchColorDlg::addPictureRows(QVBoxLayout *layout) {
     QString    error;
     if (!SchItemRect::loadImageFile(path, bytes, pixels, error) ||
         pixels.isEmpty()) {
-      QMessageBox::warning(this, tr("Image"),
-                           tr("This file could not be read as an image:\n\n"
-                              "%1\n\n%2")
-                               .arg(QDir::toNativeSeparators(path), error));
+      qWarning().noquote() << "Canvas picture:" << error << "|"
+                           << sch::app::logdetail::file(path, 16);
+      QMessageBox::critical(this, tr("Image"),
+                            tr("This file could not be read as an image:\n\n"
+                               "%1\n\n%2")
+                                .arg(QDir::toNativeSeparators(path), error));
       return;
     }
 
@@ -838,5 +853,27 @@ bool SchColorDlg::choose(QWidget *parent, Field which, int current,
   if (dlg.exec() != QDialog::Accepted) return false;
 
   chosen = dlg.rawColor();
+  return true;
+}
+
+bool SchColorDlg::chooseSetting(QWidget *parent, const QString &title,
+                                const QColor &current, bool atDefault,
+                                const QColor &defaultColor, QColor &chosen,
+                                bool &toDefault) {
+  // In QSpice's raw form: Custom is 0x00BBGGRR.  Never black to start
+  // from where there is a choice -- see the constructor.
+  QColor start = current.isValid() ? current : defaultColor;
+  if (!start.isValid()) start = Qt::gray;
+  const int raw =
+      atDefault ? (kModeDefault << 24)
+                : ((start.blue() << 16) | (start.green() << 8) | start.red());
+
+  SchColorDlg dlg(Field::Setting, raw, defaultColor, 1, parent);
+  dlg.setWindowTitle(title);
+  if (dlg.exec() != QDialog::Accepted) return false;
+
+  const int chosenRaw = dlg.rawColor();
+  toDefault           = SchColorDecode::colorMode(chosenRaw) == kModeDefault;
+  if (!toDefault) chosen = SchColorDecode::rgbFromArgColor(chosenRaw);
   return true;
 }

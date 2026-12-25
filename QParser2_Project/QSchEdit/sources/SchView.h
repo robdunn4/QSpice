@@ -137,6 +137,14 @@ public:
   // acts on the selection must check this first.
   bool isPlacing() const { return interact.isPlacing(); }
 
+  // Edit > Align and Distribute -- see SchViewInteract::arrangeSelection().
+  bool arrangeSelection(arrange::Op op) {
+    return interact.arrangeSelection(op);
+  }
+  int selectedComponentCount() const {
+    return interact.selectedComponentCount();
+  }
+
   // The interaction state, read-only -- for the test harness
   // (QSchEdit_Tests) and diagnostics.
   const SchViewInteract &interaction() const { return interact; }
@@ -356,12 +364,24 @@ signals:
   // for the status bar, as QSpice shows it. Sent only when it changes.
   void hoverWarningChanged(const QString &warning);
 
+  // What is under the pointer (SchProbe::describeAt()), for the status
+  // bar after the coordinates; empty over nothing, while a tool, a drag
+  // or a placement is under way, and when the pointer leaves the view.
+  // Sent only when it changes.
+  void hoverInfoChanged(const QString &info);
+
 protected:
   // The component under `scenePos` (inside its box, as a click finds it)
   // and its LOOKUP warning, sent on when it changes; `inside` false when
   // the pointer has left the view.
   void    updtHoverWarning(const QPointF &scenePos, bool inside);
   QString hoverWarning;
+
+  // What is under `scenePos`, sent on when it changes -- see
+  // hoverInfoChanged(); `inside` false when the pointer has left.
+  void    updtHoverInfo(const QPointF &scenePos, bool inside,
+                        Qt::MouseButtons buttons);
+  QString hoverInfo;
 
   // --- Drops ---
   //

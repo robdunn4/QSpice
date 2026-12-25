@@ -15,6 +15,15 @@
 <p>QSchEdit adds your symbol folders to the netlist as .libpath lines after its first line.</p>
 <h2>The netlist window</h2>
 <p>The netlist opens in a window of its own, one per QSchEdit window. It is an ordinary window: The schematic can come to the front over it and it closes with the schematic.</p>
+<p>The netlist is shown in Courier New Bold on white, even when Windows shows apps dark, and colored as QSpice colors it:</p>
+<ul>
+<li><b>Green:</b> The first line, lines starting with *, and comments after a ;.</li>
+<li><b>Red:</b> .op, .ac, .dc, .noise, .tran, and .option (or .options, .opt, or .opts).</li>
+<li><b>Blue:</b> Most other directives, such as .param, .step, .include, .subckt, and .end.</li>
+<li><b>Dark blue:</b> .model.</li>
+<li><b>Black:</b> Components, and .tf and .plot, which QSpice also leaves black.</li>
+</ul>
+<p>A continuation line starting with + is colored as the line it continues, its + in gray.</p>
 <ul>
 <li><b>Show Schematic:</b> Brings the schematic to the front.</li>
 <li><b>Refresh:</b> Makes the netlist again from the schematics as they are now keeping your place in the text.</li>

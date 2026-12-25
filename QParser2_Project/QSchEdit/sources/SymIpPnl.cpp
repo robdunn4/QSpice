@@ -8,6 +8,8 @@
 #include <QGraphicsItem>
 #include <QGraphicsScene>
 #include <QHeaderView>
+#include <QKeyEvent>
+#include <QLineEdit>
 #include <QMenu>
 #include <QMessageBox>
 #include <QMimeData>
@@ -17,6 +19,7 @@
 #include <QStyleFactory>
 #include <QTimer>
 #include <QTreeWidget>
+#include <QTreeWidgetItemIterator>
 #include <QVBoxLayout>
 #include <QVariant>
 
@@ -26,8 +29,6 @@
 #include <SchItemBase.h>
 #include <SchRecordRules.h>
 
-#include "AppInstances.h"
-#include "QSpiceShadow.h"
 #include "SchBuiltIns.h"
 #include "SchClpbrd.h"
 #include "SchOmittedDlg.h"
@@ -113,6 +114,29 @@ SymIpPnl::SymIpPnl(QWidget *parent) : QWidget(parent) {
 
   QVBoxLayout *layout = new QVBoxLayout(this);
   layout->setContentsMargins(0, 0, 0, 0);
+  layout->setSpacing(2);
+
+  // The filter box, above the tree (Robert, 2026-12-16).
+  filter_ = new QLineEdit(this);
+  filter_->setPlaceholderText(tr("Filter symbols"));
+  filter_->setClearButtonEnabled(true);
+  filter_->setToolTip(
+      tr("Shows only the symbols whose name holds this text. Enter places "
+         "the selected one; Esc clears the box."));
+  filter_->installEventFilter(this);
+  // No leading spaces (Robert, 2026-12-16): Typed or pasted, they are
+  // dropped as they arrive.
+  connect(filter_, &QLineEdit::textEdited, this, [this](const QString &text) {
+    qsizetype lead = 0;
+    while (lead < text.size() && text.at(lead).isSpace()) ++lead;
+    if (lead == 0) return;
+
+    const int cursor = filter_->cursorPosition();
+    filter_->setText(text.mid(lead));
+    filter_->setCursorPosition(qMax(0, cursor - static_cast<int>(lead)));
+  });
+  connect(filter_, &QLineEdit::textChanged, this, &SymIpPnl::applyFilter);
+  layout->addWidget(filter_);
 
   // A SPLITTER, as in QSpice: how much room the preview deserves
   // depends on the symbol and on what the user is doing, so it is
@@ -224,6 +248,89 @@ void SymIpPnl::reload() {
   addBuiltIns(root);
   addInstalled(root);
   addUser(root);
+
+  if (filter_ != nullptr && !filter_->text().isEmpty())
+    applyFilter(filter_->text());
+}
+
+void SymIpPnl::applyFilter(const QString &text) {
+  QTreeWidgetItem *root = tree_->topLevelItem(0);
+  if (root == nullptr) return;
+
+  const QString needle = text.trimmed();
+  tree_->setUpdatesEnabled(false);
+
+  if (needle.isEmpty()) {
+    // Everything shown again, collapsed below the root as reload()
+    // builds it, the selection kept in view.
+    QList<QTreeWidgetItem *> pending = {root};
+    while (!pending.isEmpty()) {
+      QTreeWidgetItem *item = pending.takeLast();
+      item->setHidden(false);
+      if (item != root) item->setExpanded(false);
+      for (int i = 0; i < item->childCount(); ++i)
+        pending.append(item->child(i));
+    }
+    root->setExpanded(true);
+    tree_->setUpdatesEnabled(true);
+    if (QTreeWidgetItem *current = tree_->currentItem())
+      tree_->scrollToItem(current);
+    return;
+  }
+
+  filterItem(root, needle);
+  root->setHidden(false);
+  root->setExpanded(true);
+  tree_->setUpdatesEnabled(true);
+
+  // The first match selected, so the preview shows it.
+  for (QTreeWidgetItemIterator it(tree_); *it != nullptr; ++it) {
+    QTreeWidgetItem *item = *it;
+    if (item->isHidden() || nodeOf(item) == nullptr) continue;
+    tree_->setCurrentItem(item);
+    tree_->scrollToItem(item);
+    return;
+  }
+  tree_->setCurrentItem(nullptr);
+  preview_->clearPreview();
+}
+
+bool SymIpPnl::filterItem(QTreeWidgetItem *item, const QString &text) {
+  if (nodeOf(item) != nullptr) {
+    const bool match = item->text(0).contains(text, Qt::CaseInsensitive);
+    item->setHidden(!match);
+    return match;
+  }
+
+  bool any = false;
+  for (int i = 0; i < item->childCount(); ++i)
+    if (filterItem(item->child(i), text)) any = true;
+  item->setHidden(!any);
+  item->setExpanded(any);
+  return any;
+}
+
+bool SymIpPnl::eventFilter(QObject *watched, QEvent *event) {
+  if (watched != filter_ || event->type() != QEvent::KeyPress)
+    return QWidget::eventFilter(watched, event);
+
+  const QKeyEvent *key = static_cast<const QKeyEvent *>(event);
+  switch (key->key()) {
+  case Qt::Key_Escape:
+    if (filter_->text().isEmpty()) break;
+    filter_->clear();
+    return true;
+  case Qt::Key_Return:
+  case Qt::Key_Enter:
+    onItemActivated(tree_->currentItem(), 0);
+    return true;
+  case Qt::Key_Down:
+    tree_->setFocus();
+    return true;
+  default:
+    break;
+  }
+  return QWidget::eventFilter(watched, event);
 }
 
 void SymIpPnl::addBuiltIns(QTreeWidgetItem *root) {
@@ -488,10 +595,9 @@ void SymIpPnl::editSymbolDirs() {
 }
 
 void SymIpPnl::applyUserDirs(const QStringList &dirs) {
-  // QSchEdit's own copy, in QSchEdit.ini: QSpice's registry setting is
-  // left alone (QSpiceShadow).
-  QSpiceShadow::setOurs(QSpiceShadow::userSymbolDirectoriesName(),
-                        sch::link::prefs::userSymbolDirectoriesText(dirs));
+  // In use at once; saved by the window (userSymbolDirsChanged()).
+  const QString text = sch::link::prefs::userSymbolDirectoriesText(dirs);
+  sch::link::prefs::useValue(QStringLiteral("UserSymbolDirectories"), text);
 
   const QStringList problems =
       SymFolders::loadUser(sch::link::prefs::userSymbolDirectories());
@@ -502,8 +608,8 @@ void SymIpPnl::applyUserDirs(const QStringList &dirs) {
   // Records left out of the newly loaded symbols (SchRecordRules).
   SchOmittedDlg::warnLibraryNotes(this);
 
-  // The other windows load the same list.
-  AppInstances::broadcastQSpiceSettingsChanged(window());
+  // Saved, and the other windows load the same list.
+  emit userSymbolDirsChanged(text);
 }
 
 void SymIpPnl::refreshPreview() {

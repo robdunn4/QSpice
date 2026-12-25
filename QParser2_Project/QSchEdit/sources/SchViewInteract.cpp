@@ -18,6 +18,7 @@
 #include <QGraphicsScene>
 #include <QGraphicsView>
 #include <QGuiApplication>
+#include <QHash>
 #include <QIcon>
 #include <QImage>
 #include <QKeyEvent>
@@ -79,6 +80,7 @@
 #include <SchItemWire.h>
 #include <SchItemZigzag.h>
 #include <SchNetModel.h>
+#include <SchPointKey.h>
 #include <SchRefDes.h>
 #include <SchRotDecode.h>
 #include <SchStringDecode.h>
@@ -87,6 +89,7 @@
 #include <SelHiLiteItem.h>
 
 #include "AddRemElemsCmd.h"
+#include "Arrange.h"
 #include "DllBlock.h"
 #include "EditControlPointCmd.h"
 #include "InputPrefs.h"
@@ -2711,6 +2714,108 @@ bool SchViewInteract::toggleSelectedComment() {
   return true;
 }
 
+int SchViewInteract::selectedComponentCount() const {
+  if (view->scene() == nullptr || isPlacing()) return 0;
+
+  int count = 0;
+  for (QGraphicsItem *item : view->scene()->selectedItems())
+    if (dynamic_cast<SchItemComp *>(item) != nullptr) ++count;
+  return count;
+}
+
+bool SchViewInteract::arrangeSelection(arrange::Op op) {
+  QGraphicsScene *scene = view->scene();
+  if (scene == nullptr || isPlacing() || isBusy()) return false;
+
+  // The components, and each one's box: Its symbol's drawing and pins,
+  // in scene coordinates -- not its attribute texts.
+  QList<SchItemComp *> comps;
+  QList<QRectF>        boxes;
+  for (QGraphicsItem *item : scene->selectedItems()) {
+    SchItemComp *comp = dynamic_cast<SchItemComp *>(item);
+    if (comp == nullptr) continue;
+    comps.append(comp);
+    boxes.append(comp->mapRectToScene(comp->elementRect()));
+  }
+
+  const QList<QPointF> moves =
+      arrange::deltas(op, boxes, sch::core::kElectricalGrid);
+  if (moves.size() != comps.size()) return false;
+
+  // Only those that move, and where each of their pins goes.
+  QList<QGraphicsItem *>              moved;
+  QList<QPointF>                      oldPos;
+  QList<QPointF>                      newPos;
+  QHash<sch::core::PointKey, QPointF> pinMoves;
+  for (int i = 0; i < comps.size(); ++i) {
+    if (moves[i].isNull()) continue;
+    moved.append(comps[i]);
+    oldPos.append(schItemPosition(comps[i]));
+    newPos.append(oldPos.last() + moves[i]);
+    for (const QPointF &pin : SchConnect::scenePoints(comps[i]))
+      pinMoves.insert(sch::core::keyFor(pin), moves[i]);
+  }
+  if (moved.isEmpty()) return false;
+
+  // Every wire end on a moved pin, selected wire or not: Each follows
+  // its own pin, so a wire between two moved components keeps both ends
+  // and may turn diagonal.
+  struct WireEnd {
+    SchItemWire *wire  = nullptr;
+    int          index = 0;
+    Point        from;
+    Point        to;
+  };
+  QList<WireEnd> ends;
+  for (QGraphicsItem *item : scene->items()) {
+    SchItemWire *wire = dynamic_cast<SchItemWire *>(item);
+    if (wire == nullptr) continue;
+
+    const QList<QPointF> points = SchConnect::scenePoints(wire);
+    const QList<Point>   ctrl   = wire->controlPoints();
+    for (int i = 0; i < points.size() && i < ctrl.size(); ++i) {
+      const auto found = pinMoves.constFind(sch::core::keyFor(points[i]));
+      if (found == pinMoves.constEnd()) continue;
+      const Point by(static_cast<int>(std::lround(found->x())),
+                     static_cast<int>(std::lround(found->y())));
+      ends.append(
+          WireEnd{wire, i, ctrl[i], Point(ctrl[i].x + by.x, ctrl[i].y + by.y)});
+    }
+  }
+
+  // The final positions first, so the connectivity passes below see them
+  // -- as a drag leaves them before its release (MoveGesture::commit()).
+  for (int i = 0; i < moved.size(); ++i)
+    setSchItemPosition(moved[i], newPos[i]);
+  for (const WireEnd &end : ends) end.wire->setControlPoint(end.index, end.to);
+
+  // One undo step, as a drag is.
+  QUndoCommand *step = new QUndoCommand(arrange::undoText(op));
+  new MoveItemsCmd(moved, oldPos, newPos, step);
+
+  QList<QGraphicsItem *> zeroLength;
+  for (const WireEnd &end : ends) {
+    new EditControlPointCmd(end.wire, end.index, end.from, end.to, step);
+
+    // A wire whose two ends now meet has no length, which QSpice does
+    // not allow: Removed, as a drag removes one.
+    const QList<Point> ctrl = end.wire->controlPoints();
+    if (ctrl.size() >= 2 && ctrl[0].x == ctrl[1].x && ctrl[0].y == ctrl[1].y &&
+        !zeroLength.contains(end.wire))
+      zeroLength.append(end.wire);
+  }
+  if (!zeroLength.isEmpty())
+    new AddRemElemsCmd(scene, zeroLength, AddRemElemsCmd::Mode::Remove, nullptr,
+                       step);
+
+  SchConnect::normalizeConnectivity(scene, treeRootNode(), step, moved);
+  undoStack->push(step);
+
+  // The selection's outline follows its components.
+  view->viewport()->update();
+  return true;
+}
+
 bool SchViewInteract::deleteSelectionOrUnderCursor() {
   if (view->scene() == nullptr || undoStack == nullptr) return false;
 
@@ -4951,7 +5056,7 @@ bool SchViewInteract::handleWheel(QWheelEvent *event) {
   // The zoom itself -- step, limits, pan room -- is SchViewBase's, shared
   // with the viewer. The view is always one: SchView constructs this
   // class with itself.
-  static_cast<sch::render::SchViewBase *>(view)->wheelZoom(event);
+  static_cast<sch::render::SchViewBase *>(view)->wheelNavigate(event);
   return true;
 }
 

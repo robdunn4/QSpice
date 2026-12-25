@@ -13,6 +13,7 @@
 #include <windows.h> // the clipboard's native formats
 #endif
 
+#include <LogDetail.h>
 #include <QApplication>
 #include <QBuffer>
 #include <QByteArray>
@@ -36,7 +37,6 @@
 #include <QPair>
 #include <QPlainTextEdit>
 #include <QPushButton>
-#include <QRegularExpression>
 #include <QSplitter>
 #include <QStandardPaths>
 #include <QTableWidget>
@@ -248,10 +248,7 @@ QString detailsText(const QString &owner, const QString &paste,
 
 // A format's name made safe for a file name: "text/plain" -> "text_plain".
 QString fileNameFor(const QString &name) {
-  static const QRegularExpression kUnsafe(QStringLiteral("[^A-Za-z0-9._-]+"));
-  QString                         safe = name;
-  safe.replace(kUnsafe, QStringLiteral("_"));
-  return safe.left(80);
+  return sch::app::logdetail::safeFileName(name);
 }
 
 // Asks for the folder to save in: a path typed (or pasted) on the line,
@@ -302,9 +299,9 @@ QString askFolder(QWidget *parent) {
   if (folder.isEmpty() || folder == QLatin1String(".")) return QString();
 
   if (!QDir().mkpath(folder)) {
-    QMessageBox::warning(parent, QObject::tr("Save All"),
-                         QObject::tr("The folder could not be made:\n\n%1")
-                             .arg(QDir::toNativeSeparators(folder)));
+    QMessageBox::critical(parent, QObject::tr("Save All"),
+                          QObject::tr("The folder could not be made:\n\n%1")
+                              .arg(QDir::toNativeSeparators(folder)));
     return QString();
   }
 
@@ -345,11 +342,11 @@ void saveAll(QWidget *parent, const QList<Format> &formats,
   }
 
   if (!failed.isEmpty()) {
-    QMessageBox::warning(parent, QObject::tr("Save All"),
-                         QObject::tr("These files could not be written in "
-                                     "%1:\n\n%2")
-                             .arg(QDir::toNativeSeparators(folder),
-                                  failed.join(QLatin1Char('\n'))));
+    QMessageBox::critical(parent, QObject::tr("Save All"),
+                          QObject::tr("These files could not be written in "
+                                      "%1:\n\n%2")
+                              .arg(QDir::toNativeSeparators(folder),
+                                   failed.join(QLatin1Char('\n'))));
     return;
   }
 
@@ -423,7 +420,10 @@ void show(QWidget *parent, const SchClpbrd::ClipContent &content) {
         textBox->document()->findBlockByNumber(content.line - 1);
     if (block.isValid()) {
       QTextEdit::ExtraSelection mark;
+      // Black on the light mark, whatever the palette's text: Windows'
+      // dark apps would make it white.
       mark.format.setBackground(QColor(255, 220, 160));
+      mark.format.setForeground(QColor(Qt::black));
       mark.format.setProperty(QTextFormat::FullWidthSelection, true);
       mark.cursor = QTextCursor(block);
       textBox->setExtraSelections({mark});

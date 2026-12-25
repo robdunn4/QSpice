@@ -1,7 +1,9 @@
 #include "MainWin.h"
 
 #include <QApplication>
+#include <QCryptographicHash>
 #include <QDebug>
+#include <QDir>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QStringList>
@@ -14,15 +16,16 @@
 #include <AboutBox.h>
 #include <AppLog.h>
 #include <AppStyle.h>
+#include <IpcViewer.h>
 #include <QSpiceInstall.h>
 #include <QSpicePrefs.h>
 #include <QSpiceStyle.h>
 #include <RenderStyle.h>
 #include <SchItemRect.h>
+#include <SettingsFiles.h>
 
 #include "AppInstances.h"
 #include "InputPrefs.h"
-#include "QSpiceShadow.h"
 #include "Version.h"
 
 // Before windows.h, always: It defines min and max as macros otherwise.
@@ -33,6 +36,10 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+
+#include <shobjidl.h> // SetCurrentProcessExplicitAppUserModelID
+
+#pragma comment(lib, "shell32.lib")
 
 // SchRender names used in this file.
 using sch::render::RenderStyle;
@@ -67,30 +74,36 @@ bool checkInstallation() {
   const QString vendorKey = prefs.qInstallDirKey();
   QStringList   problems  = sch::link::install::verify(vendorKey);
 
-  // QSpice's own settings. Loaded regardless of the checks above: the
-  // colors come from here, and a Debug build that carries on past a
-  // missing installation still wants to draw in the right colors if
-  // they are available.
+  // QSpice's own settings. Loaded regardless of the checks above: The
+  // user symbol folders are first taken from here, and the canvas color
+  // pictures are blended with.
   sch::link::prefs::load(vendorKey);
 
   // Settings whose first value is QSpice's, now that it has been read --
-  // see Prefs::importQSpiceDefaults().
+  // see Prefs::importQSpiceDefaults().  The user symbol folders are one:
+  // QSchEdit's own from then on, given to sch::link::prefs so everything
+  // that reads them there gets QSchEdit's (Robert, 2026-12-24).
   prefs.importQSpiceDefaults();
+  sch::link::prefs::useValue(QStringLiteral("UserSymbolDirectories"),
+                             prefs.userSymbolDirectoriesText());
 
-  // QSchEdit draws with its OWN copies of these, kept in its ini -- see
-  // QSpiceShadow. Applied before the first style is made. Anything QSpice
-  // changed while QSchEdit was closed is asked about once the window is
-  // up (MainWin::checkQSpiceSettings()).
-  QSpiceShadow::compare();
-  //
-  // QSchEdit's own colors go on top of QSpice's (Prefs::applyOwnColors()).
-  RenderStyle style = qspiceRenderStyle();
-
-  // Pictures' clear areas are blended with QSpice's canvas color, which
-  // QSpice shows there -- it ignores transparency (SchItemRect).
-  sch::render::SchItemRect::setMatteColor(style.background);
+  // The screen is drawn with QSchEdit's theme, not QSpice's colors
+  // (Robert, 2026-12-24): The shipped values, with the user's from
+  // QSchEdit_Themes.ini over them.  Prefs::load() took QSchEdit's own
+  // colors from it already.
+  // QSchEdit's whole look set to match first, so Follow Windows reads it.
+  sch::app::themes::applyAppScheme(prefs.screenThemeChoice());
+  const sch::app::themes::Values theme = Prefs::readTheme(prefs.screenTheme());
+  RenderStyle                    style;
+  sch::app::themes::applyTo(theme, style);
+  style.defaultTextSize = prefs.newTextSize();
   prefs.applyOwnColors(style);
   RenderStyle::setCurrent(style);
+
+  // Pictures' clear areas are blended with QSpice's canvas color, which
+  // QSpice shows there -- it ignores transparency (SchItemRect).  QSpice's
+  // own color, not the theme's: The blend is written into the file.
+  sch::render::SchItemRect::setMatteColor(qspiceRenderStyle().background);
 
   if (!sch::link::prefs::loaded())
     problems.append(
@@ -108,8 +121,10 @@ bool checkInstallation() {
                              "correctly.\n\n");
   text += problems.join(QStringLiteral("\n\n"));
   text += QObject::tr("\n\nThe registry location can be changed with "
-                      "QInstallDirKey in the [QSpice] section of the "
-                      "settings file.");
+                      "QInstallDirKey in the [QSpice] section of %1 in the "
+                      "Preferences folder:\n  %2")
+              .arg(Prefs::fileName(Prefs::SettingsFile::Preferences),
+                   QDir::toNativeSeparators(sch::app::settings::folder()));
 
   QMessageBox box(QMessageBox::Critical, title, text);
 
@@ -214,10 +229,50 @@ int showUsage(const QStringList &errors) {
   return isError ? 2 : 0;
 }
 
+// Whether QSchEdit gives itself a taskbar app ID (AppUserModelID) and
+// gives it to the waveform viewers it launches, so they share its taskbar
+// button instead of QSpice's (Robert, 2026-12-23).  False rolls it back:
+// The taskbar groups by program file again.
+constexpr bool kOwnTaskbarGroup = true;
+
+// Before any window is shown.  "QParser2.QSchEdit", ".Debug" for a Debug
+// build, then a short code from the program's folder, so separate copies
+// keep separate buttons as they would by program file.
+void setTaskbarGroup() {
+  if (!kOwnTaskbarGroup) return;
+
+  const QByteArray folder =
+      QDir::toNativeSeparators(QCoreApplication::applicationDirPath())
+          .toLower()
+          .toUtf8();
+  const QString code = QString::fromLatin1(
+      QCryptographicHash::hash(folder, QCryptographicHash::Sha1)
+          .toHex()
+          .left(8)
+          .toUpper());
+
+  QString appId = QStringLiteral("QParser2.QSchEdit");
+#ifdef _DEBUG
+  appId += QStringLiteral(".Debug");
+#endif
+  appId += QStringLiteral(".F") + code;
+
+#ifdef Q_OS_WIN
+  const HRESULT result = SetCurrentProcessExplicitAppUserModelID(
+      reinterpret_cast<PCWSTR>(appId.utf16()));
+  if (FAILED(result)) return; // the viewers are left alone too
+#endif
+  sch::link::IpcViewer::setTaskbarAppId(appId);
+}
+
 } // namespace
 
 int main(int argc, char *argv[]) {
   QApplication application(argc, argv);
+
+  // QSchEdit's own taskbar group, with the waveform viewers it launches
+  // in it -- see setTaskbarGroup().
+  setTaskbarGroup();
 
   // Checked toolbar toggles drawn pressed in rather than highlighted --
   // before any window, so every one is drawn that way.
@@ -225,11 +280,8 @@ int main(int argc, char *argv[]) {
 
   sch::app::log::install(QString::fromLatin1(Version::kProgramName));
 
-  // The log file only if the .ini asks for one ([Log] MaxSizeKB): off by
-  // default in a release build, 1 MB in a debug build. Messages so far
-  // were held, and are written or dropped now.
-  constexpr int kDefaultLogKB = Version::kIsDebugBuild ? 1024 : 0;
-  sch::app::log::configure(Prefs::iniFilePath(), kDefaultLogKB);
+  // Messages from here on are held until the diagnostic log starts,
+  // after the installation check -- see below.
 
   // The command line, minus the program name: A file to open, or what
   // another instance asked for -- see AppInstances.  -version, -help, and
@@ -245,7 +297,22 @@ int main(int argc, char *argv[]) {
   if (args.version) return showVersion();
   if (args.help) return showUsage(QStringList());
 
+  // The Preferences folder in Documents, before anything reads a setting
+  // (Robert, 2026-12-21): Created, checked, and each file's [File]
+  // section -- see SchApp's SettingsFiles.h.  If it can't be written,
+  // settings are used but not saved, and the window says so.
+  const QString settingsProblem = Prefs::setUpFiles();
+
   if (!checkInstallation()) return 1;
+
+  // The diagnostic log (Robert, 2026-12-17): Always on, a temporary file
+  // Windows deletes however the program ends -- see AppLog.  Its header
+  // is what Help > About shows, QSpice's folder and programs included,
+  // which is why it starts after the check above.
+  sch::app::log::start(
+      sch::app::aboutText(QString::fromLatin1(Version::kProgramName),
+                          QString::fromStdString(Version::aboutVersionStr())));
+  sch::app::log::watchMessageBoxes();
 
   MainWin mainWin;
 
@@ -254,6 +321,7 @@ int main(int argc, char *argv[]) {
   if (!mainWin.startWith(args)) return 0;
 
   mainWin.show();
+  mainWin.reportSettingsProblem(settingsProblem);
 
   return application.exec();
 }

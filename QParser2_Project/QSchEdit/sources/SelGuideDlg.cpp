@@ -35,6 +35,7 @@
 #include "SetSymFieldCmd.h"
 #include "StdValueDlg.h"
 
+#include <LogDetail.h>
 #include <cmath>
 
 namespace {
@@ -136,7 +137,10 @@ bool SelGuideDlg::choosePart(QWidget *parent, QUndoStack *stack,
   QString           problem;
   if (!SelGuide::readLibrary(libraryOf(comp->node()), type, schematicDir,
                              library, problem)) {
-    QMessageBox::warning(parent, tr("Selection Guide"), problem);
+    qWarning().noquote() << "Selection Guide:" << problem << "| library"
+                         << sch::app::logdetail::quoted(libraryOf(comp->node()))
+                         << "| type" << type << "| folder" << schematicDir;
+    QMessageBox::critical(parent, tr("Selection Guide"), problem);
     return false;
   }
 
@@ -232,8 +236,6 @@ void SelGuideDlg::buildUi() {
   QHBoxLayout *buttons = new QHBoxLayout();
   infoBtn              = new QPushButton(tr("More Info"), this);
   buyBtn               = new QPushButton(tr("Buy Now"), this);
-  infoBtn->setAutoDefault(false);
-  buyBtn->setAutoDefault(false);
   buttons->addWidget(infoBtn);
   buttons->addWidget(buyBtn);
   buttons->addStretch();

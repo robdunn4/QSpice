@@ -10,12 +10,14 @@
 #include <QKeySequence>
 #include <QLabel>
 #include <QMessageBox>
+#include <QPalette>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QScrollBar>
 #include <QVBoxLayout>
 
+#include <LogDetail.h>
 #include <SchStringDecode.h>
 
 #include "DlgHelp.h"
@@ -137,6 +139,20 @@ void TextViewWin::setShowSourceHandler(const QString        &label,
   showSrcBtn->setVisible(static_cast<bool>(showSrcHandler));
 }
 
+QTextDocument *TextViewWin::document() const { return textEdit->document(); }
+
+void TextViewWin::setTextFont(const QFont &font) { textEdit->setFont(font); }
+
+void TextViewWin::setPaperColors(const QColor &paper, const QColor &ink) {
+  QPalette palette = textEdit->palette();
+  for (const QPalette::ColorGroup group :
+       {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
+    palette.setColor(group, QPalette::Base, paper);
+    palette.setColor(group, QPalette::Text, ink);
+  }
+  textEdit->setPalette(palette);
+}
+
 void TextViewWin::setRawText(const QByteArray &raw, const QString &shown) {
   setText(shown);
   rawBytes = raw;
@@ -188,7 +204,9 @@ bool TextViewWin::writeTo(const QString &path) {
 
   QFile file(path);
   if (!file.open(QIODevice::WriteOnly)) {
-    QMessageBox::warning(
+    qWarning().noquote() << "Save text:" << file.errorString() << "|"
+                         << sch::app::logdetail::file(path);
+    QMessageBox::critical(
         this, tr("Save"),
         tr("Could not open file for writing:\n%1\n\n%2")
             .arg(QDir::toNativeSeparators(path), file.errorString()));
@@ -200,7 +218,10 @@ bool TextViewWin::writeTo(const QString &path) {
 
   if (written == bytes.size()) return true;
 
-  QMessageBox::warning(
+  qWarning().noquote() << "Save text: wrote" << written << "of" << bytes.size()
+                       << "bytes:" << file.errorString() << "|"
+                       << sch::app::logdetail::file(path);
+  QMessageBox::critical(
       this, tr("Save"),
       tr("Wrote only %1 of %2 bytes to:\n%3\n\n%4")
           .arg(QString::number(written), QString::number(bytes.size()),

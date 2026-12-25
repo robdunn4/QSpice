@@ -1,11 +1,13 @@
 #include "InteractController.h"
 
+#include <QApplication>
 #include <QGraphicsView>
 #include <QKeyEvent>
 #include <QMouseEvent>
 
 #include <utility>
 
+#include "InputPrefs.h"
 #include "InteractPlacing.h"
 #include "InteractTools.h"
 #include "SchTool.h"
@@ -118,6 +120,15 @@ bool InteractController::mousePress(QMouseEvent *event) {
     return true;
   }
 
+  // A right press may become a pan -- unless the left button is down,
+  // when it cancels the drag in progress at once, as it always has.
+  if (event->button() == Qt::RightButton && interact.prefs != nullptr &&
+      interact.prefs->rightDragPans() &&
+      !event->buttons().testFlag(Qt::LeftButton)) {
+    rightPress.reset(event->clone());
+    return true;
+  }
+
   const std::shared_ptr<InteractActivity> active = current;
   return active->mousePress(event);
 }
@@ -128,16 +139,42 @@ bool InteractController::mouseMove(QMouseEvent *event) {
     return true;
   }
 
+  if (rightPress) {
+    const int moved = (event->pos() - rightPress->pos()).manhattanLength();
+    if (moved < QApplication::startDragDistance()) return true;
+
+    interact.beginPan(rightPress.get());
+    rightPress.reset();
+    rightPanning = true;
+    interact.panMove(event);
+    return true;
+  }
+
   const std::shared_ptr<InteractActivity> active = current;
   return active->mouseMove(event);
 }
 
 bool InteractController::mouseRelease(QMouseEvent *event) {
   // The end of a pan hands the cursor back to whatever owns it.
-  if (event->button() == Qt::MiddleButton && interact.panning()) {
+  if (event->button() == Qt::MiddleButton && interact.panning() &&
+      !rightPanning) {
     interact.endPan();
     current->restoreCursor();
     return true;
+  }
+
+  if (event->button() == Qt::RightButton && rightPanning) {
+    rightPanning = false;
+    interact.endPan();
+    current->restoreCursor();
+    return true;
+  }
+
+  // A right click that never moved: Its press now, then the release.
+  if (event->button() == Qt::RightButton && rightPress) {
+    const std::unique_ptr<QMouseEvent>      press   = std::move(rightPress);
+    const std::shared_ptr<InteractActivity> pressed = current;
+    pressed->mousePress(press.get());
   }
 
   const std::shared_ptr<InteractActivity> active = current;

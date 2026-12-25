@@ -14,16 +14,28 @@
 <p>Choose File &gt; Run Simulation (F5) or click the green button on the File toolbar. QSpice generates the netlist and QSchEdit runs the simulation on it.</p>
 <p>The simulation uses the schematic as it is on screen, including changes not yet saved. Changes not yet saved in the schematics its blocks use are handled as for the netlist (see <a href="unsaved.html">Unsaved Changes and Hierarchy</a>).</p>
 <p>If the schematic has DLL blocks whose DLLs are older than their sources, QSchEdit first offers to compile them (see <a href="cblocks.html">C++ DLL Blocks</a>).</p>
-<h2>Output pane</h2>
-<p>The Output pane below the canvas shows what QSpice reports. If it is closed, it opens when a simulation runs. Its tabs:</p>
+<h2 id="fastmath">Fast Math</h2>
+<p>Use Fast Math (64-bit) on the General page of Preferences &gt; General Settings&hellip; chooses the simulator. Checked, which is the default, runs QSPICE64.exe with 64-bit math. Unchecked runs QSPICE80.exe with 80-bit math. This is QSchEdit&rsquo;s own setting. QSpice&rsquo;s Fast Math setting doesn&rsquo;t change it.</p>
+<p>A schematic can choose for itself with an .options directive (or .option, .opts, or .opt), which QSpice&rsquo;s help describes:</p>
+<pre>.options fastmath=false</pre>
 <ul>
-<li><b>Simulation:</b> QSpice&rsquo;s messages as it runs.</li>
+<li><b>Values:</b> true, false, 1, or 0, in any case. Any other value is reported on the Messages tab, and Preferences decides.</li>
+<li><b>More than one:</b> The last one chooses the simulator, as in QSpice. The simulator itself checks only the first and may say so if they differ. &ldquo;First&rdquo; and &ldquo;last&rdquo; are the order in the schematic file, which may not be the order on screen.</li>
+<li><b>Where:</b> Only directives on the top-level schematic count, not those in the schematics of hierarchical blocks or in files that .include or .lib reads.</li>
+</ul>
+<p>When any option is set more than once with different values, the Simulation tab and the netlist window say &ldquo;Multiple inconsistent .options are set.&rdquo; The Messages tab lists each such option with its values in file order, for example &ldquo;FASTMATH: false, then true.&rdquo; The simulation still runs.</p>
+<p>QSchEdit reads the directive from the netlist QSpice makes for the run, so a comment is never mistaken for it. The Simulation tab of the Output pane starts each run by saying which simulator runs and whether Preferences or the schematic chose it.</p>
+<h2>Output pane</h2>
+<p>The Output pane below the canvas shows what QSpice reports. If it is closed, it opens when a simulation runs. Each run starts by clearing all four tabs. Its tabs:</p>
+<ul>
+<li><b>Simulation:</b> Whether Fast Math is on, then a line of dashes, then QSpice&rsquo;s messages as it runs.</li>
 <li><b>Post Process:</b> The results of directives such as .meas and .four.</li>
 <li><b>Compile:</b> What the compiler reports when a DLL is built.</li>
 <li><b>Messages:</b> QSchEdit&rsquo;s own messages.</li>
 </ul>
 <h2>The waveform viewer</h2>
 <p>QSpice&rsquo;s waveform viewer opens with the results. If you close it, File &gt; Reopen Waveform Viewer brings it back.</p>
+<p>A waveform viewer QSchEdit opens shares QSchEdit&rsquo;s button on the Windows taskbar rather than QSpice&rsquo;s. If you have pinned QSchEdit to the taskbar, the pinned icon may show as a button apart from the running windows. Unpin it and pin it again from a running QSchEdit window.</p>
 <h2>More</h2>
 <ul>
 <li><a href="netlist.html">Viewing the Netlist</a>: The netlist QSpice generates.</li>

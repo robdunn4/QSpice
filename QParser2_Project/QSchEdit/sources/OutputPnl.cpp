@@ -97,6 +97,10 @@ OutputPnl::OutputPnl(QWidget *parent) : QTabWidget(parent) {
   addTab(msgEdit, tr("Messages"));
 }
 
+QString OutputPnl::text(Console console) const {
+  return edit(console)->toPlainText();
+}
+
 QPlainTextEdit *OutputPnl::edit(Console console) const {
   if (console == Console::Messages) return msgEdit;
   if (console == Console::Compile) return compileEdit;

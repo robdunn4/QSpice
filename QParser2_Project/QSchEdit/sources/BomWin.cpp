@@ -6,6 +6,7 @@
 #include <QClipboard>
 #include <QCloseEvent>
 #include <QComboBox>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
@@ -50,6 +51,7 @@
 #include <ItemText.h>
 #include <ItemType.h>
 #include <ItemTypes.h>
+#include <LogDetail.h>
 #include <SchHierBlock.h>
 #include <SchItemComp.h>
 #include <SchMicro.h>
@@ -61,6 +63,7 @@
 #include "SchView.h"
 #include "SetSymFieldCmd.h"
 #include "StdValueDlg.h"
+#include "Version.h"
 
 using sch::render::SchItemComp;
 
@@ -521,11 +524,11 @@ void BomWin::buildButtons(QHBoxLayout *row) {
 
   QPushButton *copyBtn = new QPushButton(tr("&Copy Table"), this);
   copyBtn->setToolTip(tr("Copy the whole table, tab-separated"));
-  // One way to write a file (Robert, 2026-12-06): Save As, as text or
-  // CSV by the type chosen. No Save: each file is a snapshot of the
+  // One way to write a file (Robert, 2026-12-06): Save As, as text,
+  // CSV, or HTML by the type chosen. No Save: each file is a snapshot of the
   // table, never a document to write over unasked.
   QPushButton *saveAsBtn = new QPushButton(tr("Save &As..."), this);
-  saveAsBtn->setToolTip(tr("Save the table as text or CSV"));
+  saveAsBtn->setToolTip(tr("Save the table as text, CSV, or HTML"));
   QPushButton *closeBtn  = new QPushButton(tr("Close"), this);
 
   // The schematic at the left; the edits, then the table's output and
@@ -1648,8 +1651,113 @@ QString BomWin::tableAsSeparated(QChar separator) const {
   return out.join(QStringLiteral("\r\n")) + QStringLiteral("\r\n");
 }
 
+QString BomWin::tableAsHtml() const {
+  const QList<int> cols  = outputCols(true);
+  const QList<int> lines = outputRows();
+
+  // Escaped, line breaks kept.
+  const auto html = [](const QString &text) {
+    QString out = text.toHtmlEscaped();
+    out.remove(QLatin1Char('\r'));
+    out.replace(QLatin1Char('\n'), QStringLiteral("<br>"));
+    return out;
+  };
+
+  // --- The heading ---
+  QList<QPair<QString, QString>> info;
+
+  const bool    saved = viewAlive() && !view->filePath().isEmpty();
+  const QString where = saved ? QDir::toNativeSeparators(view->filePath())
+                              : tr("%1 (not saved)").arg(docName);
+  info.append({tr("Schematic"), where});
+  info.append({tr("Generated"), QDateTime::currentDateTime().toString(
+                                    QStringLiteral("yyyy.MM.dd hh:mm:ss"))});
+  info.append({tr("By"), QStringLiteral("%1 %2").arg(
+                             QString::fromLatin1(Version::kProgramName),
+                             QString::fromStdString(Version::versionStr()))});
+
+  info.append(
+      {tr("Parts"), grouped ? tr("%1 parts in %2 lines; %3 lines in this table")
+                                  .arg(parts.size())
+                                  .arg(rows.size())
+                                  .arg(lines.size())
+                            : tr("%1 parts; %2 in this table")
+                                  .arg(parts.size())
+                                  .arg(lines.size())});
+
+  if (!filterEdit->text().isEmpty()) {
+    QStringList how{scopeCombo->currentText()};
+    if (regexBox->isChecked()) how.append(tr("regular expression"));
+    if (caseBox->isChecked()) how.append(tr("match case"));
+    info.append({tr("Filter"),
+                 QStringLiteral("\u201C%1\u201D (%2)")
+                     .arg(filterEdit->text(), how.join(QStringLiteral("; ")))});
+  }
+  if (onlyPendingBox->isChecked())
+    info.append({tr("Shown"), tr("Only parts with changes not yet applied")});
+
+  if (viewAlive() && view->undoStack() != nullptr &&
+      !view->undoStack()->isClean())
+    info.append({tr("Note"), tr("The schematic has changes not yet saved. "
+                                "This BOM includes them.")});
+  const int pendingNow = pendingCount();
+  if (pendingNow > 0)
+    info.append(
+        {tr("Note"), tr("This BOM includes %n change(s) not yet applied to the "
+                        "schematic.",
+                        nullptr, pendingNow)});
+
+  // --- The page ---
+  const QString title = tr("Bill of Materials: %1").arg(docName);
+
+  QString out;
+  out += QStringLiteral("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta "
+                        "charset=\"utf-8\">\n");
+  out += QStringLiteral("<title>%1</title>\n").arg(html(title));
+  out += QStringLiteral(
+      "<style>\n"
+      "body { font-family: \"Segoe UI\", Arial, sans-serif; font-size: 10pt; "
+      "margin: 16px; color: #000; }\n"
+      "h1 { font-size: 14pt; margin: 0 0 8px 0; }\n"
+      "table.info { border-collapse: collapse; margin-bottom: 12px; }\n"
+      "table.info td { padding: 1px 12px 1px 0; vertical-align: top; }\n"
+      "table.info td:first-child { font-weight: bold; }\n"
+      "table.bom { border-collapse: collapse; }\n"
+      "table.bom th, table.bom td { border: 1px solid #999; padding: 3px 8px; "
+      "text-align: left; vertical-align: top; }\n"
+      "table.bom th { background: #e8e8e8; }\n"
+      "table.bom tbody tr:nth-child(even) td { background: #f6f6f6; }\n"
+      "@media print { body { margin: 0; } table.bom thead { display: "
+      "table-header-group; } }\n"
+      "</style>\n</head>\n<body>\n");
+  out += QStringLiteral("<h1>%1</h1>\n").arg(html(title));
+
+  out += QStringLiteral("<table class=\"info\">\n");
+  for (const QPair<QString, QString> &item : info)
+    out += QStringLiteral("<tr><td>%1:</td><td>%2</td></tr>\n")
+               .arg(html(item.first), html(item.second));
+  out += QStringLiteral("</table>\n");
+
+  out += QStringLiteral("<table class=\"bom\">\n<thead><tr>");
+  for (const int col : cols)
+    out += QStringLiteral("<th>%1</th>").arg(html(headerText(col)));
+  out += QStringLiteral("</tr></thead>\n<tbody>\n");
+  for (const int r : lines) {
+    out += QStringLiteral("<tr>");
+    for (const int col : cols)
+      out += QStringLiteral("<td>%1</td>").arg(html(cellText(rows.at(r), col)));
+    out += QStringLiteral("</tr>\n");
+  }
+  out += QStringLiteral("</tbody>\n</table>\n</body>\n</html>\n");
+  return out;
+}
+
 QString BomWin::suggestedPath(const QString &extension) const {
-  if (!viewAlive() || view->filePath().isEmpty()) return tr("BOM") + extension;
+  if (!viewAlive() || view->filePath().isEmpty()) {
+    const QString name = tr("BOM") + extension;
+    return hooks.untitledFolder ? QDir(hooks.untitledFolder()).filePath(name)
+                                : name;
+  }
 
   const QFileInfo info(view->filePath());
   return info.absoluteDir().filePath(info.completeBaseName() +
@@ -1667,39 +1775,58 @@ void BomWin::saveAs() {
 
   const QString textType = tr("Text Files (*.txt)");
   const QString csvType  = tr("CSV Files (*.csv)");
+  const QString htmlType = tr("HTML Files (*.html)");
 
   // The last file's folder, name and type; at first, beside the
   // schematic as text.
-  QString chosenType = savedAsCsv ? csvType : textType;
-  QString path       = QFileDialog::getSaveFileName(
+  QString chosenType = textType;
+  if (savedFormat == SaveFormat::Csv) chosenType = csvType;
+  if (savedFormat == SaveFormat::Html) chosenType = htmlType;
+  QString path = QFileDialog::getSaveFileName(
       this, tr("Save BOM As"),
       lastSavePath.isEmpty() ? suggestedPath(QStringLiteral(".txt"))
-                                   : lastSavePath,
-      textType + QStringLiteral(";;") + csvType, &chosenType);
+                             : lastSavePath,
+      textType + QStringLiteral(";;") + csvType + QStringLiteral(";;") +
+          htmlType,
+      &chosenType);
   if (path.isEmpty()) return;
 
-  // The type chosen decides the format; a typed .csv or .txt wins.
-  bool csv = (chosenType == csvType);
-  if (path.endsWith(QStringLiteral(".csv"), Qt::CaseInsensitive)) csv = true;
-  if (path.endsWith(QStringLiteral(".txt"), Qt::CaseInsensitive)) csv = false;
-  if (QFileInfo(path).suffix().isEmpty())
-    path += csv ? QStringLiteral(".csv") : QStringLiteral(".txt");
+  // The type chosen decides the format; a typed .txt, .csv, .htm or
+  // .html wins.
+  SaveFormat format = SaveFormat::Text;
+  if (chosenType == csvType) format = SaveFormat::Csv;
+  if (chosenType == htmlType) format = SaveFormat::Html;
+  const QString suffix = QFileInfo(path).suffix().toLower();
+  if (suffix == QStringLiteral("txt")) format = SaveFormat::Text;
+  if (suffix == QStringLiteral("csv")) format = SaveFormat::Csv;
+  if (suffix == QStringLiteral("htm") || suffix == QStringLiteral("html"))
+    format = SaveFormat::Html;
+  if (suffix.isEmpty()) {
+    if (format == SaveFormat::Text) path += QStringLiteral(".txt");
+    if (format == SaveFormat::Csv) path += QStringLiteral(".csv");
+    if (format == SaveFormat::Html) path += QStringLiteral(".html");
+  }
 
   // Text: the table as shown, aligned. CSV: every column, UTF-8 with a
-  // byte-order mark, or Excel takes "µ" for two characters.
-  const QByteArray bytes = csv ? QByteArray("\xEF\xBB\xBF") +
-                                     tableAsSeparated(QLatin1Char(',')).toUtf8()
-                               : tableAsText().toUtf8();
+  // byte-order mark, or Excel takes "µ" for two characters. HTML: the
+  // table as shown, with a heading.
+  QByteArray bytes = tableAsText().toUtf8();
+  if (format == SaveFormat::Csv)
+    bytes = QByteArray("\xEF\xBB\xBF") +
+            tableAsSeparated(QLatin1Char(',')).toUtf8();
+  if (format == SaveFormat::Html) bytes = tableAsHtml().toUtf8();
 
   QString error;
   if (!writeFile(path, bytes, error)) {
-    QMessageBox::warning(this, tr("Save BOM As"),
-                         tr("Could not write %1:\n%2")
-                             .arg(QDir::toNativeSeparators(path), error));
+    qWarning().noquote() << "Save BOM As:" << error << "|"
+                         << sch::app::logdetail::file(path);
+    QMessageBox::critical(this, tr("Save BOM As"),
+                          tr("Could not write %1:\n%2")
+                              .arg(QDir::toNativeSeparators(path), error));
     return;
   }
   lastSavePath = path;
-  savedAsCsv   = csv;
+  savedFormat  = format;
   statusLbl->setText(tr("Saved to %1.").arg(QFileInfo(path).fileName()));
 }
 
