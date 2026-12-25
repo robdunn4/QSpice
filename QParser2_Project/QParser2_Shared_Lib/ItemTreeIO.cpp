@@ -94,6 +94,7 @@ ParseResult read(std::istream &in, bool reqFileID) {
   std::vector<NodePtr> stack;   // open containers; top is current parent
   int                  lineNo = 0;
   std::string          rawLine;
+  bool                 rootClosed = false;   // the top-level record ended
 
   while (std::getline(in, rawLine)) {
     ++lineNo;
@@ -102,12 +103,18 @@ ParseResult read(std::istream &in, bool reqFileID) {
 
     if (line.empty()) continue;   // trailing blank line(s) OK
 
+    // Nothing may follow the top-level record: A second root would
+    // otherwise replace the first (Robert, 2026-12-19).
+    if (rootClosed)
+      return fail("text after the end of the top-level record", lineNo);
+
     unsigned char first = static_cast<unsigned char>(line.front());
 
     if (first == END_NODE) {
       // Container close.
       if (stack.empty()) return fail("unexpected container close", lineNo);
       stack.pop_back();
+      if (stack.empty()) rootClosed = true;
       continue;
     }
 
