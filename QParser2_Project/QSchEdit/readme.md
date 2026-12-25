@@ -12,10 +12,18 @@ The QSchEdit Project is a sub-project of The QParser2 Project. Its companion, Th
 <hr>
 
 <p align="center">
-  <a href="images/Main_Window.png"><img src="images/Main_Window.png" alt="A schematic open in QSchEdit" height="160"></a>
+  <a href="images/Main_Window.png"><img src="images/Main_Window.png" alt="A schematic open in QSchEdit after a simulation" height="160"></a>
+  <a href="images/Dark_Theme.png"><img src="images/Dark_Theme.png" alt="The same schematic in the Dark theme" height="160"></a>
   <a href="images/BOM_Grouped.png"><img src="images/BOM_Grouped.png" alt="The grouped Interactive BOM" height="160"></a>
-  <a href="images/Selection.png"><img src="images/Selection.png" alt="A selection being built before it is moved" height="160"></a>
-  <a href="images/Print_Preview.png"><img src="images/Print_Preview.png" alt="The Print dialog's preview" height="160"></a>
+</p>
+<p align="center">
+  <a href="images/Symbol_Editor.png"><img src="images/Symbol_Editor.png" alt="Editing a symbol" height="160"></a>
+  <a href="images/Auto_Symbol.png"><img src="images/Auto_Symbol.png" alt="Making a symbol for a SPICE model dropped on a schematic" height="160"></a>
+  <a href="images/DLL_Ports.png"><img src="images/DLL_Ports.png" alt="A C-Block's port directions and the ports not yet set" height="160"></a>
+</p>
+<p align="center">
+  <a href="images/Print_Preview.png"><img src="images/Print_Preview.png" alt="The Print dialog tiling a schematic over four pages" height="160"></a>
+  <a href="images/Keyboard_Cheatsheet.png"><img src="images/Keyboard_Cheatsheet.png" alt="The Keyboard Cheatsheet in a browser" height="160"></a>
 </p>
 
 <hr>
@@ -30,14 +38,42 @@ The QSchEdit Project is a sub-project of The QParser2 Project. Its companion, Th
 
 ## Highlights
 
-- **Select, then act:** Build a selection by adding to it and removing from it before moving, copying, or deleting it.
-- **Interactive BOM:** Every part in a table (grouped or not) with bulk editing of values.
+**Editing**
+
+- **Select, then act:** Build a selection by adding to it and removing from it before moving, copying, or deleting it. Wires on the moved parts stretch to follow.
+- **Align and distribute:** Line up the selected components or space them evenly from the Edit menu or the Arrange toolbar.
+- **Copy and paste with QSpice:** Parts copied in QSpice paste into QSchEdit and the reverse. Reference designators are renumbered only when they clash.
+- **Symbols from SPICE models:** Paste or drop a `.model` or `.subckt` and QSchEdit offers to make a symbol for it like QSpice's Autogenerate Symbol.
+- **Pictures:** Paste, drop, or insert pictures. SVG pictures stay vector drawings. BMP and TIFF pictures become much smaller PNGs. Tools > Compress Images shrinks the pictures already in a file.
+- **Symbol editor:** The same tools and Symbol Properties for symbols. The Symbol & IP Browser previews each symbol and has a filter box for finding one by name.
+
+**Working with the design**
+
+- **Interactive BOM:** Every part in a table (grouped or not) with bulk editing of values. Save it as CSV or HTML.
 - **Parent and child schematics:** Create a child schematic from a block and find the existing schematics that use one as a block.
-- **C-Blocks:** Your choice of editor and compiler plus code generated from templates you can change.
-- **Your own settings:** Keyboard shortcuts, colors, and graphic defaults. QSpice's registry settings are shadowed and never changed.
-- **Printing, PDF, and SVG:** The same as in QSchView.
+- **C-Blocks:** Your choice of editor and compiler plus code generated from templates you can change. Ports not yet given a direction or type are marked on the schematic and checked before a run.
+- **Simulation:** Run QSpice's simulator from the window and see its output in the Output pane. Fast Math is a setting that a schematic's own `.options fastmath` overrides. Options set more than once with different values are reported.
+- **The netlist window** colors the netlist as QSpice does.
+- **What's under the pointer:** The status bar names the wire and its net, the component and its description, or the pin and its net. After a simulation, operating-point values show in a tooltip.
+
+**Your way of working**
+
+- **Themes:** Light, Dark, and Print themes with their own colors and line widths. The screen can follow Windows' light or dark mode. QSchEdit's colors are its own. QSpice's settings are never changed.
+- **Keyboard and mouse:** Your own shortcuts for any command (see [Your own keyboard](#your-own-keyboard)). Choose how the wheel zooms and scrolls, which way a selection band selects what it touches, and more.
+- **Printing, PDF, and SVG:** The same as in QSchView. Print tiled or fit to a page with headers, footers, and a preview.
+- **Help built in:** F1 opens the help page for the window, pane, or dialog in use. Help > Save Diagnostic Report gathers what's needed to report a problem.
 
 See [Features](Features.md) for the full list and [Quick Start and Navigation](QuickStart_Navigation.md) for the mouse and keyboard.
+
+## Your own keyboard
+
+Every menu command can have shortcuts of your choosing: Up to two in schematics and two in symbols, set in Preferences > Keyboard Shortcuts. QSchEdit warns when a key is already in use or would stop a menu opening. Reset puts a command's keys back as shipped.
+
+Help > Keyboard Cheatsheet shows the shortcuts in effect as a page in your browser, ready to print. A dot marks each one you have changed.
+
+<p align="center">
+  <a href="images/Keyboard_Cheatsheet.png"><img src="images/Keyboard_Cheatsheet.png" alt="The Keyboard Cheatsheet in a browser, grouped by menu" width="720"></a>
+</p>
 
 ## Requirements
 
@@ -46,11 +82,13 @@ See [Features](Features.md) for the full list and [Quick Start and Navigation](Q
 
 ## Installing
 
-1. Make an empty folder for QSchEdit somewhere you can write to (for example `C:\QSpiceTools\QSchEdit`). Avoid `C:\Program Files` because QSchEdit writes its settings beside the program.
+1. Make an empty folder for QSchEdit (for example `C:\QSpiceTools\QSchEdit`).
 2. Download the zip for the latest version from the [binaries](binaries) folder into that folder. Extract it and keep any sub-folders as they are.
 3. Run `QSchEdit.exe`.
 
-QSchEdit does not write to the Windows Registry. Delete its folder to remove it.
+QSchEdit keeps its settings in `Documents\QSchEdit\Preferences` rather than beside the program. Its own folder need not be writable. The first time it starts, it takes your user symbol folders from QSpice. After that its settings are its own.
+
+QSchEdit does not write to the Windows Registry. To remove it, delete its folder. To remove its settings too, delete `Documents\QSchEdit\Preferences`.
 
 ## Building from source
 
@@ -64,7 +102,7 @@ QSchEdit uses the Qt framework. Qt has its own licenses. The Qt libraries in the
 
 ## Support
 
-QSchEdit is supported by its author rather than by Skyworks or Qorvo. Post questions and problem reports to @RDunn on the official [QSpice forum](https://forum.qorvo.com/c/qspice/9). Please include the QSchEdit version (Help > About) and the file involved if you can.
+QSchEdit is supported by its author rather than by Skyworks or Qorvo. Post questions and problem reports to @RDunn on the official [QSpice forum](https://forum.qorvo.com/c/qspice/9). Please include the QSchEdit version (Help > About) and the file involved if you can. Help > Save Diagnostic Report packages both, with the log of what QSchEdit was doing.
 
 ## Trademarks
 
